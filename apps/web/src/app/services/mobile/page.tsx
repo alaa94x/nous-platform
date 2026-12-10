@@ -7,22 +7,22 @@ import ServicePage, { type ServicePageData } from '@/sections/service/ServicePag
 import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
-  title: 'Mobile App Development in Doha, Qatar',
+  title: 'Mobile App Development',
   description:
-    'Nous builds iOS and Android apps for businesses in Qatar, React Native, Swift, Flutter, and Kotlin. Mobile app development agency based in Doha.',
+    'Nous builds iOS and Android apps for businesses anywhere, React Native, Swift, Flutter, and Kotlin.',
   alternates: { canonical: 'https://nous.qa/services/mobile' },
   openGraph: {
-    title: 'Mobile App Development in Doha, Qatar | Nous',
-    description: 'iOS and Android apps built for the Gulf market. React Native, Swift, Flutter, Kotlin.',
+    title: 'Mobile App Development | Nous',
+    description: 'iOS and Android apps people keep coming back to. React Native, Swift, Flutter, Kotlin.',
     url: 'https://nous.qa/services/mobile',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Mobile App Development in Doha, Qatar | Nous',
-    description: 'iOS and Android apps built for the Gulf market. React Native, Swift, Flutter, Kotlin.',
+    title: 'Mobile App Development | Nous',
+    description: 'iOS and Android apps people keep coming back to. React Native, Swift, Flutter, Kotlin.',
     images: ['/opengraph-image'],
   },
 }
@@ -33,7 +33,7 @@ const jsonLd = {
   name: 'Mobile App Development',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
   areaServed: ['QA', 'AE', 'SA'],
-  description: 'iOS and Android mobile app development for businesses in Qatar and the Gulf, using React Native, Swift, Flutter, and Kotlin.',
+  description: 'iOS and Android mobile app development for businesses anywhere, using React Native, Swift, Flutter, and Kotlin.',
   url: 'https://nous.qa/services/mobile',
 }
 
@@ -41,9 +41,9 @@ const service: ServicePageData = {
   name: 'Mobile Development',
   nameAr: 'تطوير تطبيقات الجوال',
   slug: 'mobile',
-  tagline: 'iOS and Android apps built for the Gulf market.',
+  tagline: 'iOS and Android apps people keep coming back to.',
   description:
-    'We design and build mobile applications for iOS and Android, with a focus on the Gulf market. Whether you need a cross-platform app in React Native or Flutter, or a native Swift or Kotlin build, we deliver polished, performant apps that work flawlessly on Arabic and English devices.',
+    'We design and build mobile applications for iOS and Android. Whether you need a cross-platform app in React Native or Flutter, or a native Swift or Kotlin build, we deliver polished, performant apps that work flawlessly on Arabic and English devices.',
   whatWeDeliver: [
     'Cross-platform apps with React Native or Flutter',
     'Native iOS development with Swift and SwiftUI',
@@ -58,7 +58,7 @@ const service: ServicePageData = {
   useCases: [
     {
       title: 'Consumer apps',
-      body: 'Retail, food delivery, services marketplaces, and lifestyle apps built for Gulf consumers who expect a premium mobile experience.',
+      body: 'Retail, food delivery, services marketplaces, and lifestyle apps built for people who expect a premium mobile experience.',
     },
     {
       title: 'Enterprise mobile tools',

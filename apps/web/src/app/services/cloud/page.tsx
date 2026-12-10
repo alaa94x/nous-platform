@@ -7,22 +7,22 @@ import ServicePage, { type ServicePageData } from '@/sections/service/ServicePag
 import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
-  title: 'Cloud Infrastructure and DevOps in Doha, Qatar',
+  title: 'Cloud Infrastructure and DevOps',
   description:
-    'Nous designs and manages cloud infrastructure for businesses in Qatar, AWS, GCP, Docker, Kubernetes, Terraform, and CI/CD pipelines. DevOps consulting based in Doha.',
+    'Nous designs and manages cloud infrastructure for businesses anywhere, AWS, GCP, Docker, Kubernetes, Terraform, and CI/CD pipelines.',
   alternates: { canonical: 'https://nous.qa/services/cloud' },
   openGraph: {
-    title: 'Cloud Infrastructure and DevOps in Doha, Qatar | Nous',
-    description: 'AWS, GCP, Kubernetes, and CI/CD for Qatar businesses.',
+    title: 'Cloud Infrastructure and DevOps | Nous',
+    description: 'AWS, GCP, Kubernetes, and CI/CD.',
     url: 'https://nous.qa/services/cloud',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Cloud Infrastructure and DevOps in Doha, Qatar | Nous',
-    description: 'AWS, GCP, Kubernetes, and CI/CD for Qatar businesses.',
+    title: 'Cloud Infrastructure and DevOps | Nous',
+    description: 'AWS, GCP, Kubernetes, and CI/CD.',
     images: ['/opengraph-image'],
   },
 }
@@ -33,7 +33,7 @@ const jsonLd = {
   name: 'Cloud Infrastructure and DevOps',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
   areaServed: ['QA', 'AE', 'SA'],
-  description: 'Cloud infrastructure design, DevOps, and managed services for businesses in Qatar and the Gulf, using AWS, GCP, Docker, Kubernetes, and Terraform.',
+  description: 'Cloud infrastructure design, DevOps, and managed services for businesses anywhere, using AWS, GCP, Docker, Kubernetes, and Terraform.',
   url: 'https://nous.qa/services/cloud',
 }
 
@@ -41,7 +41,7 @@ const service: ServicePageData = {
   name: 'Cloud Infrastructure',
   nameAr: 'البنية التحتية السحابية',
   slug: 'cloud',
-  tagline: 'Scalable, secure cloud architecture for Gulf businesses.',
+  tagline: 'Cloud that stays fast, safe and calm as you grow.',
   description:
     'We design, build, and manage cloud infrastructure that scales with your business. From initial AWS or GCP setup and containerization with Docker and Kubernetes, to CI/CD pipelines and infrastructure-as-code with Terraform, we handle the engineering so your team can focus on the product.',
   whatWeDeliver: [
@@ -76,11 +76,11 @@ const service: ServicePageData = {
     },
     {
       q: 'Do you work with on-premise or hybrid setups?',
-      a: 'Yes. We work with hybrid cloud and on-premise setups, including Contabo VPS and bare-metal environments popular in the Qatar market.',
+      a: 'Yes. We work with hybrid cloud and on-premise setups, including Contabo VPS and bare-metal environments.',
     },
     {
-      q: 'Can you help with data residency requirements in Qatar?',
-      a: 'Yes. We design architectures that keep data within Qatar or the GCC region to meet local compliance requirements.',
+      q: 'Can you help with data residency requirements?',
+      a: 'Yes. We design architectures that keep data in the country or region your compliance rules require.',
     },
   ],
 }

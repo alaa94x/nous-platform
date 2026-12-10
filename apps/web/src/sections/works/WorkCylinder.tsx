@@ -1,0 +1,332 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react'
+import { useReducedMotion } from 'motion/react'
+
+export interface CylinderItem {
+  id: string
+  name: string
+  description: string | null
+  year: string | null
+  tags: string[]
+  image: string | null
+  href: string | null
+  internal: boolean
+}
+
+export interface CylinderLabels {
+  region: string
+  previous: string
+  next: string
+  caseStudy: string
+  visit: string
+}
+
+interface WorkCylinderProps {
+  items: CylinderItem[]
+  labels: CylinderLabels
+  rtl?: boolean
+}
+
+/** The drum always has at least this many strips; projects repeat to fill it. */
+const MIN_SLOTS = 14
+const AUTO_MS = 3600
+/** Pause auto-spin this long after the visitor touches the drum. */
+const IDLE_MS = 7000
+
+/**
+ * Selected Work as a strip cylinder: projects stand as thin strips around a
+ * slowly turning drum, and the strip facing the visitor opens wide. Drag or
+ * swipe to spin, click a side strip to bring it forward, click the front one
+ * to open it. Arrow keys and the buttons below do the same.
+ */
+export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinderProps) {
+  const reduceMotion = useReducedMotion()
+  const router = useRouter()
+  const stageRef = useRef<HTMLDivElement>(null)
+  const stripRefs = useRef<(HTMLDivElement | null)[]>([])
+  const [front, setFront] = useState(0)
+
+  const slots = useMemo(() => {
+    if (!items.length) return []
+    const repeats = Math.max(1, Math.ceil(MIN_SLOTS / items.length))
+    return Array.from({ length: items.length * repeats }, (_, i) => i % items.length)
+  }, [items])
+
+  // Imperative controls the buttons and keys call into the animation loop.
+  const api = useRef<{ step: (dir: number) => void; bringForward: (slot: number) => void }>({ step: () => {}, bringForward: () => {} })
+
+  useEffect(() => {
+    const stage = stageRef.current
+    const count = slots.length
+    if (!stage || !count) return
+
+    const stepDeg = 360 / count
+    const side = rtl ? -1 : 1
+    let rot = 0
+    let target = 0
+    let radius = 0
+    let stripWidth = 0
+    let openWidth = 0
+    let visible = false
+    let hovered = false
+    let lastTouch = -IDLE_MS
+    let lastAuto = performance.now()
+    let lastFront = -1
+    let frame = 0
+    let last = performance.now()
+    let dragging = false
+    let dragX = 0
+    let moved = 0
+    let velocity = 0
+
+    const measure = () => {
+      const width = stage.clientWidth
+      const mobile = width < 640
+      openWidth = Math.min(width * (mobile ? 0.58 : 0.4), 480)
+      radius = Math.min(width * (mobile ? 0.58 : 0.34), 420)
+      stripWidth = ((2 * Math.PI * radius) / count) * 0.62
+      stage.style.setProperty('--open', `${openWidth}px`)
+    }
+
+    const angleOf = (slot: number) => {
+      const a = (side * slot * stepDeg + rot) % 360
+      return a > 180 ? a - 360 : a < -180 ? a + 360 : a
+    }
+
+    const render = () => {
+      for (let i = 0; i < count; i++) {
+        const el = stripRefs.current[i]
+        if (!el) continue
+        const angle = angleOf(i)
+        const facing = Math.max(0, Math.cos((angle * Math.PI) / 180))
+        // Opens only within one step of the front, eased, so neighbours stay strips.
+        const near = Math.max(0, 1 - Math.abs(angle) / stepDeg)
+        const open = near * near * (3 - 2 * near)
+        const shown = stripWidth + open * (openWidth - stripWidth)
+        // Real width (not a clip), so the 3D planes never cut through each other.
+        el.style.width = `${shown}px`
+        el.style.marginLeft = `${-shown / 2}px`
+        // The drum sits back by its radius, so the front strip shows at true size.
+        el.style.transform = `translateZ(${-radius}px) rotateY(${angle}deg) translateZ(${radius + open * 30}px)`
+        el.style.setProperty('--shade', String(Math.abs(angle) > 90 ? 0.72 : (1 - facing) * 0.55))
+        el.dataset.front = open > 0.9 ? 'true' : 'false'
+      }
+      const slot = ((Math.round((-side * rot) / stepDeg) % count) + count) % count
+      if (slot !== lastFront) {
+        lastFront = slot
+        setFront(slots[slot])
+      }
+    }
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      if (!reduceMotion && !hovered && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
+        lastAuto = now
+        target -= side * stepDeg
+      }
+      if (!dragging) rot += (target - rot) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 7))
+      render()
+      frame = visible ? requestAnimationFrame(tick) : 0
+    }
+    const start = () => {
+      if (!frame) {
+        last = performance.now()
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    // Dragging: the drum surface follows the finger, then snaps to a strip.
+    const degPerPx = () => 180 / (Math.PI * radius)
+    const onDown = (e: globalThis.PointerEvent) => {
+      if (e.button !== 0) return
+      dragging = true
+      dragX = e.clientX
+      moved = 0
+      velocity = 0
+      lastTouch = performance.now()
+    }
+    const onMove = (e: globalThis.PointerEvent) => {
+      if (!dragging) return
+      const dx = e.clientX - dragX
+      dragX = e.clientX
+      moved += Math.abs(dx)
+      if (moved > 6 && !stage.hasPointerCapture(e.pointerId)) stage.setPointerCapture(e.pointerId)
+      rot += dx * degPerPx()
+      velocity = dx * degPerPx()
+      start()
+    }
+    const onUp = () => {
+      if (!dragging) return
+      dragging = false
+      target = Math.round((rot + velocity * 8) / stepDeg) * stepDeg
+      lastTouch = performance.now()
+      start()
+    }
+    // A real drag must not also count as a click on a strip.
+    const onClickCapture = (e: MouseEvent) => {
+      if (moved > 6) {
+        e.preventDefault()
+        e.stopPropagation()
+        moved = 0
+      }
+    }
+
+    api.current = {
+      step: (dir: number) => {
+        target -= side * dir * stepDeg
+        lastTouch = performance.now()
+        start()
+      },
+      bringForward: (slot: number) => {
+        target = rot - angleOf(slot)
+        target = Math.round(target / stepDeg) * stepDeg
+        lastTouch = performance.now()
+        start()
+      },
+    }
+
+    const onEnter = () => { hovered = true }
+    const onLeave = () => { hovered = false }
+    const resize = new ResizeObserver(() => {
+      measure()
+      render()
+    })
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      if (visible) start()
+    })
+
+    measure()
+    render()
+    resize.observe(stage)
+    seen.observe(stage)
+    stage.addEventListener('pointerdown', onDown)
+    stage.addEventListener('pointermove', onMove)
+    stage.addEventListener('pointerup', onUp)
+    stage.addEventListener('pointercancel', onUp)
+    stage.addEventListener('click', onClickCapture, true)
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (fine) {
+      stage.addEventListener('pointerenter', onEnter)
+      stage.addEventListener('pointerleave', onLeave)
+    }
+
+    return () => {
+      cancelAnimationFrame(frame)
+      resize.disconnect()
+      seen.disconnect()
+      stage.removeEventListener('pointerdown', onDown)
+      stage.removeEventListener('pointermove', onMove)
+      stage.removeEventListener('pointerup', onUp)
+      stage.removeEventListener('pointercancel', onUp)
+      stage.removeEventListener('click', onClickCapture, true)
+      stage.removeEventListener('pointerenter', onEnter)
+      stage.removeEventListener('pointerleave', onLeave)
+    }
+  }, [slots, rtl, reduceMotion])
+
+  const open = (item: CylinderItem) => {
+    if (!item.href) return
+    if (item.internal) router.push(item.href)
+    else window.open(item.href, '_blank', 'noopener,noreferrer')
+  }
+
+  const onStripClick = (slot: number) => {
+    const stripFront = stripRefs.current[slot]?.dataset.front === 'true'
+    if (stripFront) open(items[slots[slot]])
+    else api.current.bringForward(slot)
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const forward = rtl ? 'ArrowLeft' : 'ArrowRight'
+    const back = rtl ? 'ArrowRight' : 'ArrowLeft'
+    if (e.key === forward) api.current.step(1)
+    else if (e.key === back) api.current.step(-1)
+    else if (e.key === 'Enter') open(items[front])
+    else return
+    e.preventDefault()
+  }
+
+  const current = items[front]
+  if (!current) return null
+  const Next = rtl ? ArrowLeft : ArrowRight
+  const Prev = rtl ? ArrowRight : ArrowLeft
+  const LinkArrow = current.internal ? Next : ArrowUpRight
+
+  return (
+    <div className="n-cyl">
+      <div
+        ref={stageRef}
+        className="n-cyl__stage"
+        role="group"
+        aria-roledescription="carousel"
+        aria-label={labels.region}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+      >
+        <div className="n-cyl__drum">
+          {slots.map((itemIndex, slot) => {
+            const item = items[itemIndex]
+            return (
+              <div
+                key={slot}
+                ref={(el) => { stripRefs.current[slot] = el }}
+                className="n-cyl__strip"
+                aria-hidden="true"
+                onClick={() => onStripClick(slot)}
+                onPointerDown={(e: PointerEvent<HTMLDivElement>) => e.preventDefault()}
+              >
+                <span className="n-cyl__img">
+                  {item.image ? (
+                    <Image src={item.image} alt="" fill sizes="(max-width: 640px) 75vw, 520px" draggable={false} style={{ objectFit: 'cover' }} />
+                  ) : (
+                    <span className="n-cyl__empty">{item.name}</span>
+                  )}
+                </span>
+                <span className="n-cyl__shade" />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="n-cyl__info">
+        <div className="n-cyl__copy" key={current.id} aria-live="polite">
+          <div className="n-cyl__title">
+            <h3 className="n-h3 n-h3--lg">{current.name}</h3>
+            {current.year && <span className="n-small">{current.year}</span>}
+          </div>
+          {current.description && <p className="n-body">{current.description}</p>}
+          {current.tags.length > 0 && (
+            <div className="n-chips">{current.tags.slice(0, 3).map((tag) => <span className="n-chip" key={tag}>{tag}</span>)}</div>
+          )}
+          {current.href && (current.internal ? (
+            <Link href={current.href} className="n-link">
+              {labels.caseStudy}<LinkArrow size={16} weight="regular" aria-hidden="true" />
+            </Link>
+          ) : (
+            <a href={current.href} className="n-link" target="_blank" rel="noopener noreferrer">
+              {labels.visit}<LinkArrow size={16} weight="regular" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+        {items.length > 1 && (
+          <div className="n-cyl__controls">
+            <button type="button" className="n-cyl__btn" aria-label={labels.previous} onClick={() => api.current.step(-1)}>
+              <Prev size={18} weight="regular" aria-hidden="true" />
+            </button>
+            <button type="button" className="n-cyl__btn" aria-label={labels.next} onClick={() => api.current.step(1)}>
+              <Next size={18} weight="regular" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

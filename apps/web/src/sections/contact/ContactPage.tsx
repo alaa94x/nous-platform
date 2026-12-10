@@ -138,7 +138,7 @@ const COUNTRY_CODES = [
   { iso: 'ZW', code: '+263', name: 'Zimbabwe',            flag: '🇿🇼' },
 ]
 
-export default function ContactPage({ services, contactEmail = 'nouslab@icould.com', locale = 'en' }: ContactPageProps) {
+export default function ContactPage({ services, contactEmail = 'we@nous.qa', locale = 'en' }: ContactPageProps) {
   const isAr = locale === 'ar'
   const copy = CONTACT_COPY[locale]
   const [name,        setName]        = useState('')

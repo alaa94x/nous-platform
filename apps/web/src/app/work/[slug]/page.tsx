@@ -35,7 +35,7 @@ export async function generateMetadata(
       description,
       url,
       type: 'article',
-      alternateLocale: ['ar_QA'],
+      alternateLocale: ['ar_AR'],
       images: ['/opengraph-image'],
     },
     twitter: {

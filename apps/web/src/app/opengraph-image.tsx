@@ -43,13 +43,13 @@ export default function OGImage() {
           marginBottom: 28,
         }}
       >
-        [ NOUS · DOHA, QATAR ]
+        [ NOUS ]
       </div>
 
       {/* Headline */}
       <div
         style={{
-          fontSize: 80,
+          fontSize: 68,
           fontWeight: 700,
           color: '#e8e5e0',
           lineHeight: 1.05,
@@ -57,7 +57,7 @@ export default function OGImage() {
           maxWidth: 800,
         }}
       >
-        Engineered Intelligence.
+        Fluent in machine. Written for humans.
       </div>
 
       {/* Tagline */}
@@ -70,7 +70,7 @@ export default function OGImage() {
           letterSpacing: '0.04em',
         }}
       >
-        Quiet luxury. Intelligent systems. nous.qa
+        AI, apps and platforms. nous.qa
       </div>
     </div>,
     { ...size },

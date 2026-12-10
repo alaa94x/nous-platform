@@ -20,9 +20,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const service = ARABIC_SERVICES[slug]
   if (!service) return { title: 'الخدمة' }
   return {
-    title: `${service.name} في قطر`, description: service.description,
+    title: service.name, description: service.description,
     alternates: { canonical: `/ar/services/${slug}`, languages: { en: `/services/${slug}`, ar: `/ar/services/${slug}`, 'x-default': `/services/${slug}` } },
-    openGraph: { title: `${service.name} | نوس`, description: service.description, url: `/ar/services/${slug}`, locale: 'ar_QA', alternateLocale: ['en_QA'], images: ['/opengraph-image'] },
+    openGraph: { title: `${service.name} | نوس`, description: service.description, url: `/ar/services/${slug}`, locale: 'ar_AR', alternateLocale: ['en_US'], images: ['/opengraph-image'] },
   }
 }
 

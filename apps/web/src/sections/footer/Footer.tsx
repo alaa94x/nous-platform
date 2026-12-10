@@ -71,7 +71,7 @@ const FOOTER_NAV: FooterNavGroup[] = [
     title: 'Company',
     links: [
       { label: 'Home',              href: '/' },
-      { label: 'Start a Project',   href: '/contact' },
+      { label: 'Start a project',   href: '/contact' },
     ],
   },
 ]
@@ -101,7 +101,7 @@ const SOCIAL_ICONS: Record<SocialIconSlug, React.ComponentType<{ size?: number; 
 // ── Defaults ──────────────────────────────────────────────────────────────────
 
 export const DEFAULT_CONTACT_ITEMS: ContactItem[] = [
-  { id: '1', label: 'nouslab@icould.com',           href: 'mailto:nouslab@icould.com',          icon: 'email',    primary: true,  enabled: true },
+  { id: '1', label: 'we@nous.qa',           href: 'mailto:we@nous.qa',          icon: 'email',    primary: true,  enabled: true },
   { id: '2', label: 'WhatsApp',                href: 'https://wa.me/97477484004',     icon: 'whatsapp', primary: false, enabled: true },
   { id: '3', label: 'Call Us',                 href: 'tel:+97477484004',              icon: 'phone',    primary: false, enabled: true },
 ]
@@ -164,220 +164,115 @@ export default function Footer({
         label: item.icon === 'phone' ? 'اتصل بنا' : item.icon === 'whatsapp' ? 'واتساب' : item.label,
       }))
     : contactItems
-  const primary   = localizedContactItems.filter(c => c.enabled && c.primary)
-  const secondary = localizedContactItems.filter(c => c.enabled && !c.primary)
+  const contacts = localizedContactItems.filter(c => c.enabled)
+  const socials = socialItems.filter(s => s.enabled)
 
   return (
-    <footer
-      aria-label="Site footer"
-      lang={locale}
-      dir={isAr ? 'rtl' : 'ltr'}
-      className="footer-light"
-      style={{
-        position: 'relative',
-        zIndex: 10,
-        borderTop: '1px solid var(--border)',
-        background: 'var(--bg)',
-      }}
-    >
-      <div className="footer-body" style={{ padding: '56px 56px 48px' }}>
-
-        {/* ── Contact row ────────────────────────────────────── */}
-        <div style={{ paddingBottom: 32, borderBottom: '1px solid var(--border)' }}>
-          <p style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 8,
-            color: 'var(--muted)',
-            letterSpacing: '.2em',
-            textTransform: 'uppercase',
-            marginBottom: 16,
-          }}>
-            {isAr ? 'تواصل معنا' : 'Get in touch'}
-          </p>
-
-          {/* Secondary pills — grid of equal columns */}
-          {secondary.length > 0 && (
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(${secondary.length}, 1fr)`,
-              gap: 8,
-              marginBottom: primary.length > 0 ? 8 : 0,
-            }}>
-              {secondary.map(item => {
+    <footer aria-label={isAr ? 'تذييل الموقع' : 'Site footer'} lang={locale} dir={isAr ? 'rtl' : 'ltr'} className="n-chrome n-footer">
+      <div className="n-container">
+        <div className="n-footer__top">
+          <div className="n-footer__brand">
+            <Link href={home} className="n-footer__logo" aria-label={isAr ? `${siteName}، الرئيسية` : `${siteName}, home`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/nous-logo.svg" alt="" width={50} height={20} />
+              <span dir="ltr">{siteName}</span>
+            </Link>
+            <p className="n-small">
+              {isAr
+                ? 'استوديو تقني يبني أنظمة الذكاء الاصطناعي والمنصات الرقمية والتطبيقات، بالعربية والإنجليزية.'
+                : 'A technology studio building AI systems, digital platforms and apps, in Arabic and English.'}
+            </p>
+            <ul className="n-footer__contact">
+              {contacts.map(item => {
                 const Icon = CONTACT_ICONS[item.icon]
-                const isExternal = item.href.startsWith('http')
+                const external = item.href.startsWith('http')
                 return (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className="footer-contact-pill pressable"
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-                      fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text)',
-                      letterSpacing: '.08em', border: '1px solid var(--border)',
-                      padding: '11px 18px', transition: 'border-color .2s, color .2s', whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <Icon size={13} weight="regular" style={{ flexShrink: 0 }} />
-                    {item.label}
-                  </a>
+                  <li key={item.id}>
+                    <a href={item.href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} dir={item.icon === 'email' ? 'ltr' : undefined}>
+                      {Icon && <Icon size={18} weight="regular" />}
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
                 )
               })}
-            </div>
-          )}
+            </ul>
+          </div>
 
-          {/* Primary buttons — each full width */}
-          {primary.map(item => {
-            const Icon = CONTACT_ICONS[item.icon]
-            const isExternal = item.href.startsWith('http')
-            return (
-              <a
-                key={item.id}
-                href={item.href}
-                {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className="footer-contact-pill footer-contact-primary pressable"
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
-                  width: '100%', fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
-                  color: 'var(--bg)', letterSpacing: '.08em', background: 'var(--accent)',
-                  border: '1px solid var(--accent)', padding: '14px 24px',
-                  transition: 'opacity .2s', whiteSpace: 'nowrap', boxSizing: 'border-box',
-                  marginBottom: 8,
-                }}
-              >
-                <Icon size={14} weight="bold" style={{ flexShrink: 0 }} />
-                {item.label}
-              </a>
-            )
-          })}
+          <nav className="n-footer__nav" aria-label={isAr ? 'روابط الموقع' : 'Site links'}>
+            {footerNav.map(group => (
+              <div key={group.title}>
+                <p className="n-footer__heading">{group.title}</p>
+                <ul>
+                  {group.links.map(link => (
+                    <li key={link.href}><Link href={link.href}>{link.label}</Link></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
 
-        {/* ── Social row ─────────────────────────────────────── */}
-        {socialItems.some(s => s.enabled) && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap',
-            paddingTop: 28, paddingBottom: 28, borderBottom: '1px solid var(--border)',
-          }}>
-            {socialItems.filter(s => s.enabled).map(item => {
-              const Icon = SOCIAL_ICONS[item.icon]
-              return (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="footer-social-link pressable"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 6,
-                    fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--muted)',
-                    letterSpacing: '.12em', textTransform: 'uppercase', transition: 'color .2s',
-                  }}
-                >
-                  {(item.displayMode === 'icon' || item.displayMode === 'both') && (
-                    <Icon size={14} weight="regular" style={{ flexShrink: 0 }} />
-                  )}
-                  {(item.displayMode === 'text' || item.displayMode === 'both') && item.label}
-                </a>
-              )
-            })}
-          </div>
-        )}
-
-        {/* ── Site-map nav ───────────────────────────────────── */}
-        <nav
-          aria-label="Footer"
-          className="footer-nav"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${footerNav.length}, minmax(0, 1fr))`,
-            gap: 24,
-            paddingTop: 28,
-            paddingBottom: 28,
-            borderBottom: '1px solid var(--border)',
-          }}
-        >
-          {footerNav.map(group => (
-            <div key={group.title} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <span style={{
-                fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--muted)',
-                letterSpacing: '.2em', textTransform: 'uppercase',
-              }}>
-                {group.title}
-              </span>
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {group.links.map(link => (
-                  <li key={link.href}>
-                    <Link href={link.href} className="footer-nav-link pressable arrow-feedback" style={{
-                      fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text)',
-                      letterSpacing: '.04em', textDecoration: 'none', transition: 'color .2s',
-                    }}>
-                      {link.label}
-                    </Link>
+        <div className="n-footer__bottom">
+          <p className="n-small">{copyright}</p>
+          {socials.length > 0 && (
+            <ul className="n-footer__social">
+              {socials.map(item => {
+                const Icon = SOCIAL_ICONS[item.icon]
+                return (
+                  <li key={item.id}>
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" aria-label={item.label}>
+                      {Icon && <Icon size={20} weight="regular" />}
+                      {item.displayMode !== 'icon' && <span>{item.label}</span>}
+                    </a>
                   </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        {/* ── Brand row ──────────────────────────────────────── */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          gap: 24, paddingTop: 28, width: '100%',
-        }}>
-          <div className="footer-brand-row" style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-            <Link href={home} className="pressable" aria-label={isAr ? `${companyName}، العودة إلى الرئيسية` : `${companyName}, return to homepage`}
-              style={{ display: 'flex', alignItems: 'center', gap: 12 }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/nous-logo.svg" alt="" aria-hidden="true"
-                width={48} height={48} style={{ width: 48, height: 48 }} />
-              <span dir="ltr" style={{
-                fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 650,
-                letterSpacing: '-.02em', color: 'var(--text)',
-              }}>
-                {siteName}
-              </span>
-            </Link>
-            <span style={{
-              width: 1, height: 14, background: 'var(--border)',
-              display: 'inline-block', flexShrink: 0,
-            }} />
-            <span style={{
-              fontFamily: 'var(--font-mono)', fontSize: 8,
-              color: 'var(--muted)', letterSpacing: '.05em',
-            }}>
-              {copyright}
-            </span>
-          </div>
+                )
+              })}
+            </ul>
+          )}
         </div>
       </div>
 
       <style>{`
-        .footer-light {
-          --bg: var(--tea-100);
-          --text: var(--pine-800);
-          --muted: var(--light-muted);
-          --border: rgba(8,71,52,.2);
-          --accent: var(--pine-700);
-          color: var(--text);
+        .n-footer {
+          position: relative;
+          z-index: 10;
+          padding: 64px 0 32px;
+          background: var(--tea-100);
+          color: var(--n-ink);
+          border-top: 1px solid var(--n-line);
+          font-family: var(--font-body);
         }
-        .footer-social-link:hover    { color: var(--pine-600) !important; }
-        .footer-contact-pill:hover   { border-color: var(--pine-600) !important; color: var(--pine-600) !important; }
-        .footer-contact-primary:hover { opacity: .82 !important; color: var(--bg) !important; border-color: var(--accent) !important; }
-        .footer-nav-link:hover       { color: var(--pine-600) !important; }
-        @media (max-width: 768px) {
-          .footer-body { padding: 40px 24px 36px !important; }
-          .footer-nav  { grid-template-columns: 1fr 1fr !important; row-gap: 28px !important; }
-          .footer-brand-row { flex-wrap: wrap !important; gap: 12px !important; }
-          .footer-contact-pill { min-height: 44px; }
-          .footer-social-link { min-width: 44px; min-height: 44px; align-items: center; }
-          .footer-nav-link { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; font-size: 11px !important; line-height: 1.4; }
+        .n-footer[dir="rtl"] { font-family: var(--font-arabic); }
+        .n-footer ul { margin: 0; padding: 0; list-style: none; }
+        .n-footer__top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 64px; }
+        .n-footer__brand { display: grid; align-content: start; gap: 16px; max-width: 340px; }
+        .n-footer__brand .n-small { margin: 0; }
+        .n-footer__logo { display: inline-flex; align-items: center; gap: 8px; color: var(--n-ink); }
+        .n-footer__logo img { width: 50px; height: 20px; object-fit: contain; }
+        .n-footer__logo span { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
+        .n-footer__contact { display: grid; gap: 4px; }
+        .n-footer__contact a { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--n-body); }
+        .n-footer__contact svg { color: var(--n-accent); }
+        .n-footer__nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+        .n-footer__heading { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--n-ink); }
+        .n-footer__nav ul { display: grid; gap: 2px; }
+        .n-footer__nav a { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; color: var(--n-body); }
+        .n-footer__bottom {
+          display: flex; align-items: center; justify-content: space-between; gap: 16px;
+          margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--n-line);
         }
-        @media (max-width: 480px) {
-          .footer-body { padding: 36px 20px 32px !important; }
-          .footer-social-link { min-height: 44px; }
+        .n-footer__bottom .n-small { margin: 0; }
+        .n-footer__social { display: flex; gap: 8px; }
+        .n-footer__social a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 999px; font-size: 14px; color: var(--n-body); }
+        @media (hover: hover) and (pointer: fine) {
+          .n-footer a { transition: color var(--motion-ui) ease; }
+          .n-footer__nav a:hover, .n-footer__contact a:hover, .n-footer__social a:hover { color: var(--n-ink); }
+        }
+        @media (max-width: 860px) {
+          .n-footer { padding: 56px 0 28px; }
+          .n-footer__top { grid-template-columns: 1fr; gap: 40px; }
+          .n-footer__nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .n-footer__bottom { flex-direction: column-reverse; align-items: flex-start; }
         }
       `}</style>
     </footer>

@@ -7,22 +7,22 @@ import ServicePage, { type ServicePageData } from '@/sections/service/ServicePag
 import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
-  title: 'UI/UX Design and Motion Design in Doha, Qatar',
+  title: 'UI/UX Design and Motion Design',
   description:
-    'Nous designs premium digital interfaces and motion experiences for businesses in Qatar, Figma, Framer, GSAP, Three.js, and bilingual Arabic/English design systems. Based in Doha.',
+    'Nous designs premium digital interfaces and motion experiences for businesses anywhere, Figma, Framer, GSAP, Three.js, and bilingual Arabic/English design systems.',
   alternates: { canonical: 'https://nous.qa/services/design' },
   openGraph: {
-    title: 'UI/UX and Motion Design Agency in Doha, Qatar | Nous',
-    description: 'Premium interface design and motion for Qatar businesses. Figma, Framer, GSAP, Three.js.',
+    title: 'UI/UX and Motion Design Agency | Nous',
+    description: 'Premium interface design and motion. Figma, Framer, GSAP, Three.js.',
     url: 'https://nous.qa/services/design',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'UI/UX and Motion Design Agency in Doha, Qatar | Nous',
-    description: 'Premium interface design and motion for Qatar businesses. Figma, Framer, GSAP, Three.js.',
+    title: 'UI/UX and Motion Design Agency | Nous',
+    description: 'Premium interface design and motion. Figma, Framer, GSAP, Three.js.',
     images: ['/opengraph-image'],
   },
 }
@@ -33,7 +33,7 @@ const jsonLd = {
   name: 'Design and Motion',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
   areaServed: ['QA', 'AE', 'SA'],
-  description: 'UI/UX design, motion design, and design systems for businesses in Qatar and the Gulf, using Figma, Framer, GSAP, and Three.js.',
+  description: 'UI/UX design, motion design, and design systems for businesses anywhere, using Figma, Framer, GSAP, and Three.js.',
   url: 'https://nous.qa/services/design',
 }
 

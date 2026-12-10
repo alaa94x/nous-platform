@@ -86,7 +86,7 @@ export function ContactNotification({
           </Section>
 
           <Text style={{ margin: '20px 0 0', fontSize: 10, color: '#7a9189', textAlign: 'center', letterSpacing: '.08em' }}>
-            nous.qa - Doha, Qatar
+            nous.qa
           </Text>
         </Container>
       </Body>
