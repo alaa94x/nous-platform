@@ -1,13 +1,8 @@
+import InnerShell from '@/components/layout/InnerShell'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import DocumentLocale from '@/components/language/DocumentLocale'
-import Footer from '@/sections/footer/Footer'
 import ServicePage from '@/sections/service/ServicePage'
 import { ARABIC_SERVICES } from '@/lib/service-content-ar'
-import { getSiteChrome } from '@/lib/site-chrome'
 
 export const revalidate = 60
 
@@ -30,15 +25,9 @@ export default async function ArabicServiceRoute({ params }: { params: Promise<{
   const { slug } = await params
   const service = ARABIC_SERVICES[slug]
   if (!service) notFound()
-  const chrome = await getSiteChrome()
-
   return (
-    <>
-      <DocumentLocale locale="ar" />
-      <Cursor /><Noise />
-      <Nav siteName={chrome.siteName} locale="ar" showLanguageSwitch />
-      <main id="main-content"><ServicePage service={service} locale="ar" /></main>
-      <Footer siteName={chrome.siteName} companyName={chrome.companyName} contactItems={chrome.contactItems} socialItems={chrome.socialItems} footerCopyright={chrome.footerCopyright} locale="ar" />
-    </>
+    <InnerShell locale="ar">
+      <ServicePage service={service} locale="ar" />
+    </InnerShell>
   )
 }

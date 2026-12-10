@@ -137,7 +137,7 @@ const organizationJsonLd = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#07110E',
+  themeColor: '#E4F5D4',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

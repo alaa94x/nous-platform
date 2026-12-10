@@ -1,87 +1,180 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react/dist/ssr'
 import { serviceSlug } from '@/lib/service-slugs'
-import type { CaseStudyProject } from '@/lib/case-studies'
+import { getCaseStudies, type CaseStudyProject } from '@/lib/case-studies'
 import type { Locale } from '@/i18n/config'
-import { ArrowUpRightIcon } from '@/components/icons/DirectionalIcons'
 
 const COPY = {
-  en: { back: 'Back to archive', visit: 'Visit live site', image: 'Project image — add through Projects', overview: 'Context', challenge: 'Constraint', solution: 'Intervention', services: 'Systems applied', tech: 'Working material', cta: 'Have a complex project in mind?', start: 'Start the Conversation', chapter: 'Nous Archive / Case Record' },
-  ar: { back: 'العودة إلى الأرشيف', visit: 'زيارة الموقع', image: 'صورة المشروع — أضفها عبر المشاريع', overview: 'السياق', challenge: 'التحدّي', solution: 'التدخّل', services: 'الأنظمة المستخدمة', tech: 'مواد البناء', cta: 'لديك مشروع معقّد في ذهنك؟', start: 'ابدأ الحوار', chapter: 'أرشيف نوس / سجل المشروع' },
+  en: {
+    back: 'Back to selected work', visit: 'Visit live site', results: 'The results',
+    overview: 'The context', challenge: 'The challenge', solution: 'What we built',
+    services: 'Services used', tech: 'Built with', next: 'Next project',
+  },
+  ar: {
+    back: 'العودة إلى الأعمال', visit: 'زيارة الموقع', results: 'النتائج',
+    overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه',
+    services: 'الخدمات المستخدمة', tech: 'نبنيه باستخدام', next: 'المشروع التالي',
+  },
 } as const
 
-export default function CaseStudyPage({ project, locale = 'en' }: { project: CaseStudyProject; locale?: Locale }) {
+export default async function CaseStudyPage({ project, slug, locale = 'en' }: { project: CaseStudyProject; slug?: string; locale?: Locale }) {
   const isAr = locale === 'ar'
   const copy = COPY[locale]
+  const prefix = isAr ? '/ar' : ''
+  const Back = isAr ? ArrowRight : ArrowLeft
+  const Forward = isAr ? ArrowLeft : ArrowRight
   const name = isAr ? project.nameAr || project.name : project.name
-  const tagline = isAr ? project.taglineAr : project.tagline
   const results = isAr ? project.resultsAr : project.results
   const services = isAr ? project.servicesAr : project.services
-  const sections = [
-    { index: '01', title: copy.overview, body: isAr ? project.overviewAr : project.overview },
-    { index: '02', title: copy.challenge, body: isAr ? project.challengeAr : project.challenge },
-    { index: '03', title: copy.solution, body: isAr ? project.solutionAr : project.solution },
-  ]
+  const story = [
+    { title: copy.overview, body: isAr ? project.overviewAr : project.overview },
+    { title: copy.challenge, body: isAr ? project.challengeAr : project.challenge },
+    { title: copy.solution, body: isAr ? project.solutionAr : project.solution },
+  ].filter(item => item.body)
 
+  // Arabic service names do not map to slugs, so link by position from the English list.
   const linkedServices = services
-    .map(service => ({ name: service, slug: serviceSlug(service) }))
-    .filter((service): service is { name: string; slug: string } => Boolean(service.slug))
+    .map((label, index) => ({ label, slug: serviceSlug(project.services[index]) }))
+    .filter((item): item is { label: string; slug: string } => Boolean(item.slug))
+
+  const all = await getCaseStudies()
+  const position = all.findIndex(item => item.slug === slug)
+  const next = all.length > 1 && position !== -1 ? all[(position + 1) % all.length] : null
 
   return (
-    <article className="case-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
-      <div className="case-shell">
-        <div className="case-route-meta">
-          <Link href={`${isAr ? '/ar' : ''}/#works`} className="pressable">{isAr ? '→' : '←'} {copy.back}</Link>
-          <i />
-          <span>{copy.chapter}</span>
-        </div>
+    <article className="n-case" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+      <header className="n-container n-case__hero" data-reveal="copy">
+        <Link href={`${prefix}/#works`} className="n-back pressable"><Back size={16} weight="regular" aria-hidden="true" />{copy.back}</Link>
+        <div className="n-chips">{project.tags.map(tag => <span className="n-chip" key={tag}>{tag}</span>)}<span className="n-chip">{project.year}</span></div>
+        <h1 className="n-h1">{name}</h1>
+        <p className="n-lead">{isAr ? project.taglineAr : project.tagline}</p>
+        {project.externalUrl && (
+          <a href={project.externalUrl} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--secondary">
+            {copy.visit}<ArrowUpRight size={18} weight="regular" aria-hidden="true" />
+          </a>
+        )}
+      </header>
 
-        <header className="case-hero">
-          <div className="case-tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}<span>{project.year}</span></div>
-          <h1>{name}</h1>
-          {!isAr && project.nameAr && <p className="case-ar-name" lang="ar" dir="rtl">{project.nameAr}</p>}
-          <div className="case-intro">
-            <p>{tagline}</p>
-            {project.externalUrl && <a href={project.externalUrl} target="_blank" rel="noopener noreferrer" className="pressable"><span>{copy.visit}</span><ArrowUpRightIcon size={18} /></a>}
-          </div>
-        </header>
-
-        <div className="case-media">
-          {project.imageUrl ? <Image src={project.imageUrl} alt={`${name}, project screenshot`} fill priority sizes="(max-width: 820px) 100vw, 90vw" /> : <div><i /><i /><i /><span>{copy.image}</span></div>}
-          <span>NOUS / ARCHIVE</span>
-        </div>
-
-        {results.length > 0 && <section className="case-results" aria-label="Project outcomes">
-          {results.map((result, index) => <div key={`${result.metric}-${index}`}><span>0{index + 1}</span><strong>{result.value}</strong><h2>{result.metric}</h2><p>{result.note}</p></div>)}
-        </section>}
-
-        <div className="case-narrative">
-          {sections.map(section => <section key={section.index}><header><span>{section.index}</span><h2>{section.title}</h2></header><p>{section.body}</p></section>)}
-        </div>
-
-        <section className="case-system-map">
-          <div><span>04</span><h2>{copy.services}</h2></div>
-          <div className="case-system-links">
-            {linkedServices.map(service => <Link key={service.slug} href={`${isAr ? '/ar' : ''}/services/${service.slug}`} className="pressable"><span>{service.name}</span><ArrowUpRightIcon size={18} /></Link>)}
-          </div>
-          <div className="case-tech"><span>{copy.tech}</span><div>{project.tech.map(item => <i key={item}>{item}</i>)}</div></div>
-        </section>
-
-        <section className="case-next">
-          <p>{copy.cta}</p>
-          <Link href={isAr ? '/ar/contact' : '/contact'} className="pressable"><span>{copy.start}</span><ArrowUpRightIcon size={18} /></Link>
-        </section>
+      <div className="n-container">
+        <figure className="n-case__media" data-reveal="media">
+          {project.imageUrl
+            ? <Image src={project.imageUrl} alt={name} fill priority sizes="(max-width: 1248px) 100vw, 1200px" />
+            : <b aria-hidden="true">{name.charAt(0)}</b>}
+        </figure>
       </div>
 
+      {results.length > 0 && (
+        <section className="n-section" aria-labelledby="case-results">
+          <div className="n-container">
+            <h2 id="case-results" className="n-h2 n-case__label" data-reveal="copy">{copy.results}</h2>
+            <div className="n-case__results">
+              {results.map((result, index) => (
+                <div key={`${result.metric}-${index}`} className="n-card" data-reveal="grid" style={{ ['--reveal-delay' as string]: `${index * 70}ms` }}>
+                  <strong>{result.value}</strong>
+                  <span className="n-h3">{result.metric}</span>
+                  {result.note && <span className="n-small">{result.note}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="n-section">
+        <div className="n-container n-case__story">
+          {story.map(item => (
+            <section key={item.title} data-reveal="copy">
+              <h2 className="n-h2">{item.title}</h2>
+              <p className="n-lead">{item.body}</p>
+            </section>
+          ))}
+        </div>
+      </div>
+
+      <section className="n-section" aria-label={copy.services}>
+        <div className="n-container n-case__meta">
+          {linkedServices.length > 0 && (
+            <div data-reveal="copy">
+              <h2 className="n-h3">{copy.services}</h2>
+              <ul className="n-card n-case__services">
+                {linkedServices.map(item => (
+                  <li key={item.slug}>
+                    <Link href={`${prefix}/services/${item.slug}`}>{item.label}<Forward size={18} weight="regular" aria-hidden="true" /></Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {project.tech.length > 0 && (
+            <div data-reveal="copy" style={{ ['--reveal-delay' as string]: '80ms' }}>
+              <h2 className="n-h3">{copy.tech}</h2>
+              <div className="n-chips n-case__tech">{project.tech.map(item => <span className="n-chip" key={item}>{item}</span>)}</div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {next && (
+        <div className="n-section">
+          <div className="n-container">
+            <Link href={`${prefix}/work/${next.slug}`} className="n-card n-case__next" data-reveal="grid">
+              <span className="n-case__next-copy">
+                <span className="n-small">{copy.next}</span>
+                <span className="n-h2">{isAr ? next.project.nameAr || next.project.name : next.project.name}</span>
+                <span className="n-body">{isAr ? next.project.taglineAr : next.project.tagline}</span>
+              </span>
+              <span className="n-case__next-img">
+                {next.project.imageUrl ? <Image src={next.project.imageUrl} alt="" fill sizes="(max-width: 900px) 100vw, 40vw" /> : <Forward size={40} weight="regular" aria-hidden="true" />}
+              </span>
+            </Link>
+          </div>
+        </div>
+      )}
+
       <style>{`
-        .case-page{min-height:100dvh;padding:124px clamp(24px,5vw,72px) 104px;background:var(--ink-900);color:var(--paper-100)}.case-shell{width:min(100%,1480px);margin:0 auto}.case-route-meta{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;align-items:center;gap:16px;font-family:var(--font-mono);font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(242,245,236,.45)}.case-route-meta a{min-height:44px;display:inline-flex;align-items:center;color:var(--lime-300)}.case-route-meta i{height:1px;background:rgba(205,237,179,.18)}
-        .case-hero{padding:clamp(72px,9vw,128px) 0 clamp(68px,8vw,112px)}.case-tags{display:flex;flex-wrap:wrap;gap:8px}.case-tags span{padding:6px 10px;border:1px solid rgba(205,237,179,.19);font-family:var(--font-mono);font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--tea-100)}.case-tags span:last-child{color:var(--lime-300)}.case-hero h1{max-width:12ch;margin:28px 0 0;font-family:var(--font-display);font-size:clamp(72px,9vw,144px);font-weight:570;line-height:.86;letter-spacing:-.075em;text-wrap:balance}.case-ar-name{margin:22px 0 0;font-family:var(--font-display-ar);font-size:clamp(28px,3vw,44px);color:var(--tea-100);text-align:left}.case-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.38fr);align-items:end;gap:clamp(52px,9vw,145px);margin-top:clamp(46px,6vw,84px);padding-top:28px;border-top:1px solid rgba(205,237,179,.18)}.case-intro>p{max-width:36ch;margin:0;font-family:var(--font-display);font-size:clamp(25px,2.8vw,44px);line-height:1.18;letter-spacing:-.04em;color:var(--tea-100)}.case-intro>a,.case-next>a{min-height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--lime-300);color:var(--ink-950);font-family:var(--font-mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.case-intro b,.case-next b{font-size:19px}[dir="rtl"] .case-hero h1,[dir="rtl"] .case-intro>p{font-family:var(--font-display-ar);letter-spacing:-.025em;line-height:1.25}[dir="rtl"] .case-intro>a,[dir="rtl"] .case-next>a{font-family:var(--font-arabic);font-size:14px;letter-spacing:0;text-transform:none}
-        .case-media{position:relative;min-height:clamp(400px,62vw,880px);overflow:hidden;background:#0b211a;border:1px solid rgba(205,237,179,.16)}.case-media>img{object-fit:cover}.case-media>div{position:absolute;inset:0;display:grid;place-items:center;background-image:linear-gradient(rgba(205,237,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(205,237,179,.07) 1px,transparent 1px);background-size:64px 64px}.case-media>div i{position:absolute;width:48%;aspect-ratio:1;border:1px solid rgba(206,241,123,.16);border-radius:50%}.case-media>div i:nth-child(2){width:32%}.case-media>div i:nth-child(3){width:17%;border-color:rgba(206,241,123,.36)}.case-media>div span{z-index:1;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime-300)}.case-media>span{position:absolute;z-index:2;right:18px;bottom:16px;font-family:var(--font-mono);font-size:8px;letter-spacing:.12em;color:rgba(242,245,236,.52)}[dir="rtl"] .case-media>span{right:auto;left:18px}
-        .case-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-bottom:1px solid rgba(205,237,179,.17)}.case-results>div{min-height:250px;padding:26px 24px;border-inline-end:1px solid rgba(205,237,179,.14);display:flex;flex-direction:column}.case-results>div:last-child{border:0}.case-results>div>span{font-family:var(--font-mono);font-size:8px;color:rgba(206,241,123,.48)}.case-results strong{margin:auto 0 12px;font-family:var(--font-display);font-size:clamp(42px,5vw,76px);font-weight:560;line-height:1;letter-spacing:-.055em}.case-results h2{margin:0;font-size:15px;font-weight:600}.case-results p{margin:6px 0 0;font-size:12px;color:rgba(242,245,236,.48)}[dir="rtl"] .case-results strong,[dir="rtl"] .case-results h2,[dir="rtl"] .case-results p{font-family:var(--font-arabic)}
-        .case-narrative>section{display:grid;grid-template-columns:minmax(220px,.5fr) minmax(0,1.5fr);gap:clamp(50px,10vw,170px);padding:clamp(78px,9vw,126px) 0;border-bottom:1px solid rgba(205,237,179,.17)}.case-narrative header>span,.case-system-map>div:first-child>span{font-family:var(--font-mono);font-size:9px;color:var(--lime-300)}.case-narrative h2,.case-system-map h2{max-width:9ch;margin:16px 0 0;font-family:var(--font-display);font-size:clamp(40px,4.8vw,72px);font-weight:550;line-height:.98;letter-spacing:-.055em}.case-narrative section>p{max-width:58ch;margin:24px 0 0;font-size:clamp(19px,1.9vw,27px);line-height:1.55;color:rgba(242,245,236,.7);white-space:pre-line}[dir="rtl"] .case-narrative h2,[dir="rtl"] .case-system-map h2{font-family:var(--font-display-ar);line-height:1.35;letter-spacing:-.02em}[dir="rtl"] .case-narrative section>p{font-family:var(--font-arabic);line-height:1.9}
-        .case-system-map{display:grid;grid-template-columns:minmax(220px,.5fr) minmax(0,1fr) minmax(220px,.5fr);gap:clamp(35px,6vw,90px);padding:clamp(78px,9vw,126px) 0;border-bottom:1px solid rgba(205,237,179,.17)}.case-system-links{border-top:1px solid rgba(205,237,179,.17)}.case-system-links a{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid rgba(205,237,179,.14);font-size:16px;color:var(--paper-100)}.case-system-links b{color:var(--lime-300)}.case-tech>span{font-family:var(--font-mono);font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:rgba(242,245,236,.48)}.case-tech>div{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}.case-tech i{padding:7px 10px;border:1px solid rgba(205,237,179,.16);font-family:var(--font-mono);font-size:8px;font-style:normal;color:var(--tea-100)}
-        .case-next{display:grid;grid-template-columns:1fr minmax(280px,.5fr);align-items:center;gap:50px;padding:clamp(82px,10vw,140px) 0 0}.case-next p{margin:0;font-family:var(--font-display);font-size:clamp(38px,5vw,76px);font-weight:550;line-height:.98;letter-spacing:-.055em}[dir="rtl"] .case-next p{font-family:var(--font-display-ar);line-height:1.35;letter-spacing:-.02em}
-        @media(max-width:820px){.case-page{padding:104px 20px 112px}.case-route-meta{grid-template-columns:auto 1fr}.case-route-meta>span{display:none}.case-hero{padding:64px 0 74px}.case-hero h1{font-size:clamp(58px,17vw,82px)}.case-intro{grid-template-columns:1fr;gap:42px}.case-media{min-height:360px}.case-results{grid-template-columns:1fr 1fr}.case-results>div{min-height:190px}.case-narrative>section,.case-system-map{grid-template-columns:1fr;gap:42px}.case-system-map{gap:54px}.case-next{grid-template-columns:1fr;gap:44px}.case-next a{width:100%}}@media(max-width:430px){.case-results{grid-template-columns:1fr}.case-results>div{min-height:170px;border-inline-end:0;border-bottom:1px solid rgba(205,237,179,.14)}}
+        .n-case__hero { display: grid; gap: 20px; justify-items: start; padding-top: 128px; padding-bottom: 48px; }
+        .n-case__hero .n-h1 { max-width: 16ch; }
+        .n-case__media {
+          position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden;
+          border-radius: var(--n-r-md); background: var(--n-tint); box-shadow: var(--n-shadow);
+          display: grid; place-items: center;
+        }
+        .n-case__media img { object-fit: cover; }
+        .n-case__media b { font-family: var(--font-display); font-size: clamp(96px, 14vw, 180px); font-weight: 500; color: var(--n-accent); }
+        .n-case__label { margin-bottom: 32px; }
+        .n-case__results { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .n-case__results > div { display: grid; gap: 8px; align-content: end; min-height: 180px; padding: 24px; }
+        .n-case__results strong { font-family: var(--font-display); font-size: clamp(40px, 4.4vw, 60px); font-weight: 500; line-height: 1; letter-spacing: -.04em; color: var(--n-accent); }
+        [dir="rtl"] .n-case__results strong { font-family: var(--font-display-ar); letter-spacing: 0; }
+        .n-case__story { display: grid; gap: 72px; max-width: calc(760px + var(--n-gutter) * 2); }
+        .n-case__story section { display: grid; gap: 16px; }
+        .n-case__story .n-h2 { font-size: clamp(28px, 2.8vw, 40px); }
+        .n-case__story .n-lead { max-width: 65ch; white-space: pre-line; }
+        .n-case__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }
+        .n-case__meta .n-h3 { margin-bottom: 16px; }
+        .n-case__services { list-style: none; margin: 0; padding: 0 20px; }
+        .n-case__services li + li { border-top: 1px solid var(--n-line); }
+        .n-case__services a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; font-size: 16px; font-weight: 500; color: var(--n-ink); }
+        .n-case__services svg { color: var(--n-accent); transition: transform var(--motion-ui) var(--ease-out); }
+        .n-case__next { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); overflow: hidden; transition: box-shadow var(--motion-ui) ease, transform var(--motion-ui) var(--ease-out); }
+        .n-case__next-copy { display: grid; gap: 12px; align-content: center; padding: 40px; }
+        .n-case__next-img { position: relative; min-height: 240px; background: var(--n-tint); display: grid; place-items: center; color: var(--n-accent); }
+        .n-case__next-img img { object-fit: cover; }
+        @media (hover: hover) and (pointer: fine) {
+          .n-case__services a:hover svg { transform: translateX(3px); }
+          [dir="rtl"] .n-case__services a:hover svg { transform: translateX(-3px); }
+          .n-case__next:hover { transform: translateY(-3px); box-shadow: var(--n-shadow); }
+        }
+        @media (max-width: 900px) {
+          .n-case__hero { padding-top: 104px; padding-bottom: 32px; }
+          .n-case__media { aspect-ratio: 4 / 3; }
+          .n-case__story { gap: 48px; }
+          .n-case__meta, .n-case__next { grid-template-columns: 1fr; gap: 40px; }
+          .n-case__next { gap: 0; }
+          .n-case__next-copy { padding: 28px 24px; }
+          .n-case__next-img { min-height: 200px; }
+        }
       `}</style>
     </article>
   )

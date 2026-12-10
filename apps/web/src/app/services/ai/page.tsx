@@ -1,10 +1,6 @@
+import InnerShell from '@/components/layout/InnerShell'
 import type { Metadata } from 'next'
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import Footer from '@/sections/footer/Footer'
 import ServicePage, { type ServicePageData } from '@/sections/service/ServicePage'
-import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
   title: 'AI Development',
@@ -32,7 +28,6 @@ const jsonLd = {
   '@type': 'Service',
   name: 'Artificial Intelligence Development',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
-  areaServed: ['QA', 'AE', 'SA'],
   description: 'Custom AI development services including LLMs, RAG pipelines, AI agents, NLP, and intelligent automation for businesses anywhere.',
   url: 'https://nous.qa/services/ai',
 }
@@ -88,17 +83,10 @@ const service: ServicePageData = {
 export const revalidate = 60
 
 export default async function AIServicePage() {
-  const chrome = await getSiteChrome()
   return (
-    <>
-      <Cursor />
-      <Noise />
-      <Nav siteName={chrome.siteName} />
-      <main id="main-content">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <ServicePage service={service} />
-      </main>
-      <Footer siteName={chrome.siteName} companyName={chrome.companyName} contactItems={chrome.contactItems} socialItems={chrome.socialItems} footerCopyright={chrome.footerCopyright} />
-    </>
+    <InnerShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ServicePage service={service} />
+    </InnerShell>
   )
 }

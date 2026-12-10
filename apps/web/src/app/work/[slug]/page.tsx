@@ -1,11 +1,7 @@
+import InnerShell from '@/components/layout/InnerShell'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import Footer from '@/sections/footer/Footer'
 import CaseStudyPage from '@/sections/work/CaseStudyPage'
-import { getSiteChrome } from '@/lib/site-chrome'
 import { getCaseStudy, getCaseStudySlugs } from '@/lib/case-studies'
 
 export const revalidate = 60
@@ -51,7 +47,7 @@ export default async function WorkCaseStudy(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params
-  const [project, chrome] = await Promise.all([getCaseStudy(slug), getSiteChrome()])
+  const project = await getCaseStudy(slug)
   if (!project) notFound()
 
   const jsonLd = {
@@ -66,24 +62,9 @@ export default async function WorkCaseStudy(
   }
 
   return (
-    <>
-      <Cursor />
-      <Noise />
-      <Nav siteName={chrome.siteName} showLanguageSwitch />
-      <main id="main-content">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <CaseStudyPage project={project} />
-      </main>
-      <Footer
-        siteName={chrome.siteName}
-        companyName={chrome.companyName}
-        contactItems={chrome.contactItems}
-        socialItems={chrome.socialItems}
-        footerCopyright={chrome.footerCopyright}
-      />
-    </>
+    <InnerShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <CaseStudyPage project={project} slug={slug} />
+    </InnerShell>
   )
 }

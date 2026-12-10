@@ -284,6 +284,42 @@ body:has(.n-page) { background: var(--tea-100); }
   [dir="rtl"] .n-link:hover svg { transform: translateX(-3px); }
 }
 
+/* Back link at the top of inner pages; the arrow flips with direction. */
+.n-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 500; color: var(--n-muted); }
+.n-back svg { transition: transform var(--motion-ui) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .n-back:hover { color: var(--n-accent); }
+  .n-back:hover svg { transform: translateX(-3px); }
+  [dir="rtl"] .n-back:hover svg { transform: translateX(3px); }
+}
+
+/* Screen-reader-only text. */
+.n-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Loader: appears after 200ms so fast pages never flash it. */
+.n-loader { min-height: 100dvh; display: grid; place-items: center; }
+.n-loader__mark { opacity: 0; animation: n-loader-in .4s var(--ease-out) .2s forwards, n-loader-breathe 2.4s ease-in-out .6s infinite; }
+.n-loader__bar {
+  position: fixed; top: 0; inset-inline: 0; height: 2px; background: var(--n-accent);
+  transform: scaleX(0); transform-origin: left center; animation: n-loader-bar 2.4s var(--ease-out) .2s forwards;
+}
+[dir="rtl"] .n-loader__bar { transform-origin: right center; }
+@keyframes n-loader-in { to { opacity: 1; } }
+@keyframes n-loader-breathe {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(21, 114, 87, 0)); }
+  50% { transform: scale(1.04); filter: drop-shadow(0 0 18px rgba(21, 114, 87, .35)); }
+}
+@keyframes n-loader-bar { to { transform: scaleX(.85); } }
+@media (prefers-reduced-motion: reduce) { .n-loader__bar { display: none; } .n-loader__mark { opacity: 1; } }
+
+/* Status pages: 404, error, offline. */
+.n-status { min-height: 100dvh; display: grid; place-items: center; padding: 96px var(--n-gutter); text-align: center; }
+.n-status__box { display: grid; gap: 18px; justify-items: center; max-width: 620px; }
+.n-status__code { font-family: var(--font-display); font-size: clamp(96px, 16vw, 180px); font-weight: 500; line-height: .9; letter-spacing: -.05em; color: rgba(8, 71, 52, .16); }
+.n-status .n-h1 { font-size: clamp(34px, 4.4vw, 56px); }
+.n-status__ar { margin: 0; font-family: var(--font-display-ar); font-size: clamp(22px, 2.6vw, 30px); color: var(--n-body); }
+.n-status__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+
 /* Surfaces */
 .n-card { background: var(--n-card); border: 1px solid var(--n-line); border-radius: var(--n-r-md); }
 .n-chip {
