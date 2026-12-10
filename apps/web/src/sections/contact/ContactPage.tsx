@@ -1,10 +1,15 @@
 'use client'
 
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { createPortal } from 'react-dom'
-import { useReducedMotion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import {
+  ArrowLeft, ArrowRight, Brain, Browsers, Check, CheckCircle, CircleNotch, Clock, Cloud, DeviceMobile,
+  PenNib, Question, ShoppingBagOpen, WarningCircle, WhatsappLogo,
+} from '@phosphor-icons/react'
 import { track } from '@/lib/analytics'
+import { serviceSlug } from '@/lib/service-slugs'
 import type { Locale } from '@/i18n/config'
+import CountryPicker, { COUNTRY_CODES } from './CountryPicker'
 
 export interface ContactService {
   id: string
@@ -16,1317 +21,507 @@ export interface ContactService {
 }
 
 interface ContactPageProps {
-  services:      ContactService[]
+  services: ContactService[]
   contactEmail?: string
-  locale?:       Locale
+  whatsapp?: string
+  locale?: Locale
 }
 
-const CONTACT_COPY = {
+const ICONS = { ai: Brain, 'full-stack': Browsers, mobile: DeviceMobile, ecommerce: ShoppingBagOpen, cloud: Cloud, design: PenNib } as const
+
+const COPY = {
   en: {
-    successAria: 'Brief received successfully', successTitle: 'Brief received.', successPrefix: "We'll reply to", successSuffix: 'within 24 hours.', dismiss: 'Dismiss',
-    countryCodes: 'Country codes', countrySearch: 'Search country...', searchCountries: 'Search countries', clearSearch: 'Clear search', noResults: 'No results',
-    yourBrief: 'Your Brief', startName: 'Start with your name', addContact: 'Add your contact details', chooseService: 'Choose a service', almost: 'Almost there', complete: 'Brief complete',
-    greeting: 'Hello', emptyBrief: 'Your\nBrief.', service: 'Service', vision: 'Vision', completion: 'Completion', startBrief: 'Start your brief.',
-    title: 'Start a project.', subtitle: "Fill in the brief. We'll reply within 24 hours.", nameLabel: "What's your name?", startHere: 'Start here', namePlaceholder: 'Your name',
-    phone: 'Phone', optional: 'Optional', selectCode: 'Select country code', phoneAria: 'Phone number (optional)', phoneError: 'Enter a valid number (digits only)',
-    email: 'Email address', emailError: 'Enter a valid email address', needs: 'What do you need?', needsAria: 'Select the services you need', allApply: 'Select all that apply', serviceOptions: 'Service options',
-    notSure: 'Not sure yet', goals: 'Tell us your goals below', selectedSingle: 'service selected', selectedPlural: 'services selected', visionLabel: 'Describe your vision', visionPlaceholder: "Tell us what you're building…", visionAria: 'Describe your vision or project',
-    sending: 'Sending...', transmit: 'Transmit Brief', submitAria: 'Submit your brief', sendingAria: 'Sending your brief, please wait', response: 'Response within 24h', reply: 'Reply within 24h',
-    invalidName: 'Enter your name to continue.', invalidPhone: 'Enter a valid phone number, or clear the field to leave it blank.', invalidEmail: 'Enter a valid email address to continue.', invalidService: 'Select at least one service to continue.', invalidMessage: 'Describe your vision to continue.', submitFailed: 'Something went wrong. Email us directly at',
+    title: 'Start a project.', lead: 'Four short questions. We reply within 24 hours.',
+    q1: "What's your name?", namePh: 'Your full name',
+    q2: 'How can we reach you?', email: 'Email', phone: 'Phone', optional: 'Optional',
+    phoneHelp: 'The same number works for WhatsApp.',
+    q3: 'What do you need?', q3Help: 'Pick everything that applies.', notSure: 'Not sure yet', notSureHelp: "Tell us the goal and we'll suggest the path.",
+    q4: 'Tell us about your idea', q4Help: 'A few lines is enough. What are you building, and for whom?', q4Ph: 'We want to build…',
+    starters: ['We want to build a new…', 'Our current product needs…', 'We would like AI to help with…'],
+    errName: 'Please add your name.', errEmail: 'Enter a valid email, like name@company.com.', errPhone: 'Use digits only, or leave it empty.',
+    errSvc: 'Pick at least one option, or choose "Not sure yet".', errMsg: 'Add a line or two about your idea.',
+    send: 'Send your brief', sending: 'Sending…', progress: (n: number) => `${n} of 4 done`,
+    failed: 'We could not send it. Please try again, or reach us directly:',
+    summary: 'Your brief', sName: 'Name', sReply: 'Reply to', sPhone: 'Phone', sNeeds: 'Needs', sIdea: 'Idea', empty: 'Not added yet',
+    reply: 'We reply within 24 hours', talk: 'Prefer to talk? WhatsApp us',
+    doneTitle: (n: string) => (n ? `Thank you, ${n}. Your brief is in.` : 'Thank you. Your brief is in.'),
+    doneBody: (e: string) => `We will reply to ${e} within 24 hours.`, doneWa: 'Message us on WhatsApp', doneHome: 'Back to home', again: 'Send another brief',
+    country: 'Country code', search: 'Search country', noCountry: 'No match',
   },
   ar: {
-    successAria: 'تم استلام موجز المشروع بنجاح', successTitle: 'تم استلام موجزك.', successPrefix: 'سنرد على', successSuffix: 'خلال 24 ساعة.', dismiss: 'إغلاق',
-    countryCodes: 'رموز الدول', countrySearch: 'ابحث عن دولة...', searchCountries: 'البحث في الدول', clearSearch: 'مسح البحث', noResults: 'لا توجد نتائج',
-    yourBrief: 'موجز مشروعك', startName: 'ابدأ بكتابة اسمك', addContact: 'أضف بيانات التواصل', chooseService: 'اختر خدمة', almost: 'أوشكت على الانتهاء', complete: 'اكتمل الموجز',
-    greeting: 'مرحباً', emptyBrief: 'موجز\nمشروعك.', service: 'الخدمة', vision: 'الرؤية', completion: 'نسبة الاكتمال', startBrief: 'ابدأ موجز مشروعك.',
-    title: 'ابدأ مشروعك.', subtitle: 'املأ الموجز وسنرد عليك خلال 24 ساعة.', nameLabel: 'ما اسمك؟', startHere: 'ابدأ هنا', namePlaceholder: 'الاسم',
-    phone: 'رقم الهاتف', optional: 'اختياري', selectCode: 'اختر رمز الدولة', phoneAria: 'رقم الهاتف اختياري', phoneError: 'أدخل رقماً صحيحاً',
-    email: 'البريد الإلكتروني', emailError: 'أدخل بريداً إلكترونياً صحيحاً', needs: 'ما الذي تحتاجه؟', needsAria: 'اختر الخدمات التي تحتاجها', allApply: 'يمكنك اختيار أكثر من خدمة', serviceOptions: 'خيارات الخدمات',
-    notSure: 'لست متأكداً بعد', goals: 'أخبرنا بأهدافك أدناه', selectedSingle: 'خدمة محددة', selectedPlural: 'خدمات محددة', visionLabel: 'صف رؤيتك', visionPlaceholder: 'أخبرنا عما تريد بناءه…', visionAria: 'صف رؤيتك أو مشروعك',
-    sending: 'جارٍ الإرسال...', transmit: 'أرسل الموجز', submitAria: 'إرسال موجز المشروع', sendingAria: 'جارٍ إرسال الموجز، يرجى الانتظار', response: 'نرد خلال 24 ساعة', reply: 'الرد خلال 24 ساعة',
-    invalidName: 'أدخل اسمك للمتابعة.', invalidPhone: 'أدخل رقم هاتف صحيحاً أو اترك الحقل فارغاً.', invalidEmail: 'أدخل بريداً إلكترونياً صحيحاً للمتابعة.', invalidService: 'اختر خدمة واحدة على الأقل.', invalidMessage: 'صف رؤيتك للمتابعة.', submitFailed: 'حدث خطأ. راسلنا مباشرة على',
+    title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة قصيرة، ونرد عليك خلال 24 ساعة.',
+    q1: 'ما اسمك؟', namePh: 'اسمك الكامل',
+    q2: 'كيف نتواصل معك؟', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', optional: 'اختياري',
+    phoneHelp: 'الرقم نفسه يصلح للتواصل عبر واتساب.',
+    q3: 'بماذا نساعدك؟', q3Help: 'اختر كل ما ينطبق.', notSure: 'لست متأكداً بعد', notSureHelp: 'أخبرنا بهدفك ونقترح عليك الطريق.',
+    q4: 'أخبرنا عن فكرتك', q4Help: 'بضعة أسطر تكفي. ماذا تريد أن تبني، ولمن؟', q4Ph: 'نريد أن نبني…',
+    starters: ['نريد أن نبني…', 'منتجنا الحالي يحتاج إلى…', 'نريد أن يساعدنا الذكاء الاصطناعي في…'],
+    errName: 'أضف اسمك من فضلك.', errEmail: 'أدخل بريداً صحيحاً، مثل name@company.com.', errPhone: 'استخدم أرقاماً فقط، أو اترك الحقل فارغاً.',
+    errSvc: 'اختر خياراً واحداً على الأقل، أو «لست متأكداً بعد».', errMsg: 'أضف سطراً أو سطرين عن فكرتك.',
+    send: 'أرسل طلبك', sending: 'جارٍ الإرسال…', progress: (n: number) => `${n} من 4`,
+    failed: 'تعذّر الإرسال. حاول مرة أخرى، أو تواصل معنا مباشرة:',
+    summary: 'موجزك', sName: 'الاسم', sReply: 'نرد على', sPhone: 'الهاتف', sNeeds: 'الاحتياج', sIdea: 'الفكرة', empty: 'لم يُضف بعد',
+    reply: 'نرد خلال 24 ساعة', talk: 'تفضّل الحديث؟ راسلنا عبر واتساب',
+    doneTitle: (n: string) => (n ? `شكراً ${n}، وصلنا طلبك.` : 'شكراً، وصلنا طلبك.'),
+    doneBody: (e: string) => `سنرد عليك على ${e} خلال 24 ساعة.`, doneWa: 'راسلنا عبر واتساب', doneHome: 'العودة إلى الرئيسية', again: 'أرسل طلباً آخر',
+    country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج',
   },
 } as const
 
-const COUNTRY_CODES = [
-  { iso: 'QA', code: '+974', name: 'Qatar',               flag: '🇶🇦' },
-  { iso: 'SA', code: '+966', name: 'Saudi Arabia',        flag: '🇸🇦' },
-  { iso: 'AE', code: '+971', name: 'UAE',                 flag: '🇦🇪' },
-  { iso: 'KW', code: '+965', name: 'Kuwait',              flag: '🇰🇼' },
-  { iso: 'OM', code: '+968', name: 'Oman',                flag: '🇴🇲' },
-  { iso: 'BH', code: '+973', name: 'Bahrain',             flag: '🇧🇭' },
-  { iso: 'AF', code: '+93',  name: 'Afghanistan',         flag: '🇦🇫' },
-  { iso: 'AL', code: '+355', name: 'Albania',             flag: '🇦🇱' },
-  { iso: 'DZ', code: '+213', name: 'Algeria',             flag: '🇩🇿' },
-  { iso: 'AR', code: '+54',  name: 'Argentina',           flag: '🇦🇷' },
-  { iso: 'AU', code: '+61',  name: 'Australia',           flag: '🇦🇺' },
-  { iso: 'AT', code: '+43',  name: 'Austria',             flag: '🇦🇹' },
-  { iso: 'AZ', code: '+994', name: 'Azerbaijan',          flag: '🇦🇿' },
-  { iso: 'BD', code: '+880', name: 'Bangladesh',          flag: '🇧🇩' },
-  { iso: 'BE', code: '+32',  name: 'Belgium',             flag: '🇧🇪' },
-  { iso: 'BR', code: '+55',  name: 'Brazil',              flag: '🇧🇷' },
-  { iso: 'BG', code: '+359', name: 'Bulgaria',            flag: '🇧🇬' },
-  { iso: 'CA', code: '+1',   name: 'Canada',              flag: '🇨🇦' },
-  { iso: 'CL', code: '+56',  name: 'Chile',               flag: '🇨🇱' },
-  { iso: 'CN', code: '+86',  name: 'China',               flag: '🇨🇳' },
-  { iso: 'CO', code: '+57',  name: 'Colombia',            flag: '🇨🇴' },
-  { iso: 'HR', code: '+385', name: 'Croatia',             flag: '🇭🇷' },
-  { iso: 'CZ', code: '+420', name: 'Czech Republic',      flag: '🇨🇿' },
-  { iso: 'DK', code: '+45',  name: 'Denmark',             flag: '🇩🇰' },
-  { iso: 'EG', code: '+20',  name: 'Egypt',               flag: '🇪🇬' },
-  { iso: 'EE', code: '+372', name: 'Estonia',             flag: '🇪🇪' },
-  { iso: 'ET', code: '+251', name: 'Ethiopia',            flag: '🇪🇹' },
-  { iso: 'FI', code: '+358', name: 'Finland',             flag: '🇫🇮' },
-  { iso: 'FR', code: '+33',  name: 'France',              flag: '🇫🇷' },
-  { iso: 'DE', code: '+49',  name: 'Germany',             flag: '🇩🇪' },
-  { iso: 'GH', code: '+233', name: 'Ghana',               flag: '🇬🇭' },
-  { iso: 'GR', code: '+30',  name: 'Greece',              flag: '🇬🇷' },
-  { iso: 'HK', code: '+852', name: 'Hong Kong',           flag: '🇭🇰' },
-  { iso: 'HU', code: '+36',  name: 'Hungary',             flag: '🇭🇺' },
-  { iso: 'IN', code: '+91',  name: 'India',               flag: '🇮🇳' },
-  { iso: 'ID', code: '+62',  name: 'Indonesia',           flag: '🇮🇩' },
-  { iso: 'IR', code: '+98',  name: 'Iran',                flag: '🇮🇷' },
-  { iso: 'IQ', code: '+964', name: 'Iraq',                flag: '🇮🇶' },
-  { iso: 'IE', code: '+353', name: 'Ireland',             flag: '🇮🇪' },
-  { iso: 'IL', code: '+972', name: 'Israel',              flag: '🇮🇱' },
-  { iso: 'IT', code: '+39',  name: 'Italy',               flag: '🇮🇹' },
-  { iso: 'JP', code: '+81',  name: 'Japan',               flag: '🇯🇵' },
-  { iso: 'JO', code: '+962', name: 'Jordan',              flag: '🇯🇴' },
-  { iso: 'KZ', code: '+7',   name: 'Kazakhstan',          flag: '🇰🇿' },
-  { iso: 'KE', code: '+254', name: 'Kenya',               flag: '🇰🇪' },
-  { iso: 'KR', code: '+82',  name: 'South Korea',         flag: '🇰🇷' },
-  { iso: 'LB', code: '+961', name: 'Lebanon',             flag: '🇱🇧' },
-  { iso: 'LY', code: '+218', name: 'Libya',               flag: '🇱🇾' },
-  { iso: 'LT', code: '+370', name: 'Lithuania',           flag: '🇱🇹' },
-  { iso: 'MY', code: '+60',  name: 'Malaysia',            flag: '🇲🇾' },
-  { iso: 'MX', code: '+52',  name: 'Mexico',              flag: '🇲🇽' },
-  { iso: 'MA', code: '+212', name: 'Morocco',             flag: '🇲🇦' },
-  { iso: 'NL', code: '+31',  name: 'Netherlands',         flag: '🇳🇱' },
-  { iso: 'NZ', code: '+64',  name: 'New Zealand',         flag: '🇳🇿' },
-  { iso: 'NG', code: '+234', name: 'Nigeria',             flag: '🇳🇬' },
-  { iso: 'NO', code: '+47',  name: 'Norway',              flag: '🇳🇴' },
-  { iso: 'PK', code: '+92',  name: 'Pakistan',            flag: '🇵🇰' },
-  { iso: 'PS', code: '+970', name: 'Palestine',           flag: '🇵🇸' },
-  { iso: 'PH', code: '+63',  name: 'Philippines',         flag: '🇵🇭' },
-  { iso: 'PL', code: '+48',  name: 'Poland',              flag: '🇵🇱' },
-  { iso: 'PT', code: '+351', name: 'Portugal',            flag: '🇵🇹' },
-  { iso: 'RO', code: '+40',  name: 'Romania',             flag: '🇷🇴' },
-  { iso: 'RU', code: '+7',   name: 'Russia',              flag: '🇷🇺' },
-  { iso: 'SN', code: '+221', name: 'Senegal',             flag: '🇸🇳' },
-  { iso: 'RS', code: '+381', name: 'Serbia',              flag: '🇷🇸' },
-  { iso: 'SG', code: '+65',  name: 'Singapore',           flag: '🇸🇬' },
-  { iso: 'ZA', code: '+27',  name: 'South Africa',        flag: '🇿🇦' },
-  { iso: 'ES', code: '+34',  name: 'Spain',               flag: '🇪🇸' },
-  { iso: 'LK', code: '+94',  name: 'Sri Lanka',           flag: '🇱🇰' },
-  { iso: 'SE', code: '+46',  name: 'Sweden',              flag: '🇸🇪' },
-  { iso: 'CH', code: '+41',  name: 'Switzerland',         flag: '🇨🇭' },
-  { iso: 'SY', code: '+963', name: 'Syria',               flag: '🇸🇾' },
-  { iso: 'TW', code: '+886', name: 'Taiwan',              flag: '🇹🇼' },
-  { iso: 'TZ', code: '+255', name: 'Tanzania',            flag: '🇹🇿' },
-  { iso: 'TH', code: '+66',  name: 'Thailand',            flag: '🇹🇭' },
-  { iso: 'TN', code: '+216', name: 'Tunisia',             flag: '🇹🇳' },
-  { iso: 'TR', code: '+90',  name: 'Turkey',              flag: '🇹🇷' },
-  { iso: 'UG', code: '+256', name: 'Uganda',              flag: '🇺🇬' },
-  { iso: 'UA', code: '+380', name: 'Ukraine',             flag: '🇺🇦' },
-  { iso: 'GB', code: '+44',  name: 'United Kingdom',      flag: '🇬🇧' },
-  { iso: 'US', code: '+1',   name: 'United States',       flag: '🇺🇸' },
-  { iso: 'UY', code: '+598', name: 'Uruguay',             flag: '🇺🇾' },
-  { iso: 'UZ', code: '+998', name: 'Uzbekistan',          flag: '🇺🇿' },
-  { iso: 'VN', code: '+84',  name: 'Vietnam',             flag: '🇻🇳' },
-  { iso: 'YE', code: '+967', name: 'Yemen',               flag: '🇾🇪' },
-  { iso: 'ZM', code: '+260', name: 'Zambia',              flag: '🇿🇲' },
-  { iso: 'ZW', code: '+263', name: 'Zimbabwe',            flag: '🇿🇼' },
-]
+// Plain Arabic names for the form; the homepage uses more poetic ones.
+const PLAIN_AR: Record<keyof typeof ICONS, string> = {
+  ai: 'الذكاء الاصطناعي', 'full-stack': 'المواقع والمنصات', mobile: 'تطبيقات الجوال',
+  ecommerce: 'المتاجر الإلكترونية', cloud: 'البنية السحابية', design: 'التصميم والهوية',
+}
 
-export default function ContactPage({ services, contactEmail = 'we@nous.qa', locale = 'en' }: ContactPageProps) {
+const DRAFT_KEY = 'nous-contact-draft'
+const HERO_NAME_KEY = 'nous-hero-name'
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export default function ContactPage({ services, contactEmail = 'we@nous.qa', whatsapp = '+97477484004', locale = 'en' }: ContactPageProps) {
   const isAr = locale === 'ar'
-  const copy = CONTACT_COPY[locale]
-  const [name,        setName]        = useState('')
-  const [email,       setEmail]       = useState('')
-  const [phone,       setPhone]       = useState('')
-  const [countryCode, setCountryCode] = useState('+974')
-  const [message,     setMessage]     = useState('')
-  const [selectedSvc, setSelectedSvc] = useState<Set<string>>(new Set())
-  const [submitted,   setSubmitted]   = useState(false)
-  const [submitting,  setSubmitting]  = useState(false)
-  const [error,       setError]       = useState('')
-  const [dialOpen,    setDialOpen]    = useState(false)
-  const [dialSearch,  setDialSearch]  = useState('')
-  const [dialPos,     setDialPos]     = useState({ top: 0, left: 0 })
-  const dialRef    = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const searchRef  = useRef<HTMLInputElement>(null)
-  const reduced = !!useReducedMotion()
+  const copy = COPY[locale]
+  const Forward = isAr ? ArrowLeft : ArrowRight
+  const waHref = `https://wa.me/${whatsapp.replace(/\D/g, '')}`
 
-  // Close dial dropdown on outside click
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [countryIso, setCountryIso] = useState('QA')
+  const [message, setMessage] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [tried, setTried] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'sending' | 'error' | 'done'>('idle')
+  const restored = useRef(false)
+  const messageRef = useRef<HTMLTextAreaElement>(null)
+  const doneRef = useRef<HTMLHeadingElement>(null)
+
+  const countryCode = COUNTRY_CODES.find(item => item.iso === countryIso)?.code ?? '+974'
+  const hasName = name.trim().length > 0
+  const hasEmail = EMAIL_RE.test(email.trim())
+  const phoneDigits = phone.replace(/[\s\-()]/g, '')
+  const hasPhone = phoneDigits.length === 0 || /^\d{5,15}$/.test(phoneDigits)
+  const hasSvc = picked.length > 0
+  const hasMsg = message.trim().length > 0
+  const doneCount = [hasName, hasEmail, hasSvc, hasMsg].filter(Boolean).length
+  const show = (field: string) => tried || Boolean(touched[field])
+  const errors = {
+    name: show('name') && !hasName ? copy.errName : '',
+    email: show('email') && !hasEmail ? copy.errEmail : '',
+    phone: show('phone') && !hasPhone ? copy.errPhone : '',
+    svc: tried && !hasSvc ? copy.errSvc : '',
+    msg: show('msg') && !hasMsg ? copy.errMsg : '',
+  }
+
+  // Restore a saved draft, or carry over the name typed in the homepage hero.
+  // Deferred to a microtask so the first render matches the server HTML.
   useEffect(() => {
-    if (!dialOpen) return
-    const handler = (e: MouseEvent) => {
-      const t = e.target as Node
-      const clickedDropdown = dialRef.current?.contains(t)
-      const clickedTrigger  = triggerRef.current?.contains(t)
-      if (!clickedDropdown && !clickedTrigger) {
-        setDialOpen(false)
-        setDialSearch('')
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [dialOpen])
+    queueMicrotask(() => {
+      try {
+        const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
+        if (draft) {
+          setName(draft.name ?? ''); setEmail(draft.email ?? ''); setPhone(draft.phone ?? '')
+          setMessage(draft.message ?? ''); setPicked(Array.isArray(draft.picked) ? draft.picked : [])
+          if (draft.countryIso) setCountryIso(draft.countryIso)
+        } else {
+          const heroName = sessionStorage.getItem(HERO_NAME_KEY)
+          if (heroName) setName(heroName)
+          const region = navigator.language.split('-')[1]?.toUpperCase()
+          const match = COUNTRY_CODES.find(item => item.iso === region)
+          if (match) setCountryIso(match.iso)
+        }
+      } catch { /* storage blocked: start empty */ }
+      restored.current = true
+    })
+  }, [])
 
-  // Focus search when dropdown opens
+  // Keep a draft for the visit so a refresh never loses what was typed.
   useEffect(() => {
-    if (dialOpen) setTimeout(() => searchRef.current?.focus(), 50)
-  }, [dialOpen])
-
-  const filteredCodes = COUNTRY_CODES.filter(c =>
-    c.name.toLowerCase().includes(dialSearch.toLowerCase()) ||
-    c.code.includes(dialSearch) ||
-    c.iso.toLowerCase().includes(dialSearch.toLowerCase())
-  )
-  const selectedCountry = COUNTRY_CODES.find(c => c.code === countryCode) ?? COUNTRY_CODES[0]
-
-  const hasName  = name.trim().length > 0
-  const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
-  const hasPhone = phone.trim().length === 0 || /^\d{5,15}$/.test(phone.replace(/[\s\-()]/g, ''))
-  const hasSvc   = selectedSvc.size > 0
-  const hasMsg   = message.trim().length > 0
-
-  // Inline validation errors (shown only after blur)
-  const [emailTouched, setEmailTouched] = useState(false)
-  const [phoneTouched, setPhoneTouched] = useState(false)
-  const emailError = emailTouched && email.trim().length > 0 && !hasEmail
-  const phoneError = phoneTouched && phone.trim().length > 0 && !hasPhone
+    if (!restored.current || status === 'done') return
+    const timer = setTimeout(() => {
+      try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ name, email, phone, countryIso, message, picked })) } catch { /* ignore */ }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [name, email, phone, countryIso, message, picked, status])
 
   const tracked = useRef({ start: false, s1: false, s2: false, s3: false, s4: false })
   useEffect(() => {
     const t = tracked.current
     if (!t.start && name.length > 0) { t.start = true; track('contact_form_started') }
-    if (!t.s1 && hasName)  { t.s1 = true; track('contact_form_step', { step: 1 }) }
+    if (!t.s1 && hasName) { t.s1 = true; track('contact_form_step', { step: 1 }) }
     if (!t.s2 && hasEmail) { t.s2 = true; track('contact_form_step', { step: 2 }) }
-    if (!t.s3 && hasSvc)   { t.s3 = true; track('contact_form_step', { step: 3 }) }
-    if (!t.s4 && hasMsg)   { t.s4 = true; track('contact_form_step', { step: 4 }) }
+    if (!t.s3 && hasSvc) { t.s3 = true; track('contact_form_step', { step: 3 }) }
+    if (!t.s4 && hasMsg) { t.s4 = true; track('contact_form_step', { step: 4 }) }
   }, [name, hasName, hasEmail, hasSvc, hasMsg])
 
-  const filled  = [hasName, hasEmail, hasSvc, hasMsg].filter(Boolean).length
-  const pct     = Math.round((filled / 4) * 100)
-  const isReady = filled === 4 && hasPhone
-
-  // Brief preview derived strings
-  const briefName   = hasName ? name.split(' ')[0] : null
-  // Phone + email render side by side as one step, so the status names both
-  // rather than singling out whichever one happens to be on the right.
-  const briefStatus = !hasName
-    ? copy.startName
-    : !hasEmail ? copy.addContact
-    : !hasSvc   ? copy.chooseService
-    : !hasMsg   ? copy.almost
-    : copy.complete
-
-  // Step state helpers
-  const stepDone   = (i: number) => !![hasName, hasEmail, hasSvc, hasMsg][i]
-  const stepActive = (i: number) => {
-    const checks = [hasName, hasEmail, hasSvc, hasMsg]
-    return !checks[i] && (i === 0 || !!checks[i - 1])
-  }
-  const stepOpacity = (i: number) =>
-    stepDone(i) || stepActive(i) ? 1 : 0.55
-
-  // On success: keep form data visible behind the overlay until it actually
-  // closes (timeout or dismiss), so a refresh during the 5s window doesn't
-  // show a blank form.
-  const closeSuccess = useCallback(() => {
-    setSubmitted(false)
-    setName(''); setEmail(''); setPhone(''); setMessage('')
-    setSelectedSvc(new Set())
-  }, [])
-
+  // Grow the idea box with its text.
   useEffect(() => {
-    if (!submitted) return
-    const t = setTimeout(closeSuccess, 5000)
-    return () => clearTimeout(t)
-  }, [submitted, closeSuccess])
+    const box = messageRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${Math.min(box.scrollHeight, 420)}px`
+  }, [message])
 
-  const toggleService = useCallback((val: string) => {
-    setSelectedSvc(prev => {
-      const next = new Set(prev)
-      if (val === copy.notSure) {
-        if (next.has(val)) next.delete(val)
-        else {
-          next.clear()
-          next.add(val)
-        }
-      } else {
-        next.delete(copy.notSure)
-        if (next.has(val)) next.delete(val)
-        else next.add(val)
-      }
-      return next
+  useEffect(() => { if (status === 'done') doneRef.current?.focus() }, [status])
+
+  const toggle = useCallback((value: string) => {
+    setPicked(current => {
+      if (value === copy.notSure) return current.includes(value) ? [] : [value]
+      const rest = current.filter(item => item !== copy.notSure)
+      return rest.includes(value) ? rest.filter(item => item !== value) : [...rest, value]
     })
   }, [copy.notSure])
 
-  const handleSubmit = async () => {
-    if (submitting) return
-    // The submit button stays enabled (not HTML `disabled`) even while the
-    // brief is incomplete, so a click here needs its own feedback path —
-    // otherwise it silently does nothing, sighted or not.
-    if (!isReady) {
-      const firstInvalid =
-        !hasName  ? { id: 'cp-name',    msg: copy.invalidName } :
-        !hasPhone ? { id: 'cp-phone',   msg: copy.invalidPhone } :
-        !hasEmail ? { id: 'cp-email',   msg: copy.invalidEmail } :
-        !hasSvc   ? { id: null,         msg: copy.invalidService } :
-                    { id: 'cp-message', msg: copy.invalidMessage }
-      setError(firstInvalid.msg)
-      if (firstInvalid.id) document.getElementById(firstInvalid.id)?.focus()
+  const addStarter = (label: string) => {
+    const starter = label.replace(/…$/, '')
+    setMessage(current => (current.trim() ? `${current.trimEnd()}\n${starter} ` : `${starter} `))
+    requestAnimationFrame(() => {
+      const box = messageRef.current
+      if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length) }
+    })
+  }
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (status === 'sending') return
+    setTried(true)
+    const firstInvalid = !hasName ? 'cp-name' : !hasEmail ? 'cp-email' : !hasPhone ? 'cp-phone' : !hasSvc ? 'cp-services' : !hasMsg ? 'cp-message' : null
+    if (firstInvalid) {
+      const target = document.getElementById(firstInvalid)
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      ;(target?.matches('input, textarea') ? target : target?.querySelector('button'))?.focus({ preventScroll: true })
       return
     }
-    setSubmitting(true)
-    setError('')
+    setStatus('sending')
     try {
       const res = await fetch('/api/contact', {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          name,
-          email,
-          phone:    phone ? `${countryCode} ${phone}` : undefined,
-          services: Array.from(selectedSvc),
-          message,
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phoneDigits ? `${countryCode} ${phone.trim()}` : undefined,
+          services: picked,
+          message: message.trim(),
         }),
       })
       if (!res.ok) throw new Error('Submit failed')
-      track('contact_form_submitted', { services: Array.from(selectedSvc) })
-      setSubmitted(true)
+      track('contact_form_submitted', { services: picked })
+      try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
+      setStatus('done')
     } catch {
-      setError(`${copy.submitFailed} ${contactEmail}.`)
-    } finally {
-      setSubmitting(false)
+      setStatus('error')
     }
   }
 
-  const inputStyle = {
-    fontFamily:    isAr ? 'var(--font-arabic)' : 'var(--font-display)',
-    fontSize:      'clamp(18px, 2.2vw, 28px)',
-    fontWeight:    300,
-    color:         'var(--text)',
-    background:    'transparent',
-    border:        'none',
-    outline:       'none',
-    width:         '100%',
-    letterSpacing: isAr ? 0 : '-.02em',
-    textAlign:     'start',
-    padding:       0,
-    // Defeat browser autofill background injection
-    WebkitTextFillColor: 'var(--text)',
-    caretColor:    'var(--accent)',
-  } as const
+  const reset = () => {
+    setMessage(''); setPicked([]); setTouched({}); setTried(false); setStatus('idle')
+  }
+
+  const blur = (field: string) => () => setTouched(current => ({ ...current, [field]: true }))
+  const firstName = name.trim().split(/\s+/)[0] ?? ''
+
+  if (status === 'done') {
+    return (
+      <section className="n-container n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+        <div className="n-card n-form-done" role="status">
+          <CheckCircle className="n-form-done__icon" size={64} weight="light" aria-hidden="true" />
+          <h1 ref={doneRef} tabIndex={-1} className="n-h2">{copy.doneTitle(firstName)}</h1>
+          <p className="n-lead">{copy.doneBody(email.trim())}</p>
+          <div className="n-form-done__actions">
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--primary"><WhatsappLogo size={18} aria-hidden="true" />{copy.doneWa}</a>
+            <Link href={isAr ? '/ar' : '/'} className="n-btn n-btn--secondary">{copy.doneHome}</Link>
+          </div>
+          <button type="button" className="n-link" onClick={reset}>{copy.again}</button>
+        </div>
+        <FormStyles />
+      </section>
+    )
+  }
+
+  const sending = status === 'sending'
+  const sendButton = (
+    <button type="submit" className="n-btn n-btn--primary n-form__send" disabled={sending} aria-busy={sending}>
+      {sending ? <CircleNotch className="n-spin" size={18} aria-hidden="true" /> : null}
+      {sending ? copy.sending : copy.send}
+      {!sending && <Forward size={18} aria-hidden="true" />}
+    </button>
+  )
+  const serviceLabel = (service: ContactService) => {
+    if (!isAr) return service.name
+    const slug = serviceSlug(service.name) as keyof typeof ICONS | undefined
+    return (slug && PLAIN_AR[slug]) || service.name_ar || service.name
+  }
 
   return (
-    <>
-      {/* ── Success overlay ─────────────────────────────────────────── */}
-      {submitted && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-label={copy.successAria}
-          onClick={closeSuccess}
-          style={{
-            position:           'fixed',
-            inset:              0,
-            zIndex:             9999,
-            background:         'rgba(10,14,12,.85)',
-            backdropFilter:     'blur(18px)',
-            WebkitBackdropFilter: 'blur(18px)',
-            display:            'flex',
-            alignItems:         'center',
-            justifyContent:     'center',
-            animation:          reduced ? 'none' : 'overlay-in .45s cubic-bezier(.16,1,.3,1) forwards',
-          }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{
-              background:  'var(--bg)',
-              border:      '1px solid rgba(206, 241, 123,.2)',
-              padding:     'clamp(36px, 5vw, 52px) clamp(32px, 5vw, 56px)',
-              maxWidth:    480,
-              width:       'calc(100vw - 48px)',
-              display:     'flex',
-              flexDirection: 'column',
-              alignItems:  'center',
-              position:    'relative',
-              overflow:    'hidden',
-              animation:   reduced ? 'none' : 'card-up .55s cubic-bezier(.16,1,.3,1) .05s both',
-            }}
-          >
-            {/* Timer bar */}
-            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: 'rgba(206, 241, 123,.12)' }}>
-              <div style={{ height: '100%', background: 'var(--accent)', animation: reduced ? 'none' : 'toast-timer 5s linear forwards', transformOrigin: 'left' }} />
+    <section className="n-container n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+      <header className="n-form-head">
+        <h1 className="n-h1">{copy.title}</h1>
+        <p className="n-lead">{copy.lead}</p>
+        <div className="n-form-progress" aria-hidden="true"><span style={{ transform: `scaleX(${doneCount / 4})` }} /></div>
+      </header>
+
+      <div className="n-form-grid">
+        <form className="n-card n-form" onSubmit={submit} noValidate>
+          <Step n={1} done={hasName} title={copy.q1} htmlFor="cp-name">
+            <input id="cp-name" className="n-input" value={name} onChange={e => setName(e.target.value)} onBlur={blur('name')}
+              placeholder={copy.namePh} autoComplete="name" required aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'cp-name-err' : undefined} />
+            <FieldError id="cp-name-err" text={errors.name} />
+          </Step>
+
+          <Step n={2} done={hasEmail && hasPhone} title={copy.q2}>
+            <div className="n-form__pair">
+              <div className="n-field">
+                <label htmlFor="cp-email" className="n-label">{copy.email}</label>
+                <input id="cp-email" type="email" dir="ltr" className="n-input" value={email} onChange={e => setEmail(e.target.value)} onBlur={blur('email')}
+                  placeholder="name@company.com" autoComplete="email" inputMode="email" required aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'cp-email-err' : undefined} />
+                <FieldError id="cp-email-err" text={errors.email} />
+              </div>
+              <div className="n-field">
+                <label htmlFor="cp-phone" className="n-label">{copy.phone} <span className="n-small">({copy.optional})</span></label>
+                <div className="n-phone" dir="ltr">
+                  <CountryPicker value={countryIso} onChange={setCountryIso} labels={{ button: copy.country, search: copy.search, empty: copy.noCountry }} />
+                  <input id="cp-phone" type="tel" className="n-input" value={phone} onChange={e => setPhone(e.target.value)} onBlur={blur('phone')}
+                    autoComplete="tel-national" inputMode="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'cp-phone-err' : 'cp-phone-help'} />
+                </div>
+                {errors.phone ? <FieldError id="cp-phone-err" text={errors.phone} /> : <p id="cp-phone-help" className="n-help">{copy.phoneHelp}</p>}
+              </div>
             </div>
+          </Step>
 
-            {/* Check ring */}
-            <div style={{ width: 56, height: 56, borderRadius: '50%', border: '1.5px solid rgba(206, 241, 123,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 28, position: 'relative' }}>
-              {!reduced && (
-                <svg style={{ position: 'absolute', inset: 0, animation: 'spin-cw 18s linear infinite' }} viewBox="0 0 56 56" width="56" height="56">
-                  <circle cx="28" cy="28" r="26" fill="none" stroke="rgba(206, 241, 123,.15)" strokeWidth="1" strokeDasharray="3 5" />
-                </svg>
-              )}
-              <svg width="20" height="15" viewBox="0 0 20 15" fill="none">
-                <path d="M1 7.5l5.5 5.5L19 1" stroke="#CEF17B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-
-            <h3 style={{ fontFamily: isAr ? 'var(--font-display-ar)' : 'var(--font-display)', fontSize: 'clamp(28px,5vw,44px)', fontWeight: 570, color: 'var(--text)', letterSpacing: isAr ? '-.02em' : '-.04em', lineHeight: isAr ? 1.35 : 1.05, marginBottom: 10, textAlign: 'center' }}>
-              {copy.successTitle}
-            </h3>
-            <p style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 14 : 9, color: 'var(--muted)', letterSpacing: isAr ? 0 : '.14em', lineHeight: 2, textAlign: 'center', marginBottom: 32 }}>
-              {copy.successPrefix} <span style={{ color: 'var(--accent)' }}>{email}</span><br />{copy.successSuffix}
-            </p>
-            <div style={{ width: 40, height: 1, background: 'rgba(206, 241, 123,.2)', marginBottom: 28 }} />
-            <button
-              onClick={closeSuccess}
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--muted)', letterSpacing: '.18em', textTransform: 'uppercase', background: 'none', border: 'none', cursor: 'pointer', opacity: .5, padding: '4px 0' }}
-            >
-              {copy.dismiss}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Country dial dropdown — portalled to body so overflow/stacking never clips it ── */}
-      {dialOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={dialRef}
-          role="listbox"
-          aria-label={copy.countryCodes}
-          style={{
-            position:        'fixed',
-            top:             dialPos.top,
-            left:            dialPos.left,
-            zIndex:          99999,
-            width:           300,
-            backgroundColor: '#0a1510',
-            border:          '1px solid rgba(206, 241, 123,.35)',
-            boxShadow:       '0 32px 80px rgba(0,0,0,.95), 0 8px 24px rgba(0,0,0,.8)',
-            display:         'flex',
-            flexDirection:   'column',
-            animation:       'dial-in .18s cubic-bezier(.16,1,.3,1) both',
-          }}
-        >
-          {/* Search */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,.07)', backgroundColor: '#0a1510', flexShrink: 0 }}>
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0, opacity: .5 }}>
-              <circle cx="5" cy="5" r="3.5" stroke="#F0EDEA" strokeWidth="1.2" />
-              <path d="M8 8l2.5 2.5" stroke="#F0EDEA" strokeWidth="1.2" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={searchRef}
-              type="text"
-              placeholder={copy.countrySearch}
-              value={dialSearch}
-              onChange={e => setDialSearch(e.target.value)}
-              className="cp-dial-search"
-              aria-label={copy.searchCountries}
-              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontFamily: 'var(--font-mono)', fontSize: 10, color: '#F0EDEA', letterSpacing: '.06em', caretColor: '#CEF17B' }}
-            />
-            {dialSearch && (
-              <button type="button" onClick={() => setDialSearch('')} aria-label={copy.clearSearch} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, opacity: .5, display: 'flex', alignItems: 'center' }}>
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                  <path d="M2 2l6 6M8 2l-6 6" stroke="#F0EDEA" strokeWidth="1.2" strokeLinecap="round" />
-                </svg>
+          <Step n={3} done={hasSvc} title={copy.q3} help={copy.q3Help}>
+            <div id="cp-services" className="n-svc-pick" role="group" aria-label={copy.q3} aria-describedby={errors.svc ? 'cp-svc-err' : undefined}>
+              {services.map(service => {
+                const label = serviceLabel(service)
+                const on = picked.includes(label)
+                const Icon = ICONS[serviceSlug(service.name) as keyof typeof ICONS] ?? Brain
+                return (
+                  <button key={service.id} type="button" className="n-svc-pick__item" aria-pressed={on} onClick={() => toggle(label)}>
+                    <Icon size={22} aria-hidden="true" />
+                    <span>{label}</span>
+                    <span className="n-svc-pick__tick" aria-hidden="true">{on && <Check size={12} weight="bold" />}</span>
+                  </button>
+                )
+              })}
+              <button type="button" className="n-svc-pick__item n-svc-pick__item--wide" aria-pressed={picked.includes(copy.notSure)} onClick={() => toggle(copy.notSure)}>
+                <Question size={22} aria-hidden="true" />
+                <span>{copy.notSure}<small>{copy.notSureHelp}</small></span>
+                <span className="n-svc-pick__tick" aria-hidden="true">{picked.includes(copy.notSure) && <Check size={12} weight="bold" />}</span>
               </button>
-            )}
-          </div>
-
-          {/* List */}
-          <div style={{ overflowY: 'auto', maxHeight: 260, backgroundColor: '#0a1510', scrollbarWidth: 'thin', scrollbarColor: 'rgba(206, 241, 123,.25) transparent' }}>
-            {filteredCodes.length === 0 ? (
-              <div style={{ padding: '16px 14px', fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 13 : 9, color: 'rgba(240,237,234,.35)', letterSpacing: isAr ? 0 : '.1em' }}>{copy.noResults}</div>
-            ) : filteredCodes.map(c => {
-              const isSel = c.code === countryCode && c.iso === selectedCountry.iso
-              return (
-                <button
-                  key={c.iso}
-                  type="button"
-                  role="option"
-                  aria-selected={isSel}
-                  onClick={() => { setCountryCode(c.code); setDialOpen(false); setDialSearch('') }}
-                  style={{
-                    display:         'flex',
-                    alignItems:      'center',
-                    gap:             10,
-                    width:           '100%',
-                    padding:         '9px 14px',
-                    backgroundColor: isSel ? 'rgba(206, 241, 123,.12)' : '#0a1510',
-                    border:          'none',
-                    cursor:          'pointer',
-                    transition:      'background .12s',
-                  }}
-                  onMouseEnter={e => { if (!isSel) (e.currentTarget as HTMLElement).style.backgroundColor = 'rgba(255,255,255,.06)' }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = isSel ? 'rgba(206, 241, 123,.12)' : '#0a1510' }}
-                >
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: isSel ? '#CEF17B' : 'rgba(240,237,234,.45)', letterSpacing: '.04em', flexShrink: 0, minWidth: 20 }}>{c.iso}</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: isSel ? '#CEF17B' : '#F0EDEA', letterSpacing: '.06em', flex: 1, textAlign: 'left' }}>{c.name}</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: isSel ? '#CEF17B' : 'rgba(240,237,234,.4)', letterSpacing: '.04em', flexShrink: 0 }}>{c.code}</span>
-                  {isSel && (
-                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" style={{ flexShrink: 0 }}>
-                      <path d="M1 4l3 3 5-6" stroke="#CEF17B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* ── Page shell ──────────────────────────────────────────────── */}
-      <div className="cp-shell" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
-
-        {/* ── LEFT: live brief preview ─────────────────────────────── */}
-        <aside className="cp-preview" aria-hidden="true">
-          {/* Top meta */}
-          <div>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent)', letterSpacing: '.22em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>
-              {copy.yourBrief}
-            </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: briefName ? 'var(--accent)' : 'rgba(240,237,234,.45)', letterSpacing: '.14em', textTransform: 'uppercase', transition: 'color .4s', fontWeight: briefName ? 600 : 400 }}>
-              {briefStatus}
-            </span>
-          </div>
-
-          {/* Large greeting */}
-          <div style={{ overflow: 'hidden', flex: 1, display: 'flex', alignItems: 'center' }}>
-            <div style={{
-              fontFamily:    isAr ? 'var(--font-display-ar)' : 'var(--font-display)',
-              fontSize:      'clamp(52px, 6.5vw, 96px)',
-              fontWeight:    700,
-              color:         'var(--text)',
-              lineHeight:    .95,
-              letterSpacing: '-.04em',
-              opacity:       briefName ? 1 : .1,
-              transition:    reduced ? 'none' : 'opacity .5s cubic-bezier(.16,1,.3,1)',
-              wordBreak:     'break-word',
-              whiteSpace:    'pre-line',
-            }}>
-              {briefName ? `${copy.greeting}،\n${briefName}.` : copy.emptyBrief}
             </div>
-          </div>
+            <FieldError id="cp-svc-err" text={errors.svc} />
+          </Step>
 
-          {/* Bottom: selected service + message preview + progress */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {hasSvc && (
-              <div>
-                <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 12 : 7, color: 'rgba(240,237,234,.45)', letterSpacing: isAr ? 0 : '.18em', textTransform: isAr ? 'none' : 'uppercase', display: 'block', marginBottom: 6 }}>{copy.service}</span>
-                <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-display)', fontSize: 15, fontWeight: 520, color: 'var(--accent)', lineHeight: 1.5 }}>
-                  {Array.from(selectedSvc).join(', ')}
-                </span>
-              </div>
-            )}
-            {hasMsg && (
-              <div>
-                <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 12 : 7, color: 'rgba(240,237,234,.45)', letterSpacing: isAr ? 0 : '.18em', textTransform: isAr ? 'none' : 'uppercase', display: 'block', marginBottom: 6 }}>{copy.vision}</span>
-                <p style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-body)', fontSize: 12, fontWeight: 400, color: 'rgba(240,237,234,.5)', lineHeight: 1.85, maxHeight: 60, overflow: 'hidden' }}>
-                  {message}
-                </p>
-              </div>
-            )}
-
-            {/* Progress bar */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 12 : 7, color: 'rgba(240,237,234,.4)', letterSpacing: isAr ? 0 : '.14em', textTransform: isAr ? 'none' : 'uppercase' }}>{copy.completion}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent)', letterSpacing: '.1em' }}>{pct}%</span>
-              </div>
-              <div style={{ height: 1, background: 'var(--border)', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', inset: 0, background: 'var(--accent)', transform: `scaleX(${pct / 100})`, transformOrigin: isAr ? 'right center' : 'left center', transition: reduced ? 'none' : 'transform var(--motion-ui) var(--ease-out)' }} />
-              </div>
+          <Step n={4} done={hasMsg} title={copy.q4} help={copy.q4Help} htmlFor="cp-message">
+            <div className="n-chips n-starters">
+              {copy.starters.map(starter => (
+                <button key={starter} type="button" className="n-chip n-starter" onClick={() => addStarter(starter)}>{starter}</button>
+              ))}
             </div>
+            <textarea id="cp-message" ref={messageRef} className="n-input n-textarea" rows={4} maxLength={2000} value={message}
+              onChange={e => setMessage(e.target.value)} onBlur={blur('msg')} placeholder={copy.q4Ph}
+              aria-invalid={Boolean(errors.msg)} aria-describedby={errors.msg ? 'cp-msg-err' : undefined} />
+            <FieldError id="cp-msg-err" text={errors.msg} />
+          </Step>
+
+          <div className="n-form__foot">
+            {status === 'error' && (
+              <p className="n-form__fail" role="alert">
+                <WarningCircle size={18} aria-hidden="true" />
+                <span>{copy.failed} <a href={`mailto:${contactEmail}`}>{contactEmail}</a> · <a href={waHref} target="_blank" rel="noopener noreferrer">WhatsApp</a></span>
+              </p>
+            )}
+            <div className="n-form__send-row">{sendButton}<span className="n-small n-form__reply"><Clock size={16} aria-hidden="true" />{copy.reply}</span></div>
           </div>
+
+          <div className="n-form-bar">
+            <span className="n-small">{copy.progress(doneCount)}</span>
+            {sendButton}
+          </div>
+        </form>
+
+        <aside className="n-card n-brief" aria-label={copy.summary}>
+          <h2 className="n-h3">{copy.summary}</h2>
+          <dl>
+            <Row label={copy.sName} value={name.trim()} empty={copy.empty} />
+            <Row label={copy.sReply} value={hasEmail ? email.trim() : ''} empty={copy.empty} ltr />
+            {phoneDigits && <Row label={copy.sPhone} value={`${countryCode} ${phone.trim()}`} empty={copy.empty} ltr />}
+            <div className="n-brief__row">
+              <dt>{copy.sNeeds}</dt>
+              <dd>{picked.length ? <span className="n-chips">{picked.map(item => <span className="n-chip" key={item}>{item}</span>)}</span> : <span className="n-brief__empty">{copy.empty}</span>}</dd>
+            </div>
+            <Row label={copy.sIdea} value={message.trim().length > 140 ? `${message.trim().slice(0, 140)}…` : message.trim()} empty={copy.empty} />
+          </dl>
+          <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-link n-brief__wa"><WhatsappLogo size={18} aria-hidden="true" />{copy.talk}</a>
         </aside>
-
-        {/* ── RIGHT: progressive form ───────────────────────────────── */}
-        <div className="cp-form-col">
-
-          {/* ── Header: never scrolls ── */}
-          <div className="cp-form-header">
-            {/* Screen-reader progress announcement, independent of viewport:
-                the visual progress bars above are either aria-hidden (desktop
-                preview) or display:none on desktop (.cp-mob-progress), so this
-                is the only progress feedback assistive tech gets on any size. */}
-            <span
-              aria-live="polite"
-              style={{
-                position: 'absolute',
-                width: 1,
-                height: 1,
-                padding: 0,
-                margin: -1,
-                overflow: 'hidden',
-                clip: 'rect(0,0,0,0)',
-                whiteSpace: 'nowrap',
-                border: 0,
-              }}
-            >
-              {briefStatus}, {pct}% complete
-            </span>
-
-            {/* Mobile progress bar (visible < 1024px only) */}
-            <div className="cp-mob-progress">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-                <span style={{ fontFamily: isAr ? 'var(--font-display-ar)' : 'var(--font-display)', fontSize: 'clamp(18px, 5vw, 22px)', fontWeight: 570, color: 'var(--text)', letterSpacing: isAr ? '-.01em' : '-.03em' }}>
-                  {briefName ? `${copy.greeting}، ${briefName}.` : copy.startBrief}
-                </span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--accent)', letterSpacing: '.1em' }}>{pct}%</span>
-              </div>
-              <div style={{ height: 2, background: 'var(--border)', position: 'relative' }}>
-                <div style={{ position: 'absolute', inset: 0, background: 'var(--accent)', transform: `scaleX(${pct / 100})`, transformOrigin: isAr ? 'right center' : 'left center', transition: reduced ? 'none' : 'transform var(--motion-ui) var(--ease-out)' }} />
-              </div>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7.5, color: 'var(--accent)', letterSpacing: '.14em', textTransform: 'uppercase', display: 'block', marginTop: 6, fontWeight: 600 }}>
-                {briefStatus}
-              </span>
-            </div>
-
-            <h1 className="cp-form-title" style={{ fontFamily: isAr ? 'var(--font-display-ar)' : 'var(--font-display)', fontSize: 'clamp(24px, 2.6vw, 38px)', fontWeight: 570, color: 'var(--text)', letterSpacing: isAr ? '-.02em' : '-.04em', lineHeight: isAr ? 1.35 : 1.05, marginBottom: 6 }}>
-              {copy.title}
-            </h1>
-            <p className="cp-form-subtitle" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.55)', letterSpacing: '.12em', lineHeight: 1.8, marginBottom: 20 }}>
-              {copy.subtitle}
-            </p>
-          </div>
-
-          {/* ── Steps: only this region scrolls silently ── */}
-          <div className="cp-steps-scroll">
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-
-            {/* Step 1 — Name */}
-            <div
-              className="cp-step"
-              style={{ opacity: stepOpacity(0), transition: reduced ? 'none' : 'opacity .5s cubic-bezier(.16,1,.3,1)' }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                <label htmlFor="cp-name" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.75)', letterSpacing: '.18em', textTransform: 'uppercase' }}>
-                  {copy.nameLabel}
-                </label>
-                {!hasName && (
-                  <span className="cp-nudge" aria-hidden="true" style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent)', letterSpacing: '.12em', opacity: .8 }}>
-                    {copy.startHere}
-                  </span>
-                )}
-              </div>
-              <input
-                id="cp-name"
-                type="text"
-                autoComplete="name"
-                placeholder={copy.namePlaceholder}
-                aria-required="true"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                style={inputStyle}
-              />
-              <div className="cp-underline" style={{ transform: `scaleX(${hasName ? 1 : 0})` }} />
-            </div>
-
-            {/* Step 2 — Phone + Email in one row */}
-            <div
-              className="cp-step"
-              style={{ opacity: stepOpacity(1), transition: reduced ? 'none' : 'opacity .5s cubic-bezier(.16,1,.3,1)' }}
-            >
-              <div className="cp-contact-row">
-
-                {/* ── Phone (left, first — optional) ── */}
-                <div className="cp-contact-cell">
-                  <label htmlFor="cp-phone" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.75)', letterSpacing: '.18em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>
-                    {copy.phone} <span style={{ opacity: .5, fontSize: 7 }}>({copy.optional})</span>
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center' }}>
-                    {/* Custom country code dropdown */}
-                    <div style={{ position: 'relative', flexShrink: 0, marginRight: 10 }}>
-                      <button
-                        ref={triggerRef}
-                        type="button"
-                        aria-label={copy.selectCode}
-                        aria-expanded={dialOpen}
-                        aria-haspopup="listbox"
-                        onClick={() => {
-                          if (!dialOpen && triggerRef.current) {
-                            const r = triggerRef.current.getBoundingClientRect()
-                            setDialPos({ top: r.bottom + 8, left: r.left })
-                          }
-                          setDialOpen(v => !v)
-                        }}
-                        className="cp-dial-trigger"
-                      >
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.6)', letterSpacing: '.04em' }}>{selectedCountry.iso}</span>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--accent)', letterSpacing: '.03em' }}>{selectedCountry.code}</span>
-                        <svg width="8" height="5" viewBox="0 0 8 5" fill="none" style={{ flexShrink: 0, transition: 'transform .2s', transform: dialOpen ? 'rotate(180deg)' : 'none' }}>
-                          <path d="M1 1l3 3 3-3" stroke="#CEF17B" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
-
-                    </div>
-                    <div style={{ width: 1, height: 20, background: 'var(--border)', marginRight: 10, flexShrink: 0 }} />
-                    <input
-                      id="cp-phone"
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="5X XXX XXXX"
-                      aria-label={copy.phoneAria}
-                      aria-invalid={phoneError}
-                      aria-describedby={phoneError ? 'cp-phone-error' : undefined}
-                      value={phone}
-                      onChange={e => setPhone(e.target.value)}
-                      onBlur={() => setPhoneTouched(true)}
-                      style={{ ...inputStyle, flex: 1, fontSize: 'clamp(16px, 1.6vw, 20px)' }}
-                    />
-                  </div>
-                  {phoneError && (
-                    <span id="cp-phone-error" style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#e05555', letterSpacing: '.06em', display: 'block', marginTop: 4 }}>
-                      {copy.phoneError}
-                    </span>
-                  )}
-                  <div style={{ height: 1, background: phoneError ? '#e05555' : 'var(--border)', marginTop: 6, position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', inset: 0, background: 'var(--accent)', transform: `scaleX(${phone.trim().length > 0 && !phoneError ? 1 : 0})`, transformOrigin: isAr ? 'right center' : 'left center', transition: reduced ? 'none' : 'transform var(--motion-ui) var(--ease-out)' }} />
-                  </div>
-                </div>
-
-                {/* ── Vertical divider ── */}
-                <div className="cp-contact-divider" />
-
-                {/* ── Email (right, second — required) ── */}
-                <div className="cp-contact-cell">
-                  <label htmlFor="cp-email" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.75)', letterSpacing: '.18em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>
-                    {copy.email}
-                  </label>
-                  <input
-                    id="cp-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="hello@company.qa"
-                    aria-required="true"
-                    aria-invalid={emailError}
-                    aria-describedby={emailError ? 'cp-email-error' : undefined}
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    onBlur={() => setEmailTouched(true)}
-                    style={{ ...inputStyle, fontSize: 'clamp(16px, 1.6vw, 20px)' }}
-                  />
-                  {emailError && (
-                    <span id="cp-email-error" style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#e05555', letterSpacing: '.06em', display: 'block', marginTop: 4 }}>
-                      {copy.emailError}
-                    </span>
-                  )}
-                  <div style={{ height: 1, background: emailError ? '#e05555' : 'var(--border)', marginTop: 6, position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', inset: 0, background: 'var(--accent)', transform: `scaleX(${hasEmail ? 1 : 0})`, transformOrigin: isAr ? 'right center' : 'left center', transition: reduced ? 'none' : 'transform var(--motion-ui) var(--ease-out)' }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Step 3 — Services */}
-            <div
-              className="cp-step"
-              style={{ opacity: stepOpacity(2), transition: reduced ? 'none' : 'opacity .5s cubic-bezier(.16,1,.3,1)' }}
-            >
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-                <span role="group" aria-label={copy.needsAria} style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 14 : 9, color: 'rgba(240,237,234,.75)', letterSpacing: isAr ? 0 : '.18em', textTransform: isAr ? 'none' : 'uppercase' }}>
-                  {copy.needs}
-                </span>
-                <span aria-hidden="true" style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 12 : 7, color: 'rgba(240,237,234,.4)', letterSpacing: isAr ? 0 : '.12em' }}>{copy.allApply}</span>
-              </div>
-
-              <div role="group" aria-label={copy.serviceOptions} className="cp-svc-grid">
-                {services.map(s => {
-                  const serviceName = isAr ? (s.name_ar || s.name) : s.name
-                  const sel = selectedSvc.has(serviceName)
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={sel}
-                      onClick={() => toggleService(serviceName)}
-                      className={`cp-svc-card${sel ? ' cp-svc-sel' : ''}`}
-                      style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 6 }}>
-                        <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 13 : 7.5, fontWeight: 600, color: sel ? 'var(--accent)' : '#FFFFFF', letterSpacing: isAr ? 0 : '.1em', textTransform: isAr ? 'none' : 'uppercase', transition: 'color .25s', lineHeight: 1.2, flex: 1, minWidth: 0 }}>{serviceName}</span>
-                        <div style={{ width: 14, height: 14, borderRadius: '50%', border: `1px solid ${sel ? 'var(--accent)' : 'rgba(240,237,234,.15)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: sel ? 'var(--accent)' : 'none', transition: 'border-color .25s, background .25s' }}>
-                          <svg width="6" height="5" viewBox="0 0 6 5" fill="none" style={{ opacity: sel ? 1 : 0, transition: 'opacity .2s' }}>
-                            <path d="M1 2.5l1.5 1.5L5 1" stroke="var(--bg)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                      {s.category && (
-                        <span style={{ fontFamily: 'var(--font-body)', fontSize: 9.5, fontWeight: 500, color: sel ? '#CEF17B' : '#CDEDB3', transition: 'color .25s', lineHeight: 1, letterSpacing: '.01em' }}>{s.category}</span>
-                      )}
-                    </button>
-                  )
-                })}
-
-                {/* Not sure — spans full width */}
-                {(() => {
-                  const nsel = selectedSvc.has(copy.notSure)
-                  return (
-                    <button
-                      type="button"
-                      aria-pressed={nsel}
-                      onClick={() => toggleService(copy.notSure)}
-                      className={`cp-svc-card cp-svc-wide${nsel ? ' cp-svc-sel' : ''}`}
-                    >
-                      <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 13 : 7.5, color: nsel ? 'var(--accent)' : '#FFFFFF', letterSpacing: isAr ? 0 : '.1em', textTransform: isAr ? 'none' : 'uppercase', transition: 'color .25s', flex: 1 }}>{copy.notSure}</span>
-                      <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-body)', fontSize: isAr ? 12 : 9, fontWeight: 500, color: nsel ? '#CEF17B' : '#CDEDB3', transition: 'color .25s' }}>{copy.goals}</span>
-                      <div style={{ width: 14, height: 14, borderRadius: '50%', border: `1px solid ${nsel ? 'var(--accent)' : 'rgba(240,237,234,.15)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: nsel ? 'var(--accent)' : 'none', transition: 'border-color .25s, background .25s' }}>
-                        <svg width="6" height="5" viewBox="0 0 6 5" fill="none" style={{ opacity: nsel ? 1 : 0, transition: 'opacity .2s' }}>
-                          <path d="M1 2.5l1.5 1.5L5 1" stroke="var(--bg)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </div>
-                    </button>
-                  )
-                })()}
-              </div>
-
-              {hasSvc && (
-                <div style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent)', letterSpacing: '.14em' }}>
-                  {selectedSvc.size} {selectedSvc.size === 1 ? copy.selectedSingle : copy.selectedPlural}
-                </div>
-              )}
-            </div>
-
-            {/* Step 4 — Vision */}
-            <div
-              className="cp-step"
-              style={{ opacity: stepOpacity(3), transition: reduced ? 'none' : 'opacity .5s cubic-bezier(.16,1,.3,1)', borderBottom: 'none' }}
-            >
-              <label htmlFor="cp-message" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'rgba(240,237,234,.75)', letterSpacing: '.18em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>
-                {copy.visionLabel}
-              </label>
-              <textarea
-                id="cp-message"
-                rows={2}
-                placeholder={copy.visionPlaceholder}
-                aria-label={copy.visionAria}
-                value={message}
-                onChange={e => setMessage(e.target.value)}
-                style={{ ...inputStyle, resize: 'none', lineHeight: 1.75, fontSize: 'clamp(18px, 2.2vw, 26px)' }}
-              />
-              <div className="cp-underline" style={{ transform: `scaleX(${hasMsg ? 1 : 0})` }} />
-            </div>
-          </div>
-          </div>{/* end cp-steps-scroll */}
-
-          {/* ── Footer: submit always pinned at bottom ── */}
-          <div className="cp-form-footer">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                aria-disabled={!isReady || submitting}
-                aria-busy={submitting}
-                aria-label={submitting ? copy.sendingAria : copy.submitAria}
-                className={`init-btn${isReady ? ' ready' : ''} cp-submit`}
-                onClick={handleSubmit}
-                disabled={submitting}
-                style={{
-                  fontFamily:    'var(--font-mono)',
-                  fontSize:      11,
-                  fontWeight:    700,
-                  letterSpacing: '.2em',
-                  textTransform: 'uppercase',
-                  padding:       '18px 52px',
-                  display:       'inline-flex',
-                  alignItems:    'center',
-                  gap:           12,
-                  color:         isReady ? 'var(--bg)' : 'rgba(240,237,234,.25)',
-                  background:    isReady ? 'var(--accent)' : 'rgba(255,255,255,.04)',
-                  border:        isReady ? 'none' : '1px solid rgba(255,255,255,.08)',
-                  transition:    'background .4s, color .4s',
-                  cursor:        isReady ? 'pointer' : 'not-allowed',
-                  position:      'relative',
-                  overflow:      'hidden',
-                }}
-              >
-                <span className="btn-txt">{submitting ? copy.sending : copy.transmit}</span>
-                {!submitting && (
-                  <svg
-                    width="14" height="14" viewBox="0 0 14 14" fill="none"
-                    aria-hidden="true"
-                    className="cp-submit-arrow"
-                  >
-                    <path d="M1 7h12M7 1l6 6-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-                {submitting && (
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0, animation: 'cp-spin .8s linear infinite' }}>
-                    <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.4" strokeDasharray="20 14" strokeLinecap="round" />
-                  </svg>
-                )}
-              </button>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'rgba(240,237,234,.5)', letterSpacing: '.1em' }}>{contactEmail}</span>
-                <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 11 : 7, color: 'rgba(240,237,234,.28)', letterSpacing: isAr ? 0 : '.1em' }}>{copy.response}</span>
-              </div>
-            </div>
-
-            <p
-              role="alert"
-              aria-live="assertive"
-              style={{ marginTop: 8, fontFamily: 'var(--font-mono)', fontSize: 11, color: '#e05555', letterSpacing: '.06em', minHeight: '1em', lineHeight: 1.5 }}
-            >
-              {error}
-            </p>
-          </div>
-        </div>
       </div>
+      <FormStyles />
+    </section>
+  )
+}
 
-      {/* ── Mobile pinned submit bar (replaces bottom rail on this page) ── */}
-      <div className="cp-mob-submit-bar" role="region" aria-label={copy.submitAria} lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
-        <button
-          type="button"
-          aria-disabled={!isReady || submitting}
-          aria-busy={submitting}
-          aria-label={submitting ? copy.sendingAria : copy.submitAria}
-          className={`init-btn${isReady ? ' ready' : ''} cp-submit`}
-          onClick={handleSubmit}
-          disabled={submitting}
-          style={{
-            fontFamily:    'var(--font-mono)',
-            fontSize:      10,
-            fontWeight:    700,
-            letterSpacing: '.18em',
-            textTransform: 'uppercase',
-            padding:       '14px 28px',
-            display:       'inline-flex',
-            alignItems:    'center',
-            gap:           10,
-            flex:          1,
-            justifyContent: 'center',
-            color:         isReady ? 'var(--bg)' : 'rgba(240,237,234,.25)',
-            background:    isReady ? 'var(--accent)' : 'rgba(255,255,255,.04)',
-            border:        isReady ? 'none' : '1px solid rgba(255,255,255,.08)',
-            transition:    'background .4s, color .4s',
-            cursor:        isReady ? 'pointer' : 'not-allowed',
-          }}
-        >
-          <span className="btn-txt">{submitting ? copy.sending : copy.transmit}</span>
-          {!submitting && (
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="cp-submit-arrow">
-              <path d="M1 7h12M7 1l6 6-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-          {submitting && (
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0, animation: 'cp-spin .8s linear infinite' }}>
-              <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.4" strokeDasharray="20 14" strokeLinecap="round" />
-            </svg>
-          )}
-        </button>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7.5, color: 'rgba(240,237,234,.5)', letterSpacing: '.1em' }}>{contactEmail}</span>
-          <span style={{ fontFamily: isAr ? 'var(--font-arabic)' : 'var(--font-mono)', fontSize: isAr ? 11 : 7, color: 'rgba(240,237,234,.25)', letterSpacing: isAr ? 0 : '.1em' }}>{copy.reply}</span>
-        </div>
-        {error && (
-          <p role="alert" aria-live="assertive" style={{ position: 'absolute', bottom: 'calc(100% + 4px)', left: 20, right: 20, fontFamily: 'var(--font-mono)', fontSize: 10, color: '#e05555', letterSpacing: '.06em', lineHeight: 1.4, margin: 0 }}>
-            {error}
-          </p>
-        )}
+function Step({ n, done, title, help, htmlFor, children }: { n: number; done: boolean; title: string; help?: string; htmlFor?: string; children: React.ReactNode }) {
+  const Heading = htmlFor ? 'label' : 'h2'
+  return (
+    <div className={`n-step${done ? ' is-done' : ''}`}>
+      <span className="n-step__dot" aria-hidden="true">{done ? <Check size={14} weight="bold" /> : n}</span>
+      <div className="n-step__body">
+        <Heading className="n-step__title" {...(htmlFor ? { htmlFor } : {})}>{title}</Heading>
+        {help && <p className="n-help">{help}</p>}
+        {children}
       </div>
+    </div>
+  )
+}
 
-      <style>{`
-        /* ── Page shell: locked to viewport, zero page scroll ── */
-        .cp-shell {
-          display: grid;
-          grid-template-columns: 28fr 72fr;
-          height: calc(100dvh - 64px);
-          margin-top: 64px;
-          overflow: hidden;
-        }
+function FieldError({ id, text }: { id: string; text: string }) {
+  if (!text) return null
+  return <p id={id} className="n-error"><WarningCircle size={16} aria-hidden="true" />{text}</p>
+}
 
-        /* ── Left preview: fills full height, no scroll ── */
-        .cp-preview {
-          height: 100%;
-          padding: 40px 48px;
-          border-right: 1px solid var(--border);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 16px;
-          overflow: hidden;
-        }
-        .cp-shell[dir="rtl"] .cp-preview {
-          border-right: 0;
-          border-left: 1px solid var(--border);
-        }
-        .cp-shell[dir="rtl"] .cp-underline { left: auto; right: 0; }
-        .cp-shell[dir="rtl"] .cp-svc-card { text-align: right; }
+function Row({ label, value, empty, ltr }: { label: string; value: string; empty: string; ltr?: boolean }) {
+  return (
+    <div className="n-brief__row">
+      <dt>{label}</dt>
+      <dd>{value ? <span dir={ltr ? 'ltr' : undefined}>{value}</span> : <span className="n-brief__empty">{empty}</span>}</dd>
+    </div>
+  )
+}
 
-        /* ── Right form column: three-row flex — header / scrollable-steps / pinned-footer ── */
-        .cp-form-col {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-        }
+function FormStyles() {
+  return (
+    <style>{`
+      .n-form-page { padding-top: 128px; padding-bottom: var(--n-section); }
+      .n-form-head { display: grid; gap: 14px; margin-bottom: 40px; }
+      .n-form-head .n-h1 { font-size: clamp(40px, 4.6vw, 64px); }
+      .n-form-progress { height: 4px; margin-top: 12px; border-radius: 999px; background: var(--n-line); overflow: hidden; max-width: 420px; }
+      .n-form-progress span { display: block; height: 100%; background: var(--n-accent); transform-origin: left center; transition: transform var(--motion-ui) var(--ease-out); }
+      [dir="rtl"] .n-form-progress span { transform-origin: right center; }
 
-        /* Header: fixed, never scrolls */
-        .cp-form-header {
-          flex-shrink: 0;
-          padding: 36px 56px 0;
-        }
+      .n-form-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 24px; align-items: start; }
+      .n-form { padding: 8px 32px 32px; }
+      .n-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 18px; padding: 28px 0; }
+      .n-step + .n-step { border-top: 1px solid var(--n-line); }
+      .n-step__dot {
+        width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+        border: 1px solid var(--n-line-strong); font-size: 14px; font-weight: 500; color: var(--n-muted);
+        transition: background-color var(--motion-ui) ease, color var(--motion-ui) ease, border-color var(--motion-ui) ease;
+      }
+      .n-step.is-done .n-step__dot { background: var(--n-accent); border-color: var(--n-accent); color: var(--n-on-accent); }
+      .n-step__body { display: grid; gap: 12px; min-width: 0; }
+      .n-step__title { display: block; margin: 0; padding-top: 3px; font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.25; letter-spacing: -.015em; color: var(--n-ink); }
+      [dir="rtl"] .n-step__title { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.5; }
 
-        /* Steps: this is the only thing that scrolls, silently */
-        .cp-steps-scroll {
-          flex: 1;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          -webkit-overflow-scrolling: touch;
-          padding: 0 56px;
-          scrollbar-width: none;
-        }
-        .cp-steps-scroll::-webkit-scrollbar { display: none; }
+      .n-field { display: grid; gap: 8px; align-content: start; min-width: 0; }
+      .n-label { font-size: 15px; font-weight: 500; color: var(--n-ink); }
+      .n-help { margin: 0; font-size: 14px; line-height: 1.5; color: var(--n-muted); }
+      .n-input {
+        width: 100%; min-height: 52px; padding: 0 16px; border-radius: var(--n-r-sm);
+        border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink);
+        font: inherit; font-size: 16px; outline: none;
+        transition: border-color var(--motion-ui) ease, box-shadow var(--motion-ui) ease;
+      }
+      .n-input::placeholder { color: #6E8A7C; }
+      .n-input:focus { border-color: var(--n-accent); box-shadow: 0 0 0 3px rgba(8, 71, 52, .14); }
+      .n-input[aria-invalid="true"] { border-color: #B42318; }
+      .n-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(180, 35, 24, .14); }
+      .n-textarea { min-height: 132px; padding: 14px 16px; line-height: 1.6; resize: none; }
+      .n-error { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 500; color: #B42318; }
+      .n-error svg { flex: 0 0 auto; }
 
-        /* Footer: submit row always pinned at bottom */
-        .cp-form-footer {
-          flex-shrink: 0;
-          padding: 16px 56px 24px;
-          border-top: 1px solid var(--border);
-          background: var(--bg);
-        }
+      .n-form__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .n-phone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+      .n-cc { position: relative; }
+      .n-cc__btn {
+        display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 12px;
+        border-radius: var(--n-r-sm); border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink); font-size: 15px; cursor: pointer;
+      }
+      .n-cc__btn[aria-expanded="true"] { border-color: var(--n-accent); }
+      .n-cc__pop {
+        position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 280px;
+        background: #FFFFFF; border: 1px solid var(--n-line); border-radius: var(--n-r-md); box-shadow: var(--n-shadow); overflow: hidden;
+      }
+      .n-cc__search { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--n-line); color: var(--n-muted); }
+      .n-cc__search:focus-within { background: rgba(8, 71, 52, .04); }
+      .n-cc__search input:focus-visible { outline: none; }
+      .n-cc__search input { flex: 1; height: 46px; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: var(--n-ink); }
+      .n-cc__list { list-style: none; margin: 0; padding: 6px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+      .n-cc__list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: var(--n-r-sm); color: var(--n-ink); font-size: 14px; text-align: left; cursor: pointer; }
+      .n-cc__list button:hover, .n-cc__list button:focus-visible { background: rgba(8, 71, 52, .07); }
+      .n-cc__list [aria-selected="true"] button { background: rgba(8, 71, 52, .1); font-weight: 500; }
+      .n-cc__name { flex: 1; }
+      .n-cc__code { color: var(--n-muted); }
+      .n-cc__empty { padding: 12px; font-size: 14px; color: var(--n-muted); }
 
-        /* Mobile progress: hidden on desktop */
-        .cp-mob-progress {
-          display: none;
-          margin-bottom: 20px;
-          padding-bottom: 16px;
-          border-bottom: 1px solid var(--border);
-        }
+      .n-svc-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .n-svc-pick__item {
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+        min-height: 60px; padding: 12px 14px; border-radius: var(--n-r-sm);
+        border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink);
+        font-size: 15px; font-weight: 500; line-height: 1.3; text-align: start; cursor: pointer;
+        transition: border-color var(--motion-ui) ease, background-color var(--motion-ui) ease, transform var(--motion-fast) var(--ease-out);
+      }
+      .n-svc-pick__item:active { transform: scale(.98); }
+      .n-svc-pick__item > svg { color: var(--n-accent); }
+      .n-svc-pick__item small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--n-muted); }
+      .n-svc-pick__item--wide { grid-column: 1 / -1; }
+      .n-svc-pick__tick { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--n-line-strong); display: grid; place-items: center; color: var(--n-on-accent); }
+      .n-svc-pick__item[aria-pressed="true"] { border-color: var(--n-accent); background: var(--tea-100); }
+      .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { background: var(--n-accent); border-color: var(--n-accent); }
+      @media (hover: hover) and (pointer: fine) { .n-svc-pick__item:hover { border-color: var(--n-accent); } }
 
-        /* ── Form step blocks ── */
-        .cp-step {
-          padding: 16px 0;
-          border-bottom: 1px solid var(--border);
-          position: relative;
-        }
-        .cp-step input,
-        .cp-step textarea {
-          min-height: 44px;
-        }
+      .n-starters { gap: 8px; }
+      .n-starter { min-height: 34px; padding: 0 12px; cursor: pointer; border: 1px solid transparent; transition: border-color var(--motion-ui) ease; }
+      @media (hover: hover) and (pointer: fine) { .n-starter:hover { border-color: var(--n-accent); color: var(--n-ink); } }
 
-        /* ── Accent underline ── */
-        .cp-underline {
-          position: absolute;
-          bottom: -1px;
-          left: 0;
-          height: 1.5px;
-          background: var(--accent);
-          width: 100%;
-          transform-origin: left center;
-          transition: transform var(--motion-ui) var(--ease-out);
-        }
-        .cp-shell[dir="rtl"] .cp-underline { transform-origin: right center; }
+      .n-form__foot { display: grid; gap: 16px; padding: 28px 0 0 50px; border-top: 1px solid var(--n-line); }
+      [dir="rtl"] .n-form__foot { padding: 28px 50px 0 0; }
+      .n-form__send-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+      .n-form__send { min-height: 52px; padding: 0 26px; }
+      .n-form__send[disabled] { opacity: .8; cursor: progress; }
+      .n-form__reply { display: inline-flex; align-items: center; gap: 6px; }
+      .n-form__fail { display: flex; gap: 8px; margin: 0; padding: 14px 16px; border-radius: var(--n-r-sm); background: #FDECEA; color: #8A1C12; font-size: 15px; line-height: 1.5; }
+      .n-form__fail svg { flex: 0 0 auto; margin-top: 2px; }
+      .n-form__fail a { font-weight: 500; text-decoration: underline; }
+      .n-spin { animation: spin-cw .9s linear infinite; }
+      .n-form-bar { display: none; }
 
-        /* ── Autofill override: kill browser blue/yellow background ── */
-        .cp-form-col input:-webkit-autofill,
-        .cp-form-col input:-webkit-autofill:hover,
-        .cp-form-col input:-webkit-autofill:focus,
-        .cp-form-col input:-webkit-autofill:active {
-          -webkit-box-shadow: 0 0 0 9999px var(--bg) inset !important;
-          box-shadow:         0 0 0 9999px var(--bg) inset !important;
-          -webkit-text-fill-color: var(--text) !important;
-          caret-color: var(--accent) !important;
-          transition: background-color 99999s ease-in-out 0s;
-        }
+      .n-brief { position: sticky; top: 104px; display: grid; gap: 18px; padding: 28px; }
+      .n-brief dl { display: grid; gap: 14px; margin: 0; }
+      .n-brief__row { display: grid; gap: 4px; }
+      .n-brief dt { font-size: 13px; color: var(--n-muted); }
+      .n-brief dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--n-ink); overflow-wrap: anywhere; white-space: pre-line; }
+      .n-brief__empty { color: #7C9488; }
+      .n-brief__wa { padding-top: 16px; border-top: 1px solid var(--n-line); }
 
-        /* ── Phone + email side-by-side row ── */
-        .cp-contact-row {
-          display: grid;
-          grid-template-columns: 1fr 1px 1fr;
-          gap: 0 20px;
-          align-items: start;
-        }
-        .cp-contact-cell { min-width: 0; }
-        .cp-contact-divider {
-          width: 1px;
-          background: var(--border);
-          align-self: stretch;
-          margin-top: 28px;
-        }
+      .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 56px 32px; text-align: center; }
+      .n-form-done h1:focus { outline: none; }
+      .n-form-done__icon { color: var(--n-accent); animation: n-done-pop .6s var(--ease-out) both; }
+      .n-form-done__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+      @keyframes n-done-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-        /* ── Service grid ── */
-        .cp-svc-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr 1fr;
-          gap: 6px;
+      @media (max-width: 900px) {
+        .n-form-page { padding-top: 104px; }
+        .n-form-grid { grid-template-columns: 1fr; }
+        .n-brief { position: static; order: -1; display: none; }
+        .n-form { padding: 4px 20px 24px; }
+      }
+      @media (max-width: 640px) {
+        .n-form-page { padding-bottom: 96px; }
+        .n-step { grid-template-columns: 1fr; gap: 0; padding: 24px 0; }
+        .n-step__dot { display: none; }
+        .n-form__pair, .n-svc-pick { grid-template-columns: 1fr; }
+        .n-form__foot { padding: 24px 0 0; }
+        [dir="rtl"] .n-form__foot { padding: 24px 0 0; }
+        .n-form__send-row .n-form__send { display: none; }
+        .n-form-bar {
+          display: flex; align-items: center; justify-content: space-between; gap: 12px;
+          position: fixed; inset-inline: 0; bottom: 0; z-index: 30; padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+          background: rgba(246, 250, 240, .96); border-top: 1px solid var(--n-line); backdrop-filter: blur(12px);
         }
-
-        /* ── Service card ── */
-        .cp-svc-card {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 14px 14px;
-          min-height: 52px;
-          border: 1px solid var(--border);
-          background: rgba(255,255,255,.04);
-          text-align: left;
-          cursor: pointer;
-          transition: border-color .25s, background .25s, box-shadow .25s;
-          position: relative;
-          overflow: hidden;
-        }
-        .cp-svc-card::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(135deg, rgba(206, 241, 123,.06) 0%, transparent 60%);
-          opacity: 0;
-          transition: opacity .25s;
-        }
-        .cp-svc-card:hover {
-          border-color: rgba(206, 241, 123,.4) !important;
-          background: rgba(206, 241, 123,.05) !important;
-          box-shadow: 0 0 0 1px rgba(206, 241, 123,.08) inset !important;
-        }
-        .cp-svc-card:hover::before { opacity: 1; }
-        .cp-svc-card:active { transform: scale(0.98); }
-        .cp-svc-sel {
-          border-color: rgba(206, 241, 123,.55) !important;
-          background: rgba(206, 241, 123,.09) !important;
-          box-shadow: 0 0 0 1px rgba(206, 241, 123,.12) inset !important;
-        }
-        .cp-svc-sel::before { opacity: 1; }
-        .cp-svc-wide {
-          grid-column: 1 / -1;
-          border-style: dashed !important;
-          min-height: 40px;
-        }
-        .cp-svc-wide.cp-svc-sel {
-          border-style: solid !important;
-        }
-
-        /* ── "Start here" nudge pulse ── */
-        .cp-nudge {
-          animation: nudge-pulse 2.2s ease-in-out infinite;
-        }
-        @keyframes nudge-pulse {
-          0%, 100% { opacity: .35; }
-          50%       { opacity: .85; }
-        }
-
-        /* ── Mobile pinned submit bar (hidden desktop, shown mobile) ── */
-        .cp-mob-submit-bar {
-          display: none;
-          position: fixed;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          z-index: 400;
-          background: rgba(17,29,26,.97);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          border-top: 1px solid rgba(255,255,255,.08);
-          padding: 12px 20px;
-          padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-          align-items: center;
-          gap: 16px;
-        }
-
-        /* ── Submit button ── */
-        .cp-submit {
-          min-height: 56px;
-          white-space: nowrap;
-        }
-        .cp-submit:hover .cp-submit-arrow {
-          transform: translateX(4px);
-        }
-        .cp-submit-arrow {
-          flex-shrink: 0;
-          transition: transform .3s cubic-bezier(.16,1,.3,1);
-        }
-        @keyframes cp-spin {
-          to { transform: rotate(360deg); }
-        }
-
-        /* ── Mobile / tablet: < 1024px ── */
-        @media (max-width: 1024px) {
-          .cp-shell {
-            grid-template-columns: 1fr;
-            height: auto;
-            overflow: visible;
-          }
-          .cp-preview { display: none; }
-          .cp-mob-progress { display: block; }
-          /* The progress header already carries the greeting — drop the
-             second, static headline so mobile doesn't show two stacked
-             serif headlines back to back. */
-          .cp-form-title { display: none; }
-          .cp-form-subtitle { margin-top: 12px; }
-          .cp-form-col {
-            height: auto;
-            overflow: visible;
-          }
-          .cp-form-header {
-            padding: 24px 24px 0;
-          }
-          .cp-steps-scroll {
-            overflow: visible;
-            padding: 0 24px;
-          }
-          /* Normal footer — hidden on mobile, replaced by fixed bar */
-          .cp-form-footer {
-            display: none;
-          }
-          /* Fixed bottom submit bar — replaces the nav rail on this page */
-          .cp-mob-submit-bar {
-            display: flex !important;
-          }
-          /* Hide the nav bottom rail on contact page */
-          .mobile-rail {
-            display: none !important;
-          }
-          /* Service grid: 2 cols on tablet/mobile */
-          .cp-svc-grid {
-            grid-template-columns: 1fr 1fr;
-          }
-          /* Pad bottom of scroll so last step clears the fixed bar */
-          .cp-steps-scroll {
-            padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
-          }
-          .cp-step { opacity: 1 !important; }
-          .cp-nudge { animation: none; }
-        }
-
-        /* ── Tablet: collapse contact row for narrower screens ── */
-        @media (max-width: 640px) {
-          .cp-contact-row {
-            grid-template-columns: 1fr;
-            gap: 24px 0;
-          }
-          .cp-contact-divider { display: none; }
-        }
-
-        /* ── Small mobile: < 480px ── */
-        @media (max-width: 480px) {
-          .cp-form-header { padding: 20px 20px 0; }
-          /* Left/right only — keep the bottom padding reserved above for the fixed submit bar */
-          .cp-steps-scroll { padding-left: 20px; padding-right: 20px; }
-        }
-
-        /* ── Success overlay animations ── */
-        @keyframes overlay-in {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes card-up {
-          from { opacity: 0; transform: translateY(24px) scale(.97); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @keyframes toast-timer {
-          from { width: 100%; }
-          to   { width: 0%; }
-        }
-
-        /* Touch: system cursor on cards */
-        @media (hover: none) and (pointer: coarse) {
-          .cp-svc-card { cursor: pointer; }
-        }
-
-        /* ── Country dial trigger button ── */
-        .cp-dial-trigger {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 4px 6px 4px 0;
-          border-radius: 4px;
-          transition: background .15s;
-          min-height: 44px;
-        }
-        .cp-dial-trigger:hover { background: rgba(255,255,255,.05); }
-
-        /* ── Dropdown panel ── */
-        .cp-dial-dropdown {
-          position: fixed;
-          z-index: 9999;
-          width: 300px;
-          background: #0a1510 !important;
-          background-color: #0a1510 !important;
-          border: 1px solid rgba(206, 241, 123,.35);
-          box-shadow: 0 32px 80px rgba(0,0,0,.9), 0 8px 24px rgba(0,0,0,.7);
-          display: flex;
-          flex-direction: column;
-          animation: dial-in .18s cubic-bezier(.16,1,.3,1) both;
-          isolation: isolate;
-        }
-        @keyframes dial-in {
-          from { opacity: 0; transform: translateY(-6px) scale(.98); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        /* ── Search bar ── */
-        .cp-dial-search-wrap {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 10px 14px;
-          border-bottom: 1px solid rgba(255,255,255,.07);
-          flex-shrink: 0;
-          background: #0a1510;
-        }
-        .cp-dial-search {
-          flex: 1;
-          background: none;
-          border: none;
-          outline: none;
-          font-family: var(--font-mono);
-          font-size: 10px;
-          color: #F0EDEA;
-          letter-spacing: .06em;
-          caret-color: var(--accent);
-        }
-        .cp-dial-search::placeholder { color: rgba(240,237,234,.3); }
-        .cp-dial-clear {
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 2px;
-          opacity: .5;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-        .cp-dial-clear:hover { opacity: 1; }
-
-        /* ── Scrollable list ── */
-        .cp-dial-list {
-          overflow-y: auto;
-          max-height: 240px;
-          background: #0a1510;
-          scrollbar-width: thin;
-          scrollbar-color: rgba(206, 241, 123,.2) transparent;
-        }
-        .cp-dial-list::-webkit-scrollbar { width: 4px; }
-        .cp-dial-list::-webkit-scrollbar-track { background: transparent; }
-        .cp-dial-list::-webkit-scrollbar-thumb { background: rgba(206, 241, 123,.2); border-radius: 2px; }
-
-        /* ── Individual option ── */
-        .cp-dial-option {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          width: 100%;
-          padding: 9px 14px;
-          background: #0a1510;
-          border: none;
-          cursor: pointer;
-          transition: background .12s;
-        }
-        .cp-dial-option:hover { background: rgba(206, 241, 123,.08) !important; }
-        .cp-dial-selected { background: rgba(206, 241, 123,.12) !important; }
-      `}</style>
-    </>
+        .n-form-bar .n-form__send { flex: 0 0 auto; }
+      }
+    `}</style>
   )
 }
