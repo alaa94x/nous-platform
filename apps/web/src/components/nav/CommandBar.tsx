@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
@@ -257,6 +258,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
   }, [applyLogo, drawFlight, reduceMotion, withHero])
 
   useMotionValueEvent(scrollY, 'change', apply)
+
+  // Suggestions close once the page scrolls, so they never float over content.
+  useCloseOnScroll(open, () => { setOpen(false); inputRef.current?.blur() })
 
   useEffect(() => {
     // The page may open part-way down (reload, back button): set the start state.

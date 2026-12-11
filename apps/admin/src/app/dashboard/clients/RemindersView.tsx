@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BellSimple, CheckCircle, Clock, PaperPlaneTilt, PencilSimple, Plus } from '@phosphor-icons/react'
 import { supabase } from '@/lib/supabase'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { friendlyError } from '@/lib/db-errors'
 import { Button, Card, EmptyState, Field, Skeleton, useDataRefresh, useUI } from '@/components/ui'
 import { ReminderDrawer, type ReminderRecord } from '@/components/forms/ReminderDrawer'
@@ -22,6 +23,16 @@ export default function RemindersView() {
   const [edit, setEdit] = useState<Row | null | 'new'>(null)
   const [chat, setChat] = useState('')
   const [snoozeFor, setSnoozeFor] = useState<string | null>(null)
+  useCloseOnScroll(snoozeFor !== null, () => setSnoozeFor(null))
+  // Tap or click anywhere else, or Escape, closes the snooze menu.
+  useEffect(() => {
+    if (!snoozeFor) return
+    const off = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.rm-snooze')) setSnoozeFor(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSnoozeFor(null) }
+    document.addEventListener('pointerdown', off)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc) }
+  }, [snoozeFor])
 
   const load = useCallback(async () => {
     const [r, d] = await Promise.all([
