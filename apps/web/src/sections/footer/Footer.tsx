@@ -5,6 +5,7 @@ import {
   FacebookLogo, TelegramLogo, ThreadsLogo,
 } from '@phosphor-icons/react/dist/ssr'
 import type { Locale } from '@/i18n/config'
+import { brandName } from '@/lib/brand'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -114,13 +115,14 @@ export const DEFAULT_SOCIAL_ITEMS: SocialItem[] = [
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function Footer({
-  siteName        = 'nous.',
+  siteName: rawSiteName,
   companyName     = 'Nous',
   contactItems    = DEFAULT_CONTACT_ITEMS,
   socialItems     = DEFAULT_SOCIAL_ITEMS,
   footerCopyright,
   locale           = 'en',
 }: FooterProps) {
+  const siteName = brandName(rawSiteName)
   const isAr = locale === 'ar'
   const home = isAr ? '/ar' : '/'
   const year      = new Date().getFullYear()
