@@ -1,4 +1,4 @@
-import Nav from '@/components/nav/Nav'
+import CommandBar from '@/components/nav/CommandBar'
 import DocumentLocale from '@/components/language/DocumentLocale'
 import { SectionBoundary } from '@/components/SectionBoundary'
 import Hero from '@/sections/hero/Hero'
@@ -85,7 +85,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
-      <Nav siteName={s['site_name']} locale={locale} showLanguageSwitch ctaLabel={ctaLabel} />
+      <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} />
       <main id="main-content">
         <SectionBoundary name="hero">
           <Hero

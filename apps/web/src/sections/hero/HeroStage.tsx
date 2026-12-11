@@ -99,7 +99,7 @@ export default function HeroStage({ mode, labels, rtl = false }: HeroStageProps)
   }, [value])
 
   // A written name stays on stage; with no name, Nous alternates its two names.
-  const words = useMemo(() => (name ? [name] : ['نوس', 'Nous']), [name])
+  const words = useMemo(() => (name ? [name] : ['نوس', 'NOUS']), [name])
 
   const motionAllowed = mode !== 'off' && reduceMotion !== true
 

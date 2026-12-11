@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import { useReducedMotion } from 'motion/react'
+import { heroField } from './heroField'
 
 export type FieldMotionMode = 'standard' | 'calm' | 'off'
 
@@ -45,7 +46,7 @@ const LIGHT_STEPS: [string, number][] = [
 const INTRO_KEY = 'nous-hero-intro'
 /** How long the spark gathers before it bursts, in ms. */
 const SPARK_MS = 420
-const DEFAULT_WORDS = ['نوس', 'Nous']
+const DEFAULT_WORDS = ['نوس', 'NOUS']
 
 function introAlreadyPlayed() {
   try {
@@ -174,6 +175,9 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     }
 
     const draw = (time: number) => {
+      // Share the live grains with the command bar, which lifts them out on scroll.
+      heroField.canvas = canvas
+      heroField.particles = particles
       ctx.clearRect(0, 0, width, height)
       if (burstAt && time < burstAt + 260) drawSpark(time)
       if (burstAt && time < burstAt) return
@@ -392,7 +396,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     const onVisibilityChange = () => (document.hidden ? stop() : start())
 
     let cancelled = false
-    document.fonts.load(`600 100px ${family}`, 'نوسNous').finally(() => {
+    document.fonts.load(`600 100px ${family}`, 'نوسNOUS').finally(() => {
       if (cancelled) return
       build()
       resizeObserver.observe(canvas)
@@ -411,6 +415,10 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     return () => {
       cancelled = true
       setWordsRef.current = null
+      if (heroField.canvas === canvas) {
+        heroField.canvas = null
+        heroField.particles = []
+      }
       stop()
       window.clearTimeout(resizeTimer)
       resizeObserver.disconnect()

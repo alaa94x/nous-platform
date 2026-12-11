@@ -14,6 +14,21 @@ export interface HomeDictionary {
     switchLabel: string
     mobileStart: string
   }
+  command: {
+    label: string
+    placeholder: string
+    examples: string[]
+    examplePrefix: string
+    submit: string
+    suggestions: string
+    briefLabel: string
+    servicesSub: string
+    workSub: string
+    processSub: string
+    faqSub: string
+    whatsappSub: string
+    home: string
+  }
   hero: {
     eyebrow: string
     headline: string
@@ -91,6 +106,21 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       close: 'Close menu',
       switchLabel: 'عرض الموقع بالعربية',
       mobileStart: 'Start',
+    },
+    command: {
+      label: 'What do you want to build?',
+      placeholder: 'What do you want to build?',
+      examples: ['a delivery app', 'AI for my clinic', 'a booking platform', 'an Arabic chatbot'],
+      examplePrefix: 'Build ',
+      submit: 'Go',
+      suggestions: 'Suggestions',
+      briefLabel: 'Your idea: ',
+      servicesSub: 'AI, apps, platforms',
+      workSub: 'What we shipped',
+      processSub: 'How we work with you',
+      faqSub: 'Pricing and timelines',
+      whatsappSub: 'Talk to a person now',
+      home: 'NOUS, back to the top',
     },
     hero: {
       eyebrow: 'Nous · Digital Systems',
@@ -175,6 +205,21 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       close: 'أغلق القائمة',
       switchLabel: 'View the site in English',
       mobileStart: 'ابدأ',
+    },
+    command: {
+      label: 'ماذا تريد أن تبني؟',
+      placeholder: 'ماذا تريد أن تبني؟',
+      examples: ['تطبيق توصيل', 'ذكاء اصطناعي لعيادتي', 'منصة حجوزات', 'مساعد محادثة بالعربية'],
+      examplePrefix: 'ابنِ ',
+      submit: 'انطلق',
+      suggestions: 'اقتراحات',
+      briefLabel: 'فكرتك: ',
+      servicesSub: 'ذكاء اصطناعي، تطبيقات، منصات',
+      workSub: 'ما أطلقناه',
+      processSub: 'كيف نعمل معك',
+      faqSub: 'الأسعار والمدد',
+      whatsappSub: 'تحدث مع شخص الآن',
+      home: 'NOUS، العودة إلى الأعلى',
     },
     hero: {
       eyebrow: 'نوس · أنظمة رقمية',

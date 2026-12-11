@@ -29,7 +29,7 @@ export default async function ContactRoute({ locale }: { locale: Locale }) {
   }))
 
   return (
-    <InnerShell locale={locale} withContact={false}>
+    <InnerShell locale={locale} withContact={false} withBar={false}>
       <ContactPage
         services={services}
         contactEmail={settings['contact_email']}
