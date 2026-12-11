@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { AddressBook, BellSimple, FilePlus, Kanban, Plus, Receipt, Wallet } from '@phosphor-icons/react'
 import { supabase } from '@/lib/supabase'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { loadDocuments, money, type DocRow } from '@/lib/balances'
 import { Drawer, SearchInput, formatDate } from './ui'
 import { ClientDrawer } from './forms/ClientDrawer'
@@ -33,6 +34,7 @@ export function QuickCreate({ compact }: { compact?: boolean | undefined }) {
   const [q, setQ] = useState('')
   const [pay, setPay] = useState<PayTarget | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  useCloseOnScroll(menu, () => setMenu(false))
 
   // Work out the client or project on screen.
   useEffect(() => {

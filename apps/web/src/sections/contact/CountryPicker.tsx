@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { CaretDown, MagnifyingGlass } from '@phosphor-icons/react'
 
 export const COUNTRY_CODES = [
@@ -100,7 +101,7 @@ interface CountryPickerProps {
   labels: { button: string; search: string; empty: string }
 }
 
-/** Light popover for the phone country code, with search. Escape and outside clicks close it. */
+/** Light popover for the phone country code, with search. Escape, outside clicks and page scroll close it. */
 export default function CountryPicker({ value, onChange, labels }: CountryPickerProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -109,6 +110,8 @@ export default function CountryPicker({ value, onChange, labels }: CountryPicker
   const search = useRef<HTMLInputElement>(null)
   const listId = useId()
   const selected = COUNTRY_CODES.find(item => item.iso === value) ?? COUNTRY_CODES[0]
+
+  useCloseOnScroll(open, () => { setOpen(false); setQuery('') })
 
   useEffect(() => {
     if (!open) return
