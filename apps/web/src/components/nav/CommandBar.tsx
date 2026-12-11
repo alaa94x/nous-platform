@@ -23,6 +23,8 @@ interface CommandBarProps {
    * the bar grows out of the NOUS lockup instead, as soon as the visitor scrolls.
    */
   withHero?: boolean
+  /** Off on pages that are already a form to fill (contact): brand and language switch only, hiding on scroll. */
+  withBar?: boolean
 }
 
 interface Item {
@@ -72,7 +74,7 @@ function pillPoint(r: DOMRect, u: number): [number, number] {
  * out of the stage and trace a floating command bar, which then becomes
  * solid: type what you want to build, or jump to a section.
  */
-export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, withHero = true }: CommandBarProps) {
+export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, withHero = true, withBar = true }: CommandBarProps) {
   const dictionary = getDictionary(locale)
   const copy = dictionary.command
   const isAr = locale === 'ar'
@@ -80,6 +82,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
   const contactHref = isAr ? '/ar/contact' : '/contact'
   const Arrow = isAr ? ArrowLeft : ArrowRight
   const name = brandName(siteName)
+  // On inner pages with a bar, the bar itself starts as the NOUS lockup, so the header's copy hides.
+  const lockupInBar = withBar && !withHero
 
   const router = useRouter()
   const reduceMotion = useReducedMotion() === true
@@ -347,7 +351,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
     <>
       <header ref={topRef} className="n-cmdtop" dir={dictionary.direction} lang={locale}>
         <div className="n-container n-cmdtop__row">
-          <Link ref={brandRef} href={home} className="n-cmdtop__brand" aria-hidden={withHero ? undefined : true} tabIndex={withHero ? undefined : -1} aria-label={isAr ? `${name}، الرئيسية` : `${name}, home`}>
+          <Link ref={brandRef} href={home} className="n-cmdtop__brand" aria-hidden={lockupInBar ? true : undefined} tabIndex={lockupInBar ? -1 : undefined} aria-label={isAr ? `${name}، الرئيسية` : `${name}, home`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/nous-logo.svg" alt="" width={50} height={20} />
             <span dir="ltr">{name}</span>
@@ -356,6 +360,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
         </div>
       </header>
 
+      {withBar && (
+        <>
       <canvas ref={canvasRef} className="n-cmdflight" aria-hidden="true" />
 
       <div
@@ -436,6 +442,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           ))}
         </ul>
       </div>
+
+        </>
+      )}
 
       <style>{`
         .n-cmdtop {
@@ -552,8 +561,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
 
         @media (max-width: 760px) {
           .n-cmdtop__row { height: 68px; }
-          .n-cmd[data-mode="hero"] { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); height: 58px; }
-          .n-cmd[data-mode="hero"] .n-cmd__list { top: auto; bottom: calc(100% + 8px); }
+          .n-cmd[data-mode="hero"] { top: 12px; height: 54px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .n-cmd { transition: opacity .01ms; }

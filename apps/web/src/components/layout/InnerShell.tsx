@@ -16,9 +16,11 @@ interface InnerShellProps {
   children: ReactNode
   /** Closing "Got an idea?" block above the footer. Off on the contact page. */
   withContact?: boolean
+  /** Floating command bar. Off on the contact page, which is itself the form. */
+  withBar?: boolean
 }
 
-export default async function InnerShell({ locale = 'en', children, withContact = true }: InnerShellProps) {
+export default async function InnerShell({ locale = 'en', children, withContact = true, withBar = true }: InnerShellProps) {
   const chrome = await getSiteChrome()
   const dictionary = getDictionary(locale)
   const isAr = locale === 'ar'
@@ -30,7 +32,7 @@ export default async function InnerShell({ locale = 'en', children, withContact 
     <div className="n-page n-inner" lang={locale} dir={dictionary.direction}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
-      <CommandBar siteName={chrome.siteName} locale={locale} whatsappHref={whatsappHref} ctaLabel={dictionary.hero.primary} withHero={false} />
+      <CommandBar siteName={chrome.siteName} locale={locale} whatsappHref={whatsappHref} ctaLabel={dictionary.hero.primary} withHero={false} withBar={withBar} />
       <main id="main-content">
         {children}
         {withContact && (
