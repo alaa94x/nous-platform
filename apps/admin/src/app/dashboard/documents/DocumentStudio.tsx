@@ -35,7 +35,7 @@ function Field({
   )
 }
 
-type Customer = { id: string; display_name: string }
+type Customer = { id: string; display_name: string; payment_terms_days: number | null }
 type Project = { id: string; customer_id: string; name: string; record_origin: string }
 type Issuer = { id: string; display_name: string; legal_name: string }
 type PaymentAccount = { id: string; account_name: string; bank_name: string }
@@ -60,11 +60,13 @@ const inputDate = (offsetDays = 0) => {
   return date.toISOString().slice(0, 10)
 }
 
-export default function DocumentStudio({ initialKind = 'quotation', initialCustomerId, initialDraftId, onBack }: {
+export default function DocumentStudio({ initialKind = 'quotation', initialCustomerId, initialProjectId, initialDraftId, onBack, onSaved }: {
   initialKind?: DocumentKind
   initialCustomerId?: string | undefined
+  initialProjectId?: string | undefined
   initialDraftId?: string | undefined
   onBack?: () => void
+  onSaved?: ((id: string) => void) | undefined
 }) {
   const [kind, setKind] = useState<DocumentKind>(initialKind)
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -90,7 +92,7 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
 
   const load = useCallback(async () => {
     const [customerResult, projectResult, issuerResult, accountResult, draftResult] = await Promise.all([
-      supabase.from('customers').select('id,display_name').order('display_name'),
+      supabase.from('customers').select('id,display_name,payment_terms_days').eq('active', true).order('display_name'),
       supabase.from('client_projects').select('id,customer_id,name,record_origin').order('created_at', { ascending: false }),
       supabase.from('issuer_profiles').select('id,display_name,legal_name').eq('active', true).order('is_default', { ascending: false }),
       supabase.from('payment_accounts').select('id,account_name,bank_name').eq('active', true).order('is_default', { ascending: false }),
@@ -108,16 +110,6 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
 
   useEffect(() => { void load() }, [load])
 
-  // Opened from a client profile or a draft in the list.
-  const [opened, setOpened] = useState(false)
-  useEffect(() => {
-    if (loading || opened) return
-    setOpened(true)
-    if (initialCustomerId) setCustomerId(initialCustomerId)
-    const draft = initialDraftId ? drafts.find(d => d.id === initialDraftId) : undefined
-    if (draft) void openDraft(draft)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, opened, drafts, initialCustomerId, initialDraftId])
 
   const filteredProjects = useMemo(() => projects.filter(project => project.customer_id === customerId), [projects, customerId])
   const calculation = useMemo(() => {
@@ -155,6 +147,25 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
     setMessage('Draft opened.')
   }
 
+  // Opened from a client profile or a draft in the list.
+  const [opened, setOpened] = useState(false)
+  useEffect(() => {
+    if (loading || opened) return
+    setOpened(true)
+    const project = initialProjectId ? projects.find(p => p.id === initialProjectId) : undefined
+    const cust = project?.customer_id ?? initialCustomerId
+    if (cust) {
+      setCustomerId(cust)
+      const own = projects.filter(p => p.customer_id === cust)
+      setProjectId(project?.id ?? (own.length === 1 ? own[0]!.id : ''))
+      const terms = customers.find(c => c.id === cust)?.payment_terms_days
+      if (terms) setDueDate(inputDate(terms))
+      if (project) setTitle(t => t || project.name)
+    }
+    const draft = initialDraftId ? drafts.find(d => d.id === initialDraftId) : undefined
+    if (draft) void openDraft(draft)
+  }, [loading, opened, drafts, projects, customers, initialCustomerId, initialProjectId, initialDraftId])
+
   const saveDraft = async () => {
     if (!totals || !customerId || !projectId || !issuerId || !title.trim()) {
       setMessage(calculation.error || 'Customer, project, issuer, title and at least one valid line item are required.')
@@ -177,6 +188,7 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
     if (error) { setMessage(error.message); return }
     const result = data as { documentId?: string; revisionNumber?: number } | null
     if (result?.documentId) setDocumentId(result.documentId)
+    if (result?.documentId && onSaved) { onSaved(result.documentId); return }
     setMessage(`Draft saved · revision ${result?.revisionNumber ?? 1}`)
     await load()
   }
@@ -230,7 +242,7 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
           </div>
 
           <div className={styles.formGrid}>
-            <label className={styles.field}><span>Customer</span><select value={customerId} onChange={event => { setCustomerId(event.target.value); setProjectId('') }}><option value="">Select customer</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.display_name}</option>)}</select></label>
+            <label className={styles.field}><span>Customer</span><select value={customerId} onChange={event => { const v = event.target.value; setCustomerId(v); const own = projects.filter(p => p.customer_id === v); setProjectId(own.length === 1 ? own[0]!.id : ''); const terms = customers.find(c => c.id === v)?.payment_terms_days; if (terms) setDueDate(inputDate(terms)) }}><option value="">Select customer</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.display_name}</option>)}</select></label>
             <label className={styles.field}><span>Project</span><select value={projectId} onChange={event => setProjectId(event.target.value)} disabled={!customerId}><option value="">Select project</option>{filteredProjects.map(project => <option key={project.id} value={project.id}>{project.name}{project.record_origin === 'historical_manual' ? ' · Past' : ''}</option>)}</select></label>
             <Field label="Document title" value={title} onChange={setTitle} />
             <Field label="Subtitle" value={subtitle} onChange={setSubtitle} />
@@ -240,16 +252,16 @@ export default function DocumentStudio({ initialKind = 'quotation', initialCusto
             </div>
           </div>
 
-          <div className={styles.builderGroup}><div className={styles.builderHead}><strong>Line items</strong><button onClick={() => setLines(current => [...current, defaultLine()])}>Add item</button></div>{lines.map((line, index) => <div className={styles.lineEditor} key={line.id}><div className={styles.lineNumber}>{String(index + 1).padStart(2,'0')}</div><label className={styles.field}><span>Description</span><input value={line.title} onChange={event => updateLine(line.id, { title: event.target.value })} /></label><label className={styles.field}><span>Type</span><select value={line.type} onChange={event => updateLine(line.id, { type: event.target.value as LineItemType })}><option value="charge">Charge</option>{kind === 'invoice' && <option value="credit">Credit / deduction</option>}<option value="informational">Information only</option></select></label><div className={styles.twoFields}><Field label="Quantity" type="number" min={0} value={line.quantity} onChange={value => updateLine(line.id, { quantity: Number(value) || 0 })} /><Field label="Unit price" type="number" min={0} value={line.unitPrice} onChange={value => updateLine(line.id, { unitPrice: Number(value) || 0 })} /></div>{lines.length > 1 && <button className={styles.removeButton} onClick={() => setLines(current => current.filter(item => item.id !== line.id))}>Remove item</button>}</div>)}</div>
+          <div className={styles.builderGroup}><div className={styles.builderHead}><strong>Line items</strong><button onClick={() => setLines(current => [...current, defaultLine()])}>Add item</button></div>{lines.map((line, index) => <div className={styles.lineEditor} key={line.id}><div className={styles.lineNumber}>{String(index + 1).padStart(2,'0')}</div><label className={styles.field}><span>Description</span><input value={line.title} onChange={event => updateLine(line.id, { title: event.target.value })} /></label><label className={styles.field}><span>Type</span><select value={line.type} onChange={event => updateLine(line.id, { type: event.target.value as LineItemType })}><option value="charge">Charge</option>{kind === 'invoice' && <option value="credit">Credit / deduction</option>}<option value="informational">Information only</option></select></label><div className={styles.twoFields}><Field label="Quantity" type="number" min={0} value={line.quantity} onChange={value => updateLine(line.id, { quantity: Number(value) || 0 })} /><Field label="Unit price" type="number" min={0} value={line.unitPrice} onChange={value => updateLine(line.id, { unitPrice: Number(value) || 0 })} /></div><div className={styles.lineActions}><button className={styles.removeButton} onClick={() => setLines(current => { const i = current.findIndex(item => item.id === line.id); const next = [...current]; next.splice(i + 1, 0, { ...line, id: localId() }); return next })}>Duplicate</button>{lines.length > 1 && <button className={styles.removeButton} onClick={() => setLines(current => current.filter(item => item.id !== line.id))}>Remove</button>}</div></div>)}</div>
 
           <div className={styles.builderGroup}><div className={styles.builderHead}><strong>Sections</strong><button onClick={() => setSections(current => [...current, { id: localId(), heading: 'New section', body: '', isVisible: true }])}>Add section</button></div>{sections.map((section, index) => <details className={styles.sectionEditor} key={section.id} open={index === 0}><summary><span>{section.heading || 'Untitled section'}</span><small>{section.isVisible ? 'Visible' : 'Hidden'}</small></summary><div><Field label="Heading" value={section.heading} onChange={value => setSections(current => current.map(item => item.id === section.id ? { ...item, heading: value } : item))} /><label className={styles.field}><span>Content</span><textarea value={section.body} onChange={event => setSections(current => current.map(item => item.id === section.id ? { ...item, body: event.target.value } : item))} /></label><label className={styles.visibility}><input type="checkbox" checked={section.isVisible} onChange={event => setSections(current => current.map(item => item.id === section.id ? { ...item, isVisible: event.target.checked } : item))} /> Include in document</label><div className={styles.sectionActions}><button disabled={index === 0} onClick={() => moveSection(index,-1)}>Move up</button><button disabled={index === sections.length - 1} onClick={() => moveSection(index,1)}>Move down</button><button onClick={() => setSections(current => current.filter(item => item.id !== section.id))}>Remove</button></div></div></details>)}</div>
 
           <div className={styles.totalCard}>
             <span>Total</span>
-            <strong>{totals ? formatMinorUnits(totals.totalMinor) : '—'}</strong>
+            <strong>{totals ? formatMinorUnits(totals.totalMinor) : '-'}</strong>
           </div>
           {message && <p className={styles.message}>{message}</p>}
-          <button className={styles.primaryButton} disabled={saving} onClick={() => void saveDraft()}>{saving ? 'Saving…' : documentId ? 'Save new revision' : 'Save draft'}</button>
+          <button className={styles.primaryButton} disabled={saving} onClick={() => void saveDraft()}>{saving ? 'Saving…' : onSaved ? 'Save and review' : documentId ? 'Save new revision' : 'Save draft'}</button>
         </aside>
 
         <section className={styles.previewArea} aria-label={`${kind} preview`}>

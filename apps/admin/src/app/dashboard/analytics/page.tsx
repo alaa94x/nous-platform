@@ -1,516 +1,228 @@
+import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
+import { loadDocuments, money } from '@/lib/balances'
+import './insights.css'
 
 export const dynamic = 'force-dynamic'
 
-interface AEvent {
-  event: string
-  path: string | null
-  metadata: Record<string, unknown> | null
-  session_id: string | null
-  country: string | null
-  device: string | null
-  referrer: string | null
-  created_at: string
+type Ev = { event: string; path: string | null; session_id: string | null; country: string | null; device: string | null; referrer: string | null; created_at: string }
+const RANGES = [7, 30, 90] as const
+const DAY = 86_400_000
+
+function countryName(code: string) {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code } catch { return code }
 }
-
-function pct(val: number, base: number) {
-  return base > 0 ? Math.round((val / base) * 100) : 0
-}
-
-function fmtTime(iso: string) {
-  const d = new Date(iso)
-  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}:${d.getSeconds().toString().padStart(2, '0')}`
-}
-
-function countryFlag(code: string): string {
-  return code.toUpperCase().replace(/./g, ch =>
-    String.fromCodePoint(127397 + ch.charCodeAt(0))
-  )
-}
-
-const COUNTRY_NAMES: Record<string, string> = {
-  QA: 'Qatar', US: 'United States', GB: 'United Kingdom', AE: 'UAE',
-  SA: 'Saudi Arabia', EG: 'Egypt', DE: 'Germany', FR: 'France',
-  IN: 'India', PK: 'Pakistan', CA: 'Canada', AU: 'Australia',
-  NL: 'Netherlands', SG: 'Singapore', TR: 'Turkey', MA: 'Morocco',
-  KW: 'Kuwait', BH: 'Bahrain', OM: 'Oman', JO: 'Jordan',
-  LB: 'Lebanon', NG: 'Nigeria', ZA: 'South Africa', BR: 'Brazil',
-}
-
-function countryName(code: string): string {
-  return COUNTRY_NAMES[code.toUpperCase()] ?? code.toUpperCase()
-}
-
-export default async function AnalyticsPage() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-  if (!url || !key || url.includes('your-project')) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-        <span className="adm-empty-state" style={{ textTransform: 'uppercase', letterSpacing: '.14em' }}>
-          Configure SUPABASE_SERVICE_ROLE_KEY to view analytics
-        </span>
-      </div>
-    )
-  }
-
-  let events: AEvent[] = []
-  let contactCount = 0
-
+function source(ref: string | null) {
+  if (!ref) return 'Direct or app'
   try {
-    const db = await getAdminClient()
-    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+    const h = new URL(ref).hostname.replace(/^www\./, '')
+    if (h.includes('nous.qa') || h === 'localhost') return null
+    if (h.includes('google')) return 'Google'
+    if (h.includes('linkedin') || h === 'lnkd.in') return 'LinkedIn'
+    if (h.includes('instagram')) return 'Instagram'
+    if (h.includes('facebook') || h === 'fb.com') return 'Facebook'
+    if (h === 't.co' || h.includes('twitter') || h === 'x.com') return 'X'
+    if (h.includes('whatsapp')) return 'WhatsApp'
+    return h
+  } catch { return 'Other' }
+}
+function rank(vals: (string | null)[], top = 6) {
+  const m = new Map<string, number>()
+  for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1)
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, top)
+}
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 
-    const [{ data: evData }, { count }] = await Promise.all([
-      db.from('analytics_events')
-        .select('event, path, metadata, session_id, country, device, referrer, created_at')
-        .gte('created_at', since)
-        .order('created_at', { ascending: false })
-        .limit(1000),
-      db.from('contacts')
-        .select('*', { count: 'exact', head: true })
-        .gte('created_at', since),
-    ])
+export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const { days: dq } = await searchParams
+  const days = RANGES.includes(Number(dq) as 7) ? Number(dq) : 30
+  const since = new Date(Date.now() - days * DAY)
+  const prevSince = new Date(since.getTime() - days * DAY)
 
-    events = (evData as AEvent[]) ?? []
-    contactCount = count ?? 0
-  } catch {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-        <span style={{ fontSize: 10, color: 'rgba(192,57,43,.8)', letterSpacing: '.1em' }}>
-          Failed to load analytics - check service role key
-        </span>
-      </div>
-    )
+  const db = await getAdminClient()
+  const [evRes, prevRes, leadsRes, docs, paysRes] = await Promise.all([
+    db.from('analytics_events').select('event,path,session_id,country,device,referrer,created_at').gte('created_at', since.toISOString()).limit(50000),
+    db.from('analytics_events').select('session_id').eq('event', 'page_view').gte('created_at', prevSince.toISOString()).lt('created_at', since.toISOString()).limit(50000),
+    db.from('contacts').select('id,services,created_at').gte('created_at', since.toISOString()),
+    loadDocuments(db).catch(() => []),
+    db.from('customer_payments').select('amount_minor,payment_date').eq('status', 'confirmed'),
+  ])
+  const events = (evRes.data ?? []) as Ev[]
+  const views = events.filter(e => e.event === 'page_view')
+  const sessions = new Set(views.map(e => e.session_id ?? e.created_at))
+  const prevVisitors = new Set((prevRes.data ?? []).map(e => e.session_id)).size
+  const leads = leadsRes.data ?? []
+
+  // Visitors per day
+  const perDay: { day: string; label: string; n: number }[] = []
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(Date.now() - i * DAY)
+    const key = d.toISOString().slice(0, 10)
+    perDay.push({ day: key, label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), n: 0 })
   }
+  const daySessions = new Map<string, Set<string>>()
+  for (const v of views) {
+    const k = v.created_at.slice(0, 10)
+    if (!daySessions.has(k)) daySessions.set(k, new Set())
+    daySessions.get(k)!.add(v.session_id ?? v.created_at)
+  }
+  for (const p of perDay) p.n = daySessions.get(p.day)?.size ?? 0
+  const maxDay = Math.max(1, ...perDay.map(p => p.n))
+  const best = perDay.reduce((a, b) => (b.n > a.n ? b : a), perDay[0]!)
+  const visitorChange = prevVisitors ? Math.round(((sessions.size - prevVisitors) / prevVisitors) * 100) : null
 
-  // ── Aggregations ─────────────────────────────────────────────────────────────
+  // Brief funnel
+  const contactSessions = new Set(views.filter(e => /\/contact/.test(e.path ?? '')).map(e => e.session_id))
+  const started = new Set(events.filter(e => e.event === 'contact_form_started').map(e => e.session_id)).size
+  const sent = Math.max(events.filter(e => e.event === 'contact_form_submitted').length, leads.length)
+  const funnel = [
+    { label: 'Visited the site', n: sessions.size },
+    { label: 'Opened the contact page', n: contactSessions.size },
+    { label: 'Started the form', n: started },
+    { label: 'Sent a brief', n: sent },
+  ]
+  const biggestDrop = funnel.slice(1).map((f, i) => ({ from: funnel[i]!, to: f, lost: funnel[i]!.n - f.n })).sort((a, b) => b.lost - a.lost)[0]
 
-  const total = events.length
+  const sources = rank(views.map(e => source(e.referrer)))
+  const countries = rank(views.map(e => e.country)).map(([k, v]) => [countryName(k), v] as [string, number])
+  const devices = rank(views.map(e => e.device), 3)
+  const pages = rank(views.map(e => e.path))
+  const services = rank(leads.flatMap(l => (l.services ?? []) as string[]), 5)
 
-  const byType = events.reduce<Record<string, number>>((acc, e) => {
-    acc[e.event] = (acc[e.event] ?? 0) + 1
-    return acc
-  }, {})
-  const topEvents = Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 8)
-  const maxEvent = topEvents[0]?.[1] ?? 1
-
-  // Sessions
-  const uniqueSessions = new Set(events.map(e => e.session_id).filter(Boolean)).size
-
-  // Countries
-  const byCountry = events
-    .filter(e => e.country)
-    .reduce<Record<string, number>>((acc, e) => {
-      const c = e.country!
-      acc[c] = (acc[c] ?? 0) + 1
-      return acc
-    }, {})
-  const countryRank = Object.entries(byCountry).sort((a, b) => b[1] - a[1])
-  const maxCountry = countryRank[0]?.[1] ?? 1
-  const uniqueCountries = countryRank.length
-
-  // Devices
-  const byDevice = events
-    .filter(e => e.device)
-    .reduce<Record<string, number>>((acc, e) => {
-      acc[e.device!] = (acc[e.device!] ?? 0) + 1
-      return acc
-    }, {})
-  const totalDevices = Object.values(byDevice).reduce((s, n) => s + n, 0)
-
-  // Page views
-  const pageViews = byType['page_view'] ?? 0
-
-  // Service hovers
-  const hovers = events.filter(e => e.event === 'service_hovered')
-  const bySvc = hovers.reduce<Record<string, number>>((acc, e) => {
-    const name = (e.metadata?.['service_name'] as string) ?? 'Unknown'
-    acc[name] = (acc[name] ?? 0) + 1
-    return acc
-  }, {})
-  const svcRank = Object.entries(bySvc).sort((a, b) => b[1] - a[1])
-  const maxSvc = svcRank[0]?.[1] ?? 1
-
-  // Contact funnel
-  const fStarted  = byType['contact_form_started']  ?? 0
-  const fStep1    = events.filter(e => e.event === 'contact_form_step' && (e.metadata?.['step'] as number) === 1).length
-  const fStep2    = events.filter(e => e.event === 'contact_form_step' && (e.metadata?.['step'] as number) === 2).length
-  const fStep3    = events.filter(e => e.event === 'contact_form_step' && (e.metadata?.['step'] as number) === 3).length
-  const fDone     = byType['contact_form_submitted'] ?? 0
-  const compRate  = pct(fDone, fStarted)
-  const topSvc    = svcRank[0]?.[0]?.split(' ')[0] ?? 'N/A'
-
-  // Top pages
-  const byPage = events
-    .filter(e => e.path)
-    .reduce<Record<string, number>>((acc, e) => {
-      acc[e.path!] = (acc[e.path!] ?? 0) + 1
-      return acc
-    }, {})
-  const pageRank = Object.entries(byPage).sort((a, b) => b[1] - a[1]).slice(0, 8)
-  const maxPage = pageRank[0]?.[1] ?? 1
-
-  const recent = events.slice(0, 30)
+  // Money per month, last 6 months
+  const months: { key: string; label: string; invoiced: number; paid: number }[] = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i)
+    months.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleDateString('en-GB', { month: 'short' }), invoiced: 0, paid: 0 })
+  }
+  for (const d of docs) {
+    if (d.kind !== 'invoice' || ['draft', 'void', 'internal_review'].includes(d.status) || !d.issue_date) continue
+    const m = months.find(x => x.key === d.issue_date!.slice(0, 7)); if (m) m.invoiced += d.total
+  }
+  for (const p of paysRes.data ?? []) {
+    const m = months.find(x => x.key === String(p.payment_date).slice(0, 7)); if (m) m.paid += Number(p.amount_minor) || 0
+  }
+  const maxMoney = Math.max(1, ...months.flatMap(m => [m.invoiced, m.paid]))
+  const hasMoney = months.some(m => m.invoiced || m.paid)
+  const sixInvoiced = months.reduce((s, m) => s + m.invoiced, 0)
+  const sixPaid = months.reduce((s, m) => s + m.paid, 0)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-
-      {/* ── Page header ──────────────────────────────────────────────── */}
-      <div className="an-page-header">
+    <div className="ui-page">
+      <header className="ui-page__head">
         <div>
-          <h1 className="adm-page-title" style={{ marginBottom: 3 }}>Analytics</h1>
-          <span style={{ fontSize: 9, color: 'var(--muted)', letterSpacing: '.1em' }}>
-            Last 30 days &middot; {total} events
-          </span>
+          <h1 className="ui-page__title">Insights</h1>
+          <p className="ui-page__sub">How nous.qa is doing and where your money stands.</p>
         </div>
-        <a
-          href={process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3002'}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ fontSize: 8, color: 'var(--accent)', letterSpacing: '.14em', textTransform: 'uppercase', border: '1px solid rgba(206, 241, 123,.2)', padding: '5px 12px', borderRadius: 3, textDecoration: 'none', flexShrink: 0 }}
-        >
-          View Site
-        </a>
-      </div>
+        <nav className="ui-tabs" aria-label="Date range">
+          {RANGES.map(r => <a key={r} href={`?days=${r}`} className="ui-tab" aria-selected={r === days} role="tab">Last {r} days</a>)}
+        </nav>
+      </header>
 
-      {total === 0 ? (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, padding: '56px 24px', textAlign: 'center' }}>
-          <span className="adm-empty-state" style={{ textTransform: 'uppercase', letterSpacing: '.14em', display: 'block', marginBottom: 8 }}>No events yet</span>
-          <span style={{ fontSize: 9, color: 'rgba(255,255,255,.15)', letterSpacing: '.08em' }}>
-            Events appear here once users visit the public website
-          </span>
-        </div>
-      ) : (
-        <>
-          {/* ── Stat cards ─────────────────────────────────────────────── */}
-          <div className="adm-stat-grid">
-            <div className="an-card">
-              <span className="adm-section-label">Page Views</span>
-              <span className="adm-stat-num adm-stat-num--accent">{pageViews}</span>
-              <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>{total} total events</span>
-            </div>
-            <div className="an-card">
-              <span className="adm-section-label">Sessions</span>
-              <span className="adm-stat-num adm-stat-num--accent">{uniqueSessions}</span>
-              <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>unique tab sessions</span>
-            </div>
-            <div className="an-card">
-              <span className="adm-section-label">Countries</span>
-              <span className="adm-stat-num adm-stat-num--accent">{uniqueCountries}</span>
-              <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>
-                {countryRank[0] ? `top: ${countryFlag(countryRank[0][0])} ${countryName(countryRank[0][0])}` : 'no geo data yet'}
-              </span>
-            </div>
-            <div className="an-card">
-              <span className="adm-section-label">Inquiries (30d)</span>
-              <span className="adm-stat-num adm-stat-num--accent">{fDone}</span>
-              <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>{contactCount} total contacts</span>
-            </div>
-            <div className="an-card">
-              <span className="adm-section-label">Top Service</span>
-              <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14, color: 'var(--accent)', fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.2, display: 'block' }}>
-                {topSvc}
-              </span>
-              {svcRank[0] && (
-                <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>
-                  {svcRank[0][1]} hovers
-                </span>
-              )}
-            </div>
-            <div className="an-card">
-              <span className="adm-section-label">Form Completion</span>
-              <span className="adm-stat-num adm-stat-num--accent">
-                {compRate}<span style={{ fontSize: 14 }}>%</span>
-              </span>
-              <span style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.08em', display: 'block', marginTop: 5 }}>
-                {fStarted} started &rarr; {fDone} sent
-              </span>
-            </div>
-          </div>
-
-          {/* ── Geo + Device row ───────────────────────────────────────── */}
-          <div className="adm-charts-row">
-
-            {/* Country breakdown */}
-            <div className="an-panel">
-              <span className="an-panel-title">Visitors by Country</span>
-              {countryRank.length === 0 ? (
-                <span className="adm-empty-state">No geo data yet - visit the site to populate</span>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-                  {countryRank.slice(0, 10).map(([code, count]) => (
-                    <div key={code}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, gap: 8 }}>
-                        <span style={{ fontSize: 9, color: 'var(--text)', letterSpacing: '.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <span style={{ fontSize: 13, lineHeight: 1 }}>{countryFlag(code)}</span>
-                          {countryName(code)}
-                        </span>
-                        <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--accent)', flexShrink: 0 }}>{count}</span>
-                      </div>
-                      <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${pct(count, maxCountry)}%`, background: 'var(--accent)', borderRadius: 1 }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Device breakdown */}
-            <div className="an-panel">
-              <span className="an-panel-title">Device Breakdown</span>
-              {totalDevices === 0 ? (
-                <span className="adm-empty-state">No device data yet</span>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                  {(['desktop', 'mobile', 'tablet'] as const).map(d => {
-                    const n = byDevice[d] ?? 0
-                    return (
-                      <div key={d}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, gap: 8 }}>
-                          <span className="adm-bar-label" style={{ textTransform: 'capitalize' }}>{d}</span>
-                          <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--accent)', flexShrink: 0 }}>
-                            {n} <span style={{ color: 'var(--muted)' }}>({pct(n, totalDevices)}%)</span>
-                          </span>
-                        </div>
-                        <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${pct(n, totalDevices)}%`, background: 'var(--accent)', borderRadius: 1 }} />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ── Top pages + Event breakdown ────────────────────────────── */}
-          <div className="adm-charts-row">
-
-            {/* Top pages */}
-            <div className="an-panel">
-              <span className="an-panel-title">Top Pages</span>
-              {pageRank.length === 0 ? (
-                <span className="adm-empty-state">No page data yet</span>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {pageRank.map(([path, count]) => (
-                    <div key={path}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, gap: 8 }}>
-                        <span className="adm-bar-label--muted" style={{ fontFamily: 'ui-monospace, monospace' }}>{path || '/'}</span>
-                        <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--text)', flexShrink: 0 }}>{count}</span>
-                      </div>
-                      <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${pct(count, maxPage)}%`, background: 'rgba(206, 241, 123,.45)', borderRadius: 1 }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Event breakdown */}
-            <div className="an-panel">
-              <span className="an-panel-title">Event Breakdown</span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {topEvents.map(([name, count]) => (
-                  <div key={name}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, gap: 8 }}>
-                      <span className="adm-bar-label--muted">{name}</span>
-                      <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--text)', flexShrink: 0 }}>{count}</span>
-                    </div>
-                    <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct(count, maxEvent)}%`, background: 'rgba(206, 241, 123,.45)', borderRadius: 1 }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* ── Service interest ───────────────────────────────────────── */}
-          {svcRank.length > 0 && (
-            <div className="an-panel">
-              <span className="an-panel-title">Service Interest</span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {svcRank.map(([name, count]) => (
-                  <div key={name}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, gap: 8 }}>
-                      <span className="adm-bar-label">{name}</span>
-                      <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--accent)', flexShrink: 0 }}>{count}</span>
-                    </div>
-                    <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct(count, maxSvc)}%`, background: 'var(--accent)', borderRadius: 1 }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ── Contact funnel ─────────────────────────────────────────── */}
-          {fStarted > 0 && (() => {
-            const steps = [
-              { label: 'Started',   count: fStarted, base: fStarted },
-              { label: 'Name',      count: fStep1,   base: fStarted },
-              { label: 'Email',     count: fStep2,   base: fStarted },
-              { label: 'Service',   count: fStep3,   base: fStarted },
-              { label: 'Submitted', count: fDone,    base: fStarted },
-            ]
-            return (
-              <div className="an-panel">
-                <span className="an-panel-title">Contact Form Funnel</span>
-
-                <div className="funnel-desktop">
-                  {steps.map((row, i) => (
-                    <div key={row.label} style={{ flex: 1, borderRight: i < 4 ? '1px solid var(--border)' : 'none', padding: '0 14px', textAlign: 'center' }}>
-                      <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 24, color: row.count > 0 ? 'var(--accent)' : 'rgba(255,255,255,.12)', fontWeight: 700, lineHeight: 1, marginBottom: 5 }}>
-                        {row.count}
-                      </div>
-                      <div style={{ fontSize: 8, color: 'var(--muted)', letterSpacing: '.12em', textTransform: 'uppercase', marginBottom: 5 }}>{row.label}</div>
-                      <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: row.count > 0 ? 'rgba(206, 241, 123,.55)' : 'rgba(255,255,255,.1)' }}>
-                        {i === 0 ? '100%' : `${pct(row.count, row.base)}%`}
-                      </div>
-                      <div style={{ height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden', marginTop: 10 }}>
-                        <div style={{ height: '100%', width: `${pct(row.count, row.base)}%`, background: 'var(--accent)', borderRadius: 1 }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="funnel-mobile">
-                  {steps.map((row, i) => (
-                    <div key={row.label} className="funnel-row">
-                      <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 20, color: row.count > 0 ? 'var(--accent)' : 'rgba(255,255,255,.12)', fontWeight: 700, lineHeight: 1, minWidth: 32 }}>
-                        {row.count}
-                      </span>
-                      <span style={{ fontSize: 9, color: 'var(--muted)', letterSpacing: '.1em', textTransform: 'uppercase', flex: 1 }}>{row.label}</span>
-                      <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: row.count > 0 ? 'rgba(206, 241, 123,.65)' : 'rgba(255,255,255,.1)' }}>
-                        {i === 0 ? '100%' : `${pct(row.count, row.base)}%`}
-                      </span>
-                      <div style={{ width: 60, height: 2, background: 'rgba(255,255,255,.06)', borderRadius: 1, overflow: 'hidden', alignSelf: 'center' }}>
-                        <div style={{ height: '100%', width: `${pct(row.count, row.base)}%`, background: 'var(--accent)', borderRadius: 1 }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })()}
-
-          {/* ── Recent events ───────────────────────────────────────────── */}
-          <div className="an-panel">
-            <span className="an-panel-title">Recent Events</span>
-
-            {/* Desktop table */}
-            <div className="events-table-wrap">
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'ui-monospace, monospace', fontSize: 9, minWidth: 560 }}>
-                <thead>
-                  <tr>
-                    {(['Time', 'Event', 'Path', 'Country', 'Device', 'Session'] as const).map(h => (
-                      <th key={h} style={{ padding: '0 10px 10px 0', fontSize: 8, color: 'var(--muted)', letterSpacing: '.16em', textTransform: 'uppercase', fontWeight: 400, textAlign: 'left', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((e, i) => (
-                    <tr key={i}>
-                      <td style={{ padding: '7px 10px 7px 0', color: 'rgba(255,255,255,.22)', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,.03)' }}>{fmtTime(e.created_at)}</td>
-                      <td style={{ padding: '7px 10px 7px 0', color: 'var(--accent)', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,.03)' }}>{e.event}</td>
-                      <td style={{ padding: '7px 10px 7px 0', color: 'var(--muted)', borderBottom: '1px solid rgba(255,255,255,.03)', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.path ?? '/'}</td>
-                      <td style={{ padding: '7px 10px 7px 0', color: 'var(--text)', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,.03)' }}>
-                        {e.country ? <>{countryFlag(e.country)} {e.country}</> : <span style={{ color: 'rgba(255,255,255,.15)' }}>-</span>}
-                      </td>
-                      <td style={{ padding: '7px 10px 7px 0', color: 'var(--muted)', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,.03)', textTransform: 'capitalize' }}>
-                        {e.device ?? <span style={{ color: 'rgba(255,255,255,.15)' }}>-</span>}
-                      </td>
-                      <td style={{ padding: '7px 0', color: 'rgba(255,255,255,.2)', borderBottom: '1px solid rgba(255,255,255,.03)', maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {e.session_id ? e.session_id.slice(0, 8) + '...' : <span style={{ color: 'rgba(255,255,255,.15)' }}>-</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile stacked cards */}
-            <div className="events-cards-wrap">
-              {recent.map((e, i) => (
-                <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,.04)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
-                    <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10, color: 'var(--accent)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.event}</span>
-                    <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'rgba(255,255,255,.22)', flexShrink: 0 }}>{fmtTime(e.created_at)}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>{e.path ?? '/'}</span>
-                    {e.country && (
-                      <span style={{ fontSize: 8, color: 'var(--text)', flexShrink: 0 }}>{countryFlag(e.country)} {e.country}</span>
-                    )}
-                    {e.device && (
-                      <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'rgba(255,255,255,.28)', flexShrink: 0, textTransform: 'capitalize' }}>{e.device}</span>
-                    )}
-                  </div>
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">Visitors per day</h2></div>
+        <div className="ui-card__body">
+          <p className="ins-take">
+            <strong>{sessions.size} visitor{sessions.size === 1 ? '' : 's'}</strong> in the last {days} days
+            {visitorChange !== null ? `, ${visitorChange >= 0 ? 'up' : 'down'} ${Math.abs(visitorChange)}% on the ${days} days before.` : '.'}
+            {best.n > 0 ? ` Busiest day: ${best.label} with ${best.n}.` : ''}
+          </p>
+          {sessions.size === 0 ? <p className="ins-none">No visits recorded in this period yet.</p> : (
+            <div className="ins-cols" style={{ ['--n' as string]: perDay.length }} role="img" aria-label={`Visitors per day, highest ${best.n} on ${best.label}`}>
+              {perDay.map((p, i) => (
+                <div key={p.day} className="ins-col" tabIndex={0} aria-label={`${p.label}: ${p.n} visitors`}>
+                  <span className="ins-col__bar" style={{ height: `${(p.n / maxDay) * 100}%` }} />
+                  <span className="ins-tip">{p.label}<b>{p.n} visitor{p.n === 1 ? '' : 's'}</b></span>
+                  {(i === 0 || i === perDay.length - 1 || (days > 7 && i % Math.ceil(days / 6) === 0)) && <span className="ins-col__x">{p.label}</span>}
                 </div>
               ))}
             </div>
+          )}
+          <details className="ins-table"><summary>Show as a table</summary>
+            <table><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody>{perDay.filter(p => p.n).map(p => <tr key={p.day}><td>{p.label}</td><td>{p.n}</td></tr>)}</tbody></table>
+          </details>
+        </div>
+      </section>
+
+      <div className="ui-grid2">
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">From visit to brief</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">
+              {sent > 0 ? <><strong>{pct(sent, sessions.size)}% of visitors</strong> sent a brief.</> : 'No briefs sent in this period.'}
+              {biggestDrop && biggestDrop.lost > 0 ? ` Most people are lost between “${biggestDrop.from.label.toLowerCase()}” and “${biggestDrop.to.label.toLowerCase()}”.` : ''}
+            </p>
+            <Bars rows={funnel.map(f => [f.label, f.n])} max={Math.max(1, funnel[0]!.n)} note={(n, i) => i === 0 ? '' : `${pct(n, funnel[0]!.n)}%`} />
           </div>
-        </>
-      )}
+        </section>
 
-      <style>{`
-        .an-page-header {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 8px;
-        }
-        .an-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 4px;
-          padding: var(--panel-pad-y) var(--panel-pad-x);
-        }
-        .an-panel {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 4px;
-          padding: var(--panel-pad-y) var(--panel-pad-x);
-        }
-        .an-panel-title {
-          font-size: 8px;
-          color: var(--accent);
-          letter-spacing: .22em;
-          text-transform: uppercase;
-          display: block;
-          margin-bottom: 18px;
-          padding-bottom: 12px;
-          border-bottom: 1px solid var(--border);
-        }
-        .funnel-desktop { display: flex; }
-        .funnel-mobile  { display: none; }
-        .funnel-row {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 10px 0;
-          border-bottom: 1px solid var(--border);
-        }
-        .funnel-row:last-child { border-bottom: none; }
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Where visitors come from</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">{sources[0] ? <><strong>{sources[0][0]}</strong> brings the most visits ({pct(sources[0][1], views.length)}% of page views).</> : 'No traffic data yet.'}</p>
+            <Bars rows={sources} />
+          </div>
+        </section>
 
-        /* Events: table on tablet+, stacked cards on mobile */
-        .events-table-wrap { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .events-cards-wrap { display: none; }
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Countries</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">{countries[0] ? <>Most visitors are in <strong>{countries[0][0]}</strong>.</> : 'No country data yet.'}{devices.length ? ` ${pct(devices.find(d => d[0] === 'mobile')?.[1] ?? 0, views.length)}% browse on a phone.` : ''}</p>
+            <Bars rows={countries} />
+          </div>
+        </section>
 
-        @media (max-width: 767px) {
-          .funnel-desktop { display: none; }
-          .funnel-mobile  { display: flex; flex-direction: column; }
-          .events-table-wrap { display: none; }
-          .events-cards-wrap { display: block; }
-        }
-      `}</style>
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Most viewed pages</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">{services[0] ? <>In briefs, the most requested service is <strong>{services[0][0]}</strong>.</> : 'Briefs will show which services people ask for.'}</p>
+            <Bars rows={pages} />
+          </div>
+        </section>
+      </div>
+
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">Money, last 6 months</h2><Link href="/dashboard/documents" className="today__link">Documents</Link></div>
+        <div className="ui-card__body">
+          {!hasMoney ? <p className="ins-none">Once you issue invoices and record payments, this shows what you billed and collected each month.</p> : (
+            <>
+              <p className="ins-take"><strong>{money(sixPaid)}</strong> collected from <strong>{money(sixInvoiced)}</strong> invoiced ({pct(sixPaid, sixInvoiced)}%).</p>
+              <div className="ui-grid2">
+                {(['invoiced', 'paid'] as const).map(k => (
+                  <div key={k}>
+                    <h3 className="ins-sub">{k === 'invoiced' ? 'Invoiced' : 'Collected'}</h3>
+                    <div className="ins-cols ins-cols--short" style={{ ['--n' as string]: 6 }}>
+                      {months.map(m => (
+                        <div key={m.key} className="ins-col" tabIndex={0} aria-label={`${m.label}: ${money(m[k])}`}>
+                          <span className="ins-col__bar" style={{ height: `${(m[k] / maxMoney) * 100}%` }} />
+                          <span className="ins-tip">{m.label}<b>{money(m[k])}</b></span>
+                          <span className="ins-col__x">{m.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
     </div>
+  )
+}
+
+function Bars({ rows, max, note }: { rows: [string, number][]; max?: number; note?: (n: number, i: number) => string }) {
+  if (!rows.length) return <p className="ins-none">Not enough data yet.</p>
+  const top = max ?? Math.max(1, ...rows.map(r => r[1]))
+  return (
+    <ul className="ins-bars">
+      {rows.map(([label, n], i) => (
+        <li key={label}>
+          <span className="ins-bars__label" title={label}>{label}</span>
+          <span className="ins-bars__track"><span className="ins-bars__bar" style={{ width: `${Math.max((n / top) * 100, n ? 2 : 0)}%` }} /></span>
+          <span className="ins-bars__val">{n}{note && note(n, i) ? <small> {note(n, i)}</small> : null}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

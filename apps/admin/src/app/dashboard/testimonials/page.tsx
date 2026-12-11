@@ -1,5 +1,7 @@
 'use client'
 
+import { ArabicGap } from '@/components/ArabicGap'
+
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 
@@ -35,7 +37,7 @@ function TestimonialForm({
   return (
     <div style={{ padding: 'var(--panel-pad-y) var(--panel-pad-x)', display: 'flex', flexDirection: 'column', gap: 14 }}>
       {isNew && (
-        <div style={{ fontSize: 9, color: 'var(--accent)', letterSpacing: '.18em', textTransform: 'uppercase', marginBottom: -4 }}>
+        <div style={{ fontSize: 13, color: 'var(--accent)', letterSpacing: 'normal', textTransform: 'none', marginBottom: -4 }}>
           New Testimonial
         </div>
       )}
@@ -48,7 +50,7 @@ function TestimonialForm({
           onChange={e => onChange({ quote: e.target.value })}
           placeholder="What the client said..."
           rows={4}
-          style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: 1.6 }}
+          style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit', fontSize: 14, lineHeight: 1.6 }}
         />
       </div>
 
@@ -94,7 +96,7 @@ function TestimonialForm({
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button onClick={onSave} disabled={saving || !buf.quote?.trim() || !buf.author?.trim()} className="adm-action-btn" style={btnStyle('var(--accent)', '#0E1210')}>
+        <button onClick={onSave} disabled={saving || !buf.quote?.trim() || !buf.author?.trim()} className="adm-action-btn" style={btnStyle('var(--accent)', '#FFFFFF')}>
           {saving ? 'Saving...' : isNew ? 'Create Testimonial' : 'Save'}
         </button>
         <button onClick={onCancel} className="adm-action-btn" style={btnStyle('transparent', 'var(--muted)', 'var(--border)')}>Cancel</button>
@@ -188,14 +190,14 @@ export default function TestimonialsPage() {
 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>
+        <span style={{ fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal' }}>
           {testimonials.length} testimonial{testimonials.length !== 1 ? 's' : ''}
         </span>
         <button
           onClick={() => { setAdding(true); setEditing(null) }}
           disabled={adding}
           className="adm-action-btn"
-          style={btnStyle('var(--accent)', '#0E1210')}
+          style={btnStyle('var(--accent)', '#FFFFFF')}
         >
           + Add testimonial
         </button>
@@ -203,7 +205,7 @@ export default function TestimonialsPage() {
 
       {/* New testimonial form */}
       {adding && (
-        <div style={{ background: 'var(--surface)', border: '1px solid rgba(206, 241, 123,.4)', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid rgba(8, 71, 52,.4)', borderRadius: 8, overflow: 'hidden' }}>
           <TestimonialForm
             buf={newBuf}
             onChange={patch => setNewBuf(b => ({ ...b, ...patch }))}
@@ -217,7 +219,7 @@ export default function TestimonialsPage() {
 
       {/* Testimonial list */}
       {testimonials.map(t => (
-        <div key={t.id} style={{ background: 'var(--surface)', border: `1px solid ${editing === t.id ? 'rgba(206, 241, 123,.35)' : 'var(--border)'}`, borderRadius: 8, overflow: 'hidden', transition: 'border-color .2s' }}>
+        <div key={t.id} style={{ background: 'var(--surface)', border: `1px solid ${editing === t.id ? 'rgba(8, 71, 52,.35)' : 'var(--border)'}`, borderRadius: 8, overflow: 'hidden', transition: 'border-color .2s' }}>
           {editing === t.id ? (
             <TestimonialForm
               buf={editBuf}
@@ -231,22 +233,23 @@ export default function TestimonialsPage() {
               {/* Avatar */}
               <div style={{
                 width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                background: 'rgba(206, 241, 123,.08)', border: '1px solid rgba(206, 241, 123,.25)',
+                background: 'rgba(8, 71, 52,.08)', border: '1px solid rgba(8, 71, 52,.25)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: 'ui-monospace, monospace', fontSize: 13, color: 'var(--accent)',
+                fontFamily: 'inherit', fontSize: 13, color: 'var(--accent)',
               }}>
                 {t.initials || t.author?.[0]}
               </div>
 
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                <div style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                   &ldquo;{t.quote}&rdquo;
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, color: 'var(--text)', fontFamily: 'ui-monospace, monospace' }}>{t.author}</span>
-                  {t.role && <span style={{ fontSize: 10, color: 'var(--muted)', fontFamily: 'ui-monospace, monospace' }}>{t.role}</span>}
+                  <span style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'inherit' }}>{t.author}</span>
+                  <ArabicGap fields={[t.quote_ar, t.author_ar, t.role_ar]} />
+                  {t.role && <span style={{ fontSize: 13, color: 'var(--muted)', fontFamily: 'inherit' }}>{t.role}</span>}
                 </div>
-                <div style={{ marginTop: 7, fontSize: 9, color: t.quote_ar ? 'var(--accent)' : '#f3c969', fontFamily: 'ui-monospace, monospace', letterSpacing: '.08em' }}>
+                <div style={{ marginTop: 7, fontSize: 13, color: t.quote_ar ? 'var(--accent)' : '#f3c969', fontFamily: 'inherit', letterSpacing: 'normal' }}>
                   {t.quote_ar && t.author_ar ? 'AR complete' : 'AR translation needed'}
                 </div>
               </div>
@@ -256,21 +259,21 @@ export default function TestimonialsPage() {
                 <button
                   onClick={() => toggleActive(t.id, t.active)}
                   className="adm-action-btn"
-                  style={{ fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', padding: '8px 12px', border: '1px solid var(--border)', background: 'none', color: t.active !== false ? 'var(--accent)' : 'var(--muted)', borderRadius: 4, cursor: 'pointer', fontFamily: 'ui-monospace, monospace', minHeight: 36 }}
+                  style={{ fontSize: 13, letterSpacing: 'normal', textTransform: 'none', padding: '8px 12px', border: '1px solid var(--border)', background: 'none', color: t.active !== false ? 'var(--accent)' : 'var(--muted)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit', minHeight: 36 }}
                 >
                   {t.active !== false ? 'Live' : 'Hidden'}
                 </button>
                 <button
                   onClick={() => { setEditing(t.id); setEditBuf({ ...t }) }}
                   className="adm-action-btn"
-                  style={{ fontSize: 10, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'ui-monospace, monospace', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
+                  style={{ fontSize: 13, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
                 >
                   Edit
                 </button>
                 <button
                   onClick={() => deleteTestimonial(t.id)}
                   className="adm-action-btn"
-                  style={{ fontSize: 10, color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'ui-monospace, monospace', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
+                  style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
                 >
                   Delete
                 </button>
@@ -299,24 +302,24 @@ export default function TestimonialsPage() {
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  fontFamily: 'ui-monospace, monospace',
-  fontSize: 9,
+  fontFamily: 'inherit',
+  fontSize: 13,
   color: 'var(--muted)',
-  letterSpacing: '.18em',
-  textTransform: 'uppercase',
+  letterSpacing: 'normal',
+  textTransform: 'none',
   marginBottom: 5,
 }
 const hint: React.CSSProperties = {
-  marginLeft: 6, opacity: .45, textTransform: 'none', letterSpacing: '.04em', fontSize: 8,
+  marginLeft: 6, opacity: .45, textTransform: 'none', letterSpacing: 'normal', fontSize: 13,
 }
 
 function btnStyle(bg: string, color: string, border?: string): React.CSSProperties {
   return {
     padding: '9px 20px',
-    fontFamily: 'ui-monospace, monospace',
-    fontSize: 9,
-    letterSpacing: '.14em',
-    textTransform: 'uppercase',
+    fontFamily: 'inherit',
+    fontSize: 13,
+    letterSpacing: 'normal',
+    textTransform: 'none',
     background: bg,
     color,
     border: `1px solid ${border ?? bg}`,

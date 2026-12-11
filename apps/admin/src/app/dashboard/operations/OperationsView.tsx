@@ -101,19 +101,15 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
       if (tab === 'reminders') {
         if (!reminderForm.title.trim() || !reminderForm.due_at) throw new Error('Reminder title and due time are required.')
         const dueAt = new Date(reminderForm.due_at)
-        const { data: reminder, error: saveError } = await supabase.from('reminders').insert({
+        const { error: saveError } = await supabase.from('reminders').insert({
           reminder_type: reminderForm.reminder_type,
           title: reminderForm.title.trim(),
           details: reminderForm.details || null,
           due_at: dueAt.toISOString(),
           remind_before: `${reminderForm.lead_hours} hours`,
-        }).select('id').single()
+        })
+        // Telegram deliveries are queued by the database (migration 020).
         if (saveError) throw saveError
-        const { data: destination } = await supabase.from('notification_destinations').select('id').eq('enabled', true).limit(1).maybeSingle()
-        if (destination && reminder) {
-          const scheduledFor = new Date(dueAt.getTime() - reminderForm.lead_hours * 60 * 60 * 1000)
-          await supabase.from('reminder_deliveries').insert({ reminder_id: reminder.id, destination_id: destination.id, scheduled_for: scheduledFor.toISOString() })
-        }
         setReminderForm(EMPTY_REMINDER)
       }
       setShowForm(false)
@@ -153,7 +149,7 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
       {tab === 'reminders' && <section className={styles.panel}><div className={styles.panelHead}><strong>Telegram delivery</strong><span>{destinations.some(item => item.enabled) ? 'Connected' : 'Not connected'}</span></div>{destinations.length > 0 ? <div className={styles.list}>{destinations.map(item => <div className={styles.row} key={item.id}><div><strong>{item.name}</strong></div><div><p>Chat ID · {item.destination_id}</p></div><span className={styles.badge}>{item.enabled ? 'Enabled' : 'Disabled'}</span></div>)}</div> : <div className={styles.form}>{error && <p className={styles.message}>{error}</p>}<div className={styles.grid2}><Field label="Connection name"><input value={telegramForm.name} onChange={event => setTelegramForm(current => ({ ...current, name: event.target.value }))} /></Field><Field label="Telegram chat ID"><input value={telegramForm.destination_id} onChange={event => setTelegramForm(current => ({ ...current, destination_id: event.target.value }))} placeholder="Example: 123456789" /></Field></div><div className={styles.actions}><button className={styles.primary} onClick={() => void saveTelegram()}>Connect Telegram</button></div></div>}</section>}
 
       <section className={styles.panel}>
-        <div className={styles.panelHead}><strong>{tab[0]?.toUpperCase()}{tab.slice(1)}</strong><span>{counts[tab]} total</span></div>
+        <div className={styles.panelHead}><strong>{tab === 'vendors' ? 'Partners' : tab === 'customers' ? 'Clients' : `${tab[0]?.toUpperCase()}${tab.slice(1)}`}</strong><span>{counts[tab]} total</span></div>
         {showForm && <div className={styles.form}>
           {error && <p className={styles.message}>{error}</p>}
           {tab === 'customers' && <CustomerForm value={customerForm} onChange={patch => setCustomerForm(current => ({ ...current, ...patch }))} />}

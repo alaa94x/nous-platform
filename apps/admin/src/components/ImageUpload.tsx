@@ -88,7 +88,7 @@ export default function ImageUpload({
     const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(data.path)
     onChange(publicUrl)
     setStatus('done')
-    setInfo(`Done — ${formatBytes(blob.size)}`)
+    setInfo(`Done, ${formatBytes(blob.size)}`)
   }
 
   const onFiles = (files: FileList | null) => {
@@ -177,7 +177,7 @@ export default function ImageUpload({
             }}
               className="img-hover-overlay"
             >
-              <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: '#fff', letterSpacing: '.12em' }}>
+              <span style={{ fontFamily: 'inherit', fontSize: 13, color: '#fff', letterSpacing: 'normal' }}>
                 CLICK TO REPLACE
               </span>
             </div>
@@ -188,11 +188,11 @@ export default function ImageUpload({
             <div style={{ fontSize: 22, marginBottom: 8, opacity: .4 }}>
               {status === 'compressing' || status === 'uploading' ? '⏳' : '↑'}
             </div>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 9, color: 'var(--muted)', letterSpacing: '.12em', textTransform: 'uppercase' }}>
+            <div style={{ fontFamily: 'inherit', fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', textTransform: 'none' }}>
               {status === 'idle' ? 'Drop image or click to upload' : info}
             </div>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'var(--muted)', opacity: .5, marginTop: 4, letterSpacing: '.06em' }}>
-              PNG · JPG · WebP — auto-compressed to WebP
+            <div style={{ fontFamily: 'inherit', fontSize: 13, color: 'var(--muted)', opacity: .5, marginTop: 4, letterSpacing: 'normal' }}>
+              PNG, JPG or WebP. Compressed automatically.
             </div>
           </div>
         )}
@@ -200,7 +200,7 @@ export default function ImageUpload({
 
       {/* Status + remove */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 18 }}>
-        <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: statusColor, letterSpacing: '.08em' }}>
+        <span style={{ fontFamily: 'inherit', fontSize: 13, color: statusColor, letterSpacing: 'normal' }}>
           {status !== 'idle' ? info : value ? 'Image set' : ''}
         </span>
         {value && (
@@ -208,9 +208,9 @@ export default function ImageUpload({
             type="button"
             onClick={e => { e.stopPropagation(); void onRemove() }}
             style={{
-              fontFamily: 'ui-monospace, monospace', fontSize: 8,
+              fontFamily: 'inherit', fontSize: 13,
               color: 'var(--danger)', background: 'none', border: 'none',
-              cursor: 'pointer', letterSpacing: '.1em', textTransform: 'uppercase',
+              cursor: 'pointer', letterSpacing: 'normal', textTransform: 'none',
               padding: '2px 0', opacity: .7,
             }}
           >
