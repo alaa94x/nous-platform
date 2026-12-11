@@ -1,7 +1,5 @@
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import DocumentLocale from '@/components/language/DocumentLocale'
+import InnerShell from '@/components/layout/InnerShell'
+import { getSiteChrome } from '@/lib/site-chrome'
 import ContactPage, { type ContactService } from '@/sections/contact/ContactPage'
 import { getHomePageData } from '@/lib/home-data'
 import type { Locale } from '@/i18n/config'
@@ -19,7 +17,8 @@ interface ServiceSource {
 }
 
 export default async function ContactRoute({ locale }: { locale: Locale }) {
-  const { settings, services: sourceServices } = await getHomePageData()
+  const [{ settings, services: sourceServices }, chrome] = await Promise.all([getHomePageData(), getSiteChrome()])
+  const whatsapp = chrome.contactItems.find(item => item.enabled && item.icon === 'phone')?.href.replace('tel:', '')
   const services: ContactService[] = (sourceServices as ServiceSource[]).map(service => ({
     id: service.id,
     idx: service.idx ?? null,
@@ -30,23 +29,13 @@ export default async function ContactRoute({ locale }: { locale: Locale }) {
   }))
 
   return (
-    <>
-      <DocumentLocale locale={locale} />
-      <Cursor />
-      <Noise />
-      <Nav
-        siteName={settings['site_name']}
-        variant="contact"
+    <InnerShell locale={locale} withContact={false}>
+      <ContactPage
+        services={services}
+        contactEmail={settings['contact_email']}
+        whatsapp={whatsapp}
         locale={locale}
-        showLanguageSwitch
       />
-      <main id="main-content">
-        <ContactPage
-          services={services}
-          contactEmail={settings['contact_email']}
-          locale={locale}
-        />
-      </main>
-    </>
+    </InnerShell>
   )
 }

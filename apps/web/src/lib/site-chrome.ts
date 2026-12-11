@@ -23,7 +23,7 @@ export interface SiteChrome {
 const SEED = {
   site_name:     'nous.',
   company_name:  'Nous',
-  contact_email: 'nouslab@icould.com',
+  contact_email: 'we@nous.qa',
 }
 
 const FALLBACK: SiteChrome = {

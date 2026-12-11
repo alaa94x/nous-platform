@@ -5,7 +5,7 @@ export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'ابدأ مشروعك',
-  description: 'أخبرنا عما تريد بناءه. نرد على جميع استفسارات المشاريع خلال 24 ساعة من الدوحة، قطر.',
+  description: 'أخبرنا عما تريد بناءه. نرد على جميع استفسارات المشاريع خلال 24 ساعة، أينما كنت.',
   alternates: {
     canonical: '/ar/contact',
     languages: { en: '/contact', ar: '/ar/contact', 'x-default': '/contact' },
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
     description: 'املأ موجز المشروع وسنرد عليك خلال 24 ساعة.',
     url: '/ar/contact',
     siteName: 'Nous',
-    locale: 'ar_QA',
-    alternateLocale: ['en_QA'],
+    locale: 'ar_AR',
+    alternateLocale: ['en_US'],
     type: 'website',
     images: ['/opengraph-image'],
   },

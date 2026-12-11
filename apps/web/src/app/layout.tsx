@@ -39,29 +39,29 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   manifest: '/manifest.json',
   title: {
-    default: 'Nous, AI, Web & App Development Agency in Doha, Qatar',
+    default: 'Nous | AI, Web & App Development Studio',
     template: '%s | Nous',
   },
   description:
-    'Nous is a Doha, Qatar-based technology agency specializing in AI, full-stack engineering, mobile development, e-commerce, cloud infrastructure, and design. We transform complex visions into intelligent systems.',
+    'Nous designs and builds AI systems, web platforms, mobile apps and online stores, in Arabic and English, for teams anywhere.',
   authors: [{ name: 'Nous', url: 'https://nous.qa' }],
   alternates: {
     canonical: 'https://nous.qa',
-    languages: { 'en': 'https://nous.qa', 'ar-QA': 'https://nous.qa/ar' },
+    languages: { 'en': 'https://nous.qa', 'ar': 'https://nous.qa/ar' },
   },
   openGraph: {
-    title: 'Nous, AI, Web & App Development Agency in Doha, Qatar',
-    description: 'Quiet luxury. Engineered systems. Doha, Qatar.',
+    title: 'Nous | AI, Web & App Development Studio',
+    description: 'Fluent in machine. Written for humans.',
     url: 'https://nous.qa',
     siteName: 'Nous',
     locale: 'en_US',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nous, AI, Web & App Development Agency in Doha, Qatar',
-    description: 'Quiet luxury. Engineered systems. Doha, Qatar.',
+    title: 'Nous | AI, Web & App Development Studio',
+    description: 'Fluent in machine. Written for humans.',
   },
   robots: { index: true, follow: true },
   icons: {
@@ -89,9 +89,9 @@ const organizationJsonLd = {
       url: 'https://nous.qa/nous-logo.svg',
     },
     image: 'https://nous.qa/nous-logo.svg',
-    description: 'Nous is a Doha, Qatar-based technology agency specializing in AI development, full-stack engineering, mobile development, e-commerce solutions, cloud infrastructure, and design.',
+    description: 'Nous designs and builds AI systems, web platforms, mobile apps and online stores, in Arabic and English, for teams anywhere.',
     telephone: '+97477484004',
-    email: 'nouslab@icould.com',
+    email: 'we@nous.qa',
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Doha',
@@ -103,13 +103,11 @@ const organizationJsonLd = {
       latitude: 25.2854,
       longitude: 51.5310,
     },
-    areaServed: ['QA', 'AE', 'SA', 'KW', 'BH', 'OM'],
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer service',
       telephone: '+97477484004',
-      email: 'nouslab@icould.com',
-      areaServed: 'QA',
+      email: 'we@nous.qa',
       availableLanguage: ['English', 'Arabic'],
       hoursAvailable: {
         '@type': 'OpeningHoursSpecification',
@@ -126,9 +124,9 @@ const organizationJsonLd = {
       '@type': 'OfferCatalog',
       name: 'Technology Services',
       itemListElement: [
-        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Artificial Intelligence Development', description: 'LLMs, RAG, AI agents, NLP, TensorFlow, PyTorch: custom AI systems built for Qatar businesses.' } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Artificial Intelligence Development', description: 'LLMs, RAG, AI agents, NLP, TensorFlow, PyTorch: custom AI systems built around your business.' } },
         { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Full-Stack Web Development', description: 'React, Next.js, Node.js, Go, Python, PostgreSQL: end-to-end web applications and APIs.' } },
-        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Mobile App Development', description: 'React Native, Swift, Flutter, Kotlin: iOS and Android apps built for the Gulf market.' } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Mobile App Development', description: 'React Native, Swift, Flutter, Kotlin: iOS and Android apps people keep coming back to.' } },
         { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'E-Commerce Solutions', description: 'Shopify, headless commerce, Stripe, WooCommerce: online stores and retail platforms.' } },
         { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cloud Infrastructure', description: 'AWS, GCP, Docker, Kubernetes, Terraform, CI/CD: scalable cloud architecture and DevOps.' } },
         { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Design & Motion', description: 'Figma, Framer, GSAP, Three.js: premium UI/UX design and motion design.' } },
@@ -139,7 +137,7 @@ const organizationJsonLd = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#07110E',
+  themeColor: '#E4F5D4',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

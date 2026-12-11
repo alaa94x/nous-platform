@@ -7,6 +7,10 @@ export interface HomeDictionary {
     capabilities: string
     proof: string
     contact: string
+    process: string
+    faq: string
+    menu: string
+    close: string
     switchLabel: string
     mobileStart: string
   }
@@ -19,6 +23,13 @@ export interface HomeDictionary {
     location: string
     signal: string
     responsive: string
+    nameLabel: string
+    namePlaceholder: string
+    nameClear: string
+    nameSubmit: string
+    tiltHint: string
+    tiltTitle: string
+    tiltSub: string
     footer: string[]
     scroll: string
   }
@@ -71,42 +82,53 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     locale: 'en',
     direction: 'ltr',
     nav: {
-      capabilities: 'Capabilities',
-      proof: 'Proof',
-      contact: 'Contact',
+      capabilities: 'Services',
+      proof: 'Work',
+      contact: 'Start a project',
+      process: 'Process',
+      faq: 'FAQ',
+      menu: 'Open menu',
+      close: 'Close menu',
       switchLabel: 'عرض الموقع بالعربية',
       mobileStart: 'Start',
     },
     hero: {
-      eyebrow: 'Nous — Digital Systems / Doha',
-      headline: 'We make complex systems feel clear.',
-      subtext: 'Strategy, software and intelligent products built by a senior Doha team—from first decision to live system.',
-      primary: 'Bring Us Your Problem',
+      eyebrow: 'Nous · Digital Systems',
+      headline: 'Fluent in machine. Written for humans.',
+      subtext: 'AI, apps and platforms, built by one team from the first idea to the product people use every day.',
+      primary: 'Start a project',
       secondary: 'WhatsApp',
-      location: 'Doha · Qatar',
+      location: 'Anywhere',
       signal: 'Live system',
       responsive: 'Ambient / Responsive',
+      nameLabel: 'Your name, the Nous way',
+      namePlaceholder: 'Start typing',
+      nameClear: 'Clear name',
+      nameSubmit: 'Write my name',
+      tiltHint: 'Tilt your phone',
+      tiltTitle: 'With you at every angle.',
+      tiltSub: 'We catch the smallest detail.',
       footer: ['Strategy', 'Intelligence', 'Software'],
       scroll: 'Scroll to explore',
     },
     about: {
       title: 'Why Nous',
-      body: 'Complex work does not need to feel complicated. We bring strategy, design and engineering into one senior team, so decisions stay connected from the first conversation to the live system.',
-      note: 'Based in Doha. Bilingual by design. Deliberately small, so the people shaping the work remain close to it from start to finish.',
+      body: 'Great ideas get lost between too many hands. So we keep strategy, design and engineering in one senior team, and nothing gets lost on the way to launch.',
+      note: 'Small by choice. Bilingual by nature. The people who plan your product are the people who build it.',
     },
     capabilities: {
       label: '[ THE PROOF ]',
       title: 'What We Build',
-      subtitle: 'Translating complex engineering into elegant, high-conversion business solutions.',
+      subtitle: 'Six crafts, one team. Pick the one you need, or let them work together.',
       business: 'Business View',
       engineering: 'Engineering View',
       explore: 'Tap a service to explore',
       openService: 'Open service page',
     },
     process: {
-      title: 'Our DNA',
-      subtitle: 'A straightforward process built for Gulf-market clients who value clarity and speed.',
-      engagementTitle: 'Engagement Models',
+      title: 'From idea to impact',
+      subtitle: 'Four clear steps. No surprises, no wasted time.',
+      engagementTitle: 'Ways to work with us',
       steps: [
         { label: 'Brief', heading: 'Tell us what you are building', body: 'Submit a project brief or reach us on WhatsApp. We ask the right questions upfront so there are no surprises later.' },
         { label: 'Scope', heading: 'We scope it together', body: 'Within 24 hours we send a clear proposal covering deliverables, timeline, and a fixed or milestone-based fee.' },
@@ -120,13 +142,13 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       ],
     },
     works: { label: '[ THE ART ]', title: 'Selected Work', empty: 'Projects coming soon' },
-    testimonials: { title: 'Nous Circle', items: [] },
+    testimonials: { title: 'In their words', items: [] },
     faq: {
       label: 'Get to know us',
-      title: 'Get to Know Us',
+      title: 'Questions, answered',
       items: [
-        { q: 'What does Nous do?', a: 'Nous is a technology agency based in Doha, Qatar. We design and build AI systems, web applications, mobile apps, e-commerce platforms, and cloud infrastructure.' },
-        { q: 'Where is Nous located?', a: 'We are based in Doha, Qatar, and work with clients across Qatar, the UAE, Saudi Arabia, and the broader GCC region.' },
+        { q: 'What does Nous do?', a: 'Nous is a technology studio. We design and build AI systems, web platforms, mobile apps, online stores and cloud infrastructure.' },
+        { q: 'Do you work with clients anywhere?', a: 'Yes. We work remotely with founders and teams wherever they are, with clear updates that fit your time zone.' },
         { q: 'What technologies does Nous build with?', a: 'We work with React, Next.js, Node.js, Python, Go, React Native, Swift, Flutter, Shopify, AWS, GCP, and leading AI frameworks.' },
         { q: 'How quickly does Nous respond?', a: 'We reply to all project inquiries within 24 hours. You can also reach us immediately through WhatsApp.' },
         { q: 'Does Nous build bilingual products?', a: 'Yes. We build bilingual Arabic and English products with native RTL support from the beginning.' },
@@ -134,10 +156,10 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     contact: {
       aria: 'Start a project',
-      titleTop: 'Have something',
-      titleBottom: 'in mind?',
+      titleTop: 'Got an idea?',
+      titleBottom: "Let's give it a mind.",
       body: "Tell us what you're building. We'll reply within 24 hours.",
-      cta: 'Contact us',
+      cta: 'Start a project',
     },
   },
   ar: {
@@ -146,40 +168,51 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     nav: {
       capabilities: 'خدماتنا',
       proof: 'أعمالنا',
-      contact: 'تواصل معنا',
+      contact: 'ابدأ مشروعك',
+      process: 'طريقة العمل',
+      faq: 'الأسئلة',
+      menu: 'افتح القائمة',
+      close: 'أغلق القائمة',
       switchLabel: 'View the site in English',
       mobileStart: 'ابدأ',
     },
     hero: {
-      eyebrow: 'نوس — أنظمة رقمية / الدوحة',
-      headline: 'نحوّل التعقيد إلى أنظمة واضحة.',
-      subtext: 'استراتيجية وبرمجيات ومنتجات ذكية يبنيها فريق خبير في الدوحة — من القرار الأول حتى النظام العامل.',
-      primary: 'اعرض علينا مشكلتك',
+      eyebrow: 'نوس · أنظمة رقمية',
+      headline: 'نُحدّث الآلة بلغتها، ونكتب للناس بلغتهم.',
+      subtext: 'ذكاء اصطناعي وتطبيقات ومنصات، يصنعها فريق واحد من أول فكرة حتى منتج يستخدمه الناس كل يوم.',
+      primary: 'ابدأ مشروعك',
       secondary: 'واتساب',
-      location: 'الدوحة · قطر',
+      location: 'من أي مكان',
       signal: 'نظام حي',
       responsive: 'متفاعل / متجاوب',
+      nameLabel: 'اسمك، بأسلوب نوس',
+      namePlaceholder: 'ابدأ الكتابة',
+      nameClear: 'امسح الاسم',
+      nameSubmit: 'اكتب اسمي',
+      tiltHint: 'أمِل جوالك',
+      tiltTitle: 'معك من كل زاوية.',
+      tiltSub: 'نلتقط أدق التفاصيل.',
       footer: ['استراتيجية', 'ذكاء', 'برمجيات'],
       scroll: 'مرّر للاستكشاف',
     },
     about: {
       title: 'لماذا نوس',
-      body: 'العمل المعقّد لا يجب أن يبدو معقّداً. نجمع الاستراتيجية والتصميم والهندسة في فريق خبير واحد، لتبقى القرارات مترابطة من الحوار الأول حتى النظام العامل.',
-      note: 'من الدوحة، وثنائي اللغة منذ التصميم. فريق صغير عن قصد، ليبقى من يصنع القرار قريباً من العمل حتى النهاية.',
+      body: 'الأفكار الكبيرة تضيع بين الأيدي الكثيرة. لذلك نجمع الاستراتيجية والتصميم والهندسة في فريق خبير واحد، فلا يضيع شيء في الطريق إلى الإطلاق.',
+      note: 'صغارٌ باختيارنا، ثنائيو اللغة بطبعنا. من يخطط لمنتجك هو نفسه من يبنيه.',
     },
     capabilities: {
       label: '[ ما نبنيه ]',
       title: 'ما نبنيه',
-      subtitle: 'نحوّل الهندسة المعقدة إلى حلول أعمال أنيقة، واضحة، ومصممة للنمو.',
+      subtitle: 'ست حِرَف، وفريق واحد. اختر ما تحتاجه، أو دعها تعمل معاً.',
       business: 'منظور الأعمال',
       engineering: 'المنظور التقني',
       explore: 'اضغط على الخدمة لاستكشافها',
       openService: 'افتح صفحة الخدمة',
     },
     process: {
-      title: 'بصمتنا',
-      subtitle: 'منهج واضح صُمم لعملاء الخليج الذين يقدّرون السرعة والوضوح.',
-      engagementTitle: 'نماذج التعاون',
+      title: 'من الفكرة إلى الأثر',
+      subtitle: 'أربع خطوات واضحة. بلا مفاجآت، وبلا وقت ضائع.',
+      engagementTitle: 'طرق العمل معنا',
       steps: [
         { label: 'الفكرة', heading: 'أخبرنا عمّا تريد بناءه', body: 'أرسل موجز مشروعك أو تواصل معنا عبر واتساب. نطرح الأسئلة الصحيحة منذ البداية.' },
         { label: 'النطاق', heading: 'نحدّد النطاق معاً', body: 'خلال 24 ساعة نرسل عرضاً واضحاً يشمل المخرجات والجدول الزمني والتكلفة.' },
@@ -194,7 +227,7 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     works: { label: '[ أعمال مختارة ]', title: 'أعمال مختارة', empty: 'مشاريع جديدة قريباً' },
     testimonials: {
-      title: 'دائرة نوس',
+      title: 'بكلماتهم',
       items: [
         { quote: 'قدّمت نوس متجرنا على شوبيفاي خلال ستة أسابيع، وكانت تجربة العربية واتجاه RTL متقنة منذ اليوم الأول.', author: 'المؤسِّسة', role: 'ستيتشد', initials: 'س' },
         { quote: 'احتجنا منصة تعكس جودة تجربتنا في المتجر، وفهم فريق نوس ذلك فوراً. النتيجة موقع يكسب ثقة عملائنا.', author: 'المديرة', role: 'إيليت كولكشنز', initials: 'إ' },
@@ -203,10 +236,10 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     faq: {
       label: 'تعرّف علينا',
-      title: 'تعرّف على نوس',
+      title: 'أسئلتك، بإجابات واضحة',
       items: [
-        { q: 'ماذا تقدم نوس؟', a: 'نوس وكالة تقنية في الدوحة تصمم وتبني أنظمة الذكاء الاصطناعي وتطبيقات الويب والجوال ومنصات التجارة الإلكترونية والبنية السحابية.' },
-        { q: 'أين يقع مقر نوس؟', a: 'مقرنا في الدوحة، قطر، ونعمل مع عملاء في قطر والإمارات والسعودية ودول الخليج.' },
+        { q: 'ماذا تقدم نوس؟', a: 'نوس استوديو تقني يصمم ويبني أنظمة الذكاء الاصطناعي، والمنصات الرقمية، وتطبيقات الجوال، والمتاجر الإلكترونية، والبنية السحابية.' },
+        { q: 'هل تعملون مع عملاء من أي مكان؟', a: 'نعم. نعمل عن بُعد مع المؤسسين والفرق أينما كانوا، بتحديثات واضحة تناسب توقيتهم.' },
         { q: 'ما التقنيات التي تستخدمها نوس؟', a: 'نعمل مع React وNext.js وNode.js وPython وGo وتقنيات الجوال وشوبيفاي وAWS وGCP وأطر الذكاء الاصطناعي الحديثة.' },
         { q: 'متى ترد نوس على الاستفسارات؟', a: 'نرد على جميع استفسارات المشاريع خلال 24 ساعة، ويمكن التواصل معنا مباشرة عبر واتساب.' },
         { q: 'هل تبني نوس منتجات عربية وإنجليزية؟', a: 'نعم. نبني المنتجات ثنائية اللغة بدعم عربي أصيل واتجاه RTL منذ بداية التصميم.' },
@@ -214,10 +247,10 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     contact: {
       aria: 'ابدأ مشروعاً',
-      titleTop: 'لديك فكرة',
-      titleBottom: 'تستحق البناء؟',
+      titleTop: 'عندك فكرة؟',
+      titleBottom: 'دعنا نمنحها عقلاً.',
       body: 'أخبرنا عمّا تريد بناءه، وسنرد عليك خلال 24 ساعة.',
-      cta: 'تواصل معنا',
+      cta: 'ابدأ مشروعك',
     },
   },
 }

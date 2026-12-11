@@ -1,28 +1,24 @@
+import InnerShell from '@/components/layout/InnerShell'
 import type { Metadata } from 'next'
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import Footer from '@/sections/footer/Footer'
 import ServicePage, { type ServicePageData } from '@/sections/service/ServicePage'
-import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
-  title: 'Full-Stack Web Development in Doha, Qatar',
+  title: 'Full-Stack Web Development',
   description:
-    'Nous builds web applications and APIs for businesses in Qatar, React, Next.js, Node.js, Go, Python, and PostgreSQL. Senior full-stack engineering based in Doha.',
+    'Nous builds web applications and APIs for businesses anywhere, React, Next.js, Node.js, Go, Python, and PostgreSQL.',
   alternates: { canonical: 'https://nous.qa/services/full-stack' },
   openGraph: {
-    title: 'Full-Stack Web Development Company in Doha, Qatar | Nous',
-    description: 'React, Next.js, Node.js, and API development for Qatar businesses.',
+    title: 'Full-Stack Web Development Company | Nous',
+    description: 'React, Next.js, Node.js, and API development.',
     url: 'https://nous.qa/services/full-stack',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Full-Stack Web Development Company in Doha, Qatar | Nous',
-    description: 'React, Next.js, Node.js, and API development for Qatar businesses.',
+    title: 'Full-Stack Web Development Company | Nous',
+    description: 'React, Next.js, Node.js, and API development.',
     images: ['/opengraph-image'],
   },
 }
@@ -32,8 +28,7 @@ const jsonLd = {
   '@type': 'Service',
   name: 'Full-Stack Web Development',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
-  areaServed: ['QA', 'AE', 'SA'],
-  description: 'Full-stack web development services including React, Next.js, Node.js, Go, Python, and PostgreSQL for businesses in Qatar and the Gulf.',
+  description: 'Full-stack web development services including React, Next.js, Node.js, Go, Python, and PostgreSQL for businesses anywhere.',
   url: 'https://nous.qa/services/full-stack',
 }
 
@@ -41,7 +36,7 @@ const service: ServicePageData = {
   name: 'Full-Stack Engineering',
   nameAr: 'تطوير الويب المتكامل',
   slug: 'full-stack',
-  tagline: 'Web applications and APIs built for scale, in Doha.',
+  tagline: 'Web platforms and APIs built to grow with you.',
   description:
     'We build production-grade web applications from frontend to backend: React and Next.js on the frontend, Node.js, Go, or Python on the backend, PostgreSQL or Supabase as the data layer. We are a senior team that writes clean, maintainable code with no dependency on offshore sub-contractors.',
   whatWeDeliver: [
@@ -88,17 +83,10 @@ const service: ServicePageData = {
 export const revalidate = 60
 
 export default async function FullStackServicePage() {
-  const chrome = await getSiteChrome()
   return (
-    <>
-      <Cursor />
-      <Noise />
-      <Nav siteName={chrome.siteName} />
-      <main id="main-content">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <ServicePage service={service} />
-      </main>
-      <Footer siteName={chrome.siteName} companyName={chrome.companyName} contactItems={chrome.contactItems} socialItems={chrome.socialItems} footerCopyright={chrome.footerCopyright} />
-    </>
+    <InnerShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ServicePage service={service} />
+    </InnerShell>
   )
 }

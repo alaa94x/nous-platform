@@ -1,28 +1,13 @@
+import NousLogo from '@/components/nav/NousLogo'
+
 export default function Loading() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        minHeight: '100dvh',
-        background: 'var(--bg)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <span
-        style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
-          color: 'var(--accent)',
-          letterSpacing: '.22em',
-          textTransform: 'uppercase',
-          animation: 'blink 1.2s step-end infinite',
-        }}
-      >
-        [ LOADING ]
+    <div className="n-page n-loader" role="status" aria-live="polite">
+      <span className="n-loader__bar" aria-hidden="true" />
+      <span className="n-loader__mark">
+        <NousLogo width={140} height={56} mint="#157257" dark="#0B1F18" />
       </span>
+      <span className="n-sr">Loading. جارٍ التحميل.</span>
     </div>
   )
 }

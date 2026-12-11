@@ -164,25 +164,28 @@ interface ProjectRow {
 const PROJECT_COLUMNS =
   'name, name_ar, tagline, tagline_ar, year, tags, external_url, services, services_ar, overview, overview_ar, challenge, challenge_ar, solution, solution_ar, results, results_ar, tech, image_url, slug, is_case_study'
 
+// Missing Arabic fields fall back to the seed's Arabic copy for the same
+// slug before falling back to English.
 function mapRow(row: ProjectRow): CaseStudyProject {
+  const seed = row.slug ? SEED[row.slug] : undefined
   return {
     name:        row.name,
-    nameAr:      row.name_ar ?? '',
+    nameAr:      row.name_ar ?? seed?.nameAr ?? '',
     tagline:     row.tagline ?? '',
-    taglineAr:   row.tagline_ar ?? row.tagline ?? '',
+    taglineAr:   row.tagline_ar ?? seed?.taglineAr ?? row.tagline ?? '',
     year:        row.year ?? '',
     tags:        row.tags ?? [],
     externalUrl: row.external_url ?? null,
     services:    row.services ?? [],
-    servicesAr:  row.services_ar?.length ? row.services_ar : (row.services ?? []),
+    servicesAr:  row.services_ar?.length ? row.services_ar : (seed?.servicesAr ?? row.services ?? []),
     overview:    row.overview ?? '',
-    overviewAr:  row.overview_ar ?? row.overview ?? '',
+    overviewAr:  row.overview_ar ?? seed?.overviewAr ?? row.overview ?? '',
     challenge:   row.challenge ?? '',
-    challengeAr: row.challenge_ar ?? row.challenge ?? '',
+    challengeAr: row.challenge_ar ?? seed?.challengeAr ?? row.challenge ?? '',
     solution:    row.solution ?? '',
-    solutionAr:  row.solution_ar ?? row.solution ?? '',
+    solutionAr:  row.solution_ar ?? seed?.solutionAr ?? row.solution ?? '',
     results:     Array.isArray(row.results) ? row.results : [],
-    resultsAr:   Array.isArray(row.results_ar) && row.results_ar.length ? row.results_ar : (Array.isArray(row.results) ? row.results : []),
+    resultsAr:   Array.isArray(row.results_ar) && row.results_ar.length ? row.results_ar : (seed?.resultsAr ?? (Array.isArray(row.results) ? row.results : [])),
     tech:        row.tech ?? [],
     imageUrl:    row.image_url ?? null,
   }
@@ -255,4 +258,12 @@ export async function getCaseStudySlugs(): Promise<string[]> {
     }
   }
   return SEED_SLUGS
+}
+
+// Every active case study with its slug, in slug order. Used for "related
+// work" on service pages and "next project" on case study pages.
+export async function getCaseStudies(): Promise<Array<{ slug: string; project: CaseStudyProject }>> {
+  const slugs = await getCaseStudySlugs()
+  const rows = await Promise.all(slugs.map(async slug => ({ slug, project: await getCaseStudy(slug) })))
+  return rows.filter((row): row is { slug: string; project: CaseStudyProject } => row.project !== null)
 }

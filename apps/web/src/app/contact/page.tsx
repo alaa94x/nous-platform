@@ -5,7 +5,7 @@ export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'Start a Project',
-  description: 'Tell us what you are building. We reply to all inquiries within 24 hours. AI, web, mobile, and e-commerce development in Doha, Qatar.',
+  description: 'Tell us what you are building. We reply to all inquiries within 24 hours. AI, web, mobile and e-commerce development, for teams anywhere.',
   alternates: {
     canonical: '/contact',
     languages: { en: '/contact', ar: '/ar/contact', 'x-default': '/contact' },
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
     description: 'Tell us what you are building. We reply within 24 hours.',
     url: '/contact',
     siteName: 'Nous',
-    locale: 'en_QA',
-    alternateLocale: ['ar_QA'],
+    locale: 'en_US',
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },

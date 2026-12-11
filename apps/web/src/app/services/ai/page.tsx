@@ -1,28 +1,24 @@
+import InnerShell from '@/components/layout/InnerShell'
 import type { Metadata } from 'next'
-import Nav from '@/components/nav/Nav'
-import Cursor from '@/components/cursor/Cursor'
-import Noise from '@/components/noise/Noise'
-import Footer from '@/sections/footer/Footer'
 import ServicePage, { type ServicePageData } from '@/sections/service/ServicePage'
-import { getSiteChrome } from '@/lib/site-chrome'
 
 export const metadata: Metadata = {
-  title: 'AI Development in Doha, Qatar',
+  title: 'AI Development',
   description:
-    'Nous builds custom AI systems for businesses in Qatar and the Gulf, LLMs, RAG pipelines, AI agents, NLP, computer vision, and intelligent automation. Based in Doha.',
+    'Nous builds custom AI systems for businesses anywhere, LLMs, RAG pipelines, AI agents, NLP, computer vision, and intelligent automation.',
   alternates: { canonical: 'https://nous.qa/services/ai' },
   openGraph: {
-    title: 'AI Development Company in Doha, Qatar | Nous',
-    description: 'Custom AI systems, LLMs, RAG pipelines, and intelligent automation for Qatar businesses.',
+    title: 'AI Development Company | Nous',
+    description: 'Custom AI systems, LLMs, RAG pipelines, and intelligent automation.',
     url: 'https://nous.qa/services/ai',
-    alternateLocale: ['ar_QA'],
+    alternateLocale: ['ar_AR'],
     type: 'website',
     images: ['/opengraph-image'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Development Company in Doha, Qatar | Nous',
-    description: 'Custom AI systems, LLMs, RAG pipelines, and intelligent automation for Qatar businesses.',
+    title: 'AI Development Company | Nous',
+    description: 'Custom AI systems, LLMs, RAG pipelines, and intelligent automation.',
     images: ['/opengraph-image'],
   },
 }
@@ -32,8 +28,7 @@ const jsonLd = {
   '@type': 'Service',
   name: 'Artificial Intelligence Development',
   provider: { '@type': 'Organization', name: 'Nous', url: 'https://nous.qa' },
-  areaServed: ['QA', 'AE', 'SA'],
-  description: 'Custom AI development services including LLMs, RAG pipelines, AI agents, NLP, and intelligent automation for businesses in Qatar and the Gulf region.',
+  description: 'Custom AI development services including LLMs, RAG pipelines, AI agents, NLP, and intelligent automation for businesses anywhere.',
   url: 'https://nous.qa/services/ai',
 }
 
@@ -41,7 +36,7 @@ const service: ServicePageData = {
   name: 'Artificial Intelligence',
   nameAr: 'الذكاء الاصطناعي',
   slug: 'ai',
-  tagline: 'Custom AI systems for businesses in Qatar and the Gulf.',
+  tagline: 'Custom AI that does real work for your team.',
   description:
     'We design, build, and deploy production-grade AI systems, from large language model integrations and retrieval-augmented generation pipelines to custom NLP models and AI agents. Every system we build is grounded in real business outcomes, not technology for its own sake.',
   whatWeDeliver: [
@@ -88,17 +83,10 @@ const service: ServicePageData = {
 export const revalidate = 60
 
 export default async function AIServicePage() {
-  const chrome = await getSiteChrome()
   return (
-    <>
-      <Cursor />
-      <Noise />
-      <Nav siteName={chrome.siteName} />
-      <main id="main-content">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <ServicePage service={service} />
-      </main>
-      <Footer siteName={chrome.siteName} companyName={chrome.companyName} contactItems={chrome.contactItems} socialItems={chrome.socialItems} footerCopyright={chrome.footerCopyright} />
-    </>
+    <InnerShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ServicePage service={service} />
+    </InnerShell>
   )
 }
