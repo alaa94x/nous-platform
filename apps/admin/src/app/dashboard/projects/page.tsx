@@ -1,5 +1,7 @@
 'use client'
 
+import { ArabicGap } from '@/components/ArabicGap'
+
 import { useEffect, useState, useCallback, useRef, KeyboardEvent } from 'react'
 import { supabase } from '@/lib/supabase'
 import ImageUpload from '@/components/ImageUpload'
@@ -82,7 +84,7 @@ function PillInput({ pills, onChange, placeholder }: { pills: string[]; onChange
       style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 4, background: 'var(--surface)', cursor: 'text', minHeight: 44, alignItems: 'center', transition: 'border-color .2s' }}
     >
       {pills.map((pill, i) => (
-        <span key={`${pill}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'ui-monospace, monospace', fontSize: 9, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--accent)', background: 'rgba(206, 241, 123,.08)', border: '1px solid rgba(206, 241, 123,.22)', padding: '3px 7px 3px 10px', borderRadius: 50 }}>
+        <span key={`${pill}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'inherit', fontSize: 13, letterSpacing: 'normal', textTransform: 'none', color: 'var(--accent)', background: 'rgba(8, 71, 52,.08)', border: '1px solid rgba(8, 71, 52,.22)', padding: '3px 7px 3px 10px', borderRadius: 50 }}>
           {pill}
           <button
             type="button"
@@ -101,7 +103,7 @@ function PillInput({ pills, onChange, placeholder }: { pills: string[]; onChange
         onKeyDown={handleKeyDown}
         onBlur={() => commit(draft)}
         placeholder={pills.length === 0 ? (placeholder ?? 'Tag, Enter to add...') : 'Add more...'}
-        style={{ flex: 1, minWidth: 120, background: 'none', border: 'none', padding: '2px 4px', fontSize: 10, color: 'var(--text)', outline: 'none', fontFamily: 'ui-monospace, monospace' }}
+        style={{ flex: 1, minWidth: 120, background: 'none', border: 'none', padding: '2px 4px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
       />
     </div>
   )
@@ -128,7 +130,7 @@ function ResultsEditor({ results, onChange, rtl = false }: { results: ResultMetr
       <button type="button" onClick={add} className="adm-action-btn" style={{ ...btnStyle('transparent', 'var(--accent)', 'var(--border)'), alignSelf: 'flex-start' }}>
         {rtl ? '+ إضافة نتيجة' : '+ Add result'}
       </button>
-      <p style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'var(--muted)', opacity: .55, lineHeight: 1.6, margin: 0 }}>
+      <p style={{ fontFamily: 'inherit', fontSize: 13, color: 'var(--muted)', opacity: .55, lineHeight: 1.6, margin: 0 }}>
         {rtl ? 'القيمة، المقياس، ثم الوصف المختصر. تظهر كبطاقات النتائج في دراسة الحالة العربية.' : 'Columns: value (large number), metric (label), note (small caption). Shown as the results strip on the case study.'}
       </p>
     </div>
@@ -147,14 +149,14 @@ function TranslationStatus({ project }: { project: Project }) {
 
   return (
     <span title={`${score} of ${total} Arabic content groups complete`} style={{
-      fontSize: 8,
+      fontSize: 13,
       color: ready ? 'var(--accent)' : '#f3c969',
-      border: `1px solid ${ready ? 'rgba(206,241,123,.3)' : 'rgba(243,201,105,.35)'}`,
+      border: `1px solid ${ready ? 'rgba(8, 71, 52,.3)' : 'rgba(243,201,105,.35)'}`,
       padding: '3px 7px',
       borderRadius: 50,
-      fontFamily: 'ui-monospace, monospace',
-      letterSpacing: '.08em',
-      textTransform: 'uppercase',
+      fontFamily: 'inherit',
+      letterSpacing: 'normal',
+      textTransform: 'none',
     }}>
       AR {score}/{total}
     </span>
@@ -176,7 +178,7 @@ function ProjectForm({
   return (
     <div style={{ padding: 'var(--panel-pad-y) var(--panel-pad-x)', display: 'flex', flexDirection: 'column', gap: 14 }}>
       {isNew && (
-        <div style={{ fontSize: 9, color: 'var(--accent)', letterSpacing: '.18em', textTransform: 'uppercase', marginBottom: -4 }}>
+        <div style={{ fontSize: 13, color: 'var(--accent)', letterSpacing: 'normal', textTransform: 'none', marginBottom: -4 }}>
           New Project
         </div>
       )}
@@ -226,13 +228,13 @@ function ProjectForm({
           />
           {/* Manual URL fallback */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label style={{ ...labelStyle, fontSize: 8, opacity: .7 }}>Or paste image URL</label>
+            <label style={{ ...labelStyle, fontSize: 13, opacity: .7 }}>Or paste image URL</label>
             <input
               value={buf.image_url ?? ''}
               onChange={e => onChange({ image_url: e.target.value || null })}
               placeholder="https://..."
             />
-            <p style={{ fontFamily: 'ui-monospace, monospace', fontSize: 8, color: 'var(--muted)', opacity: .55, lineHeight: 1.6, margin: 0 }}>
+            <p style={{ fontFamily: 'inherit', fontSize: 13, color: 'var(--muted)', opacity: .55, lineHeight: 1.6, margin: 0 }}>
               Paste a URL from an external CDN or leave empty to use the upload above.
             </p>
           </div>
@@ -244,7 +246,7 @@ function ProjectForm({
         <label style={labelStyle}>Site URL</label>
         <input value={buf.url ?? ''} onChange={e => onChange({ url: e.target.value || null })} placeholder="https://clientsite.com" />
         {buf.url && (
-          <a href={buf.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 9, color: 'var(--accent)', fontFamily: 'ui-monospace, monospace', letterSpacing: '.08em', textDecoration: 'none', opacity: .8 }}>
+          <a href={buf.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 13, color: 'var(--accent)', fontFamily: 'inherit', letterSpacing: 'normal', textDecoration: 'none', opacity: .8 }}>
             Visit site →
           </a>
         )}
@@ -259,7 +261,7 @@ function ProjectForm({
             onChange={e => onChange({ is_case_study: e.target.checked, slug: buf.slug || slugify(buf.name || '') })}
             style={{ width: 16, height: 16, accentColor: 'var(--accent)' }}
           />
-          <span style={{ fontSize: 11, color: 'var(--text)', fontFamily: 'ui-monospace, monospace', letterSpacing: '.04em' }}>
+          <span style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'inherit', letterSpacing: 'normal' }}>
             Has a full case study page
           </span>
         </label>
@@ -332,7 +334,7 @@ function ProjectForm({
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button onClick={onSave} disabled={saving || !buf.name?.trim()} className="adm-action-btn" style={btnStyle('var(--accent)', '#0E1210')}>
+        <button onClick={onSave} disabled={saving || !buf.name?.trim()} className="adm-action-btn" style={btnStyle('var(--accent)', '#FFFFFF')}>
           {saving ? 'Saving...' : isNew ? 'Create Project' : 'Save'}
         </button>
         <button onClick={onCancel} className="adm-action-btn" style={btnStyle('transparent', 'var(--muted)', 'var(--border)')}>Cancel</button>
@@ -460,14 +462,14 @@ export default function ProjectsPage() {
 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>
+        <span style={{ fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal' }}>
           {projects.length} project{projects.length !== 1 ? 's' : ''}
         </span>
         <button
           onClick={() => { setAdding(true); setEditing(null) }}
           disabled={adding}
           className="adm-action-btn"
-          style={btnStyle('var(--accent)', '#0E1210')}
+          style={btnStyle('var(--accent)', '#FFFFFF')}
         >
           + Add project
         </button>
@@ -475,7 +477,7 @@ export default function ProjectsPage() {
 
       {/* New project form */}
       {adding && (
-        <div style={{ background: 'var(--surface)', border: '1px solid rgba(206, 241, 123,.4)', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid rgba(8, 71, 52,.4)', borderRadius: 8, overflow: 'hidden' }}>
           <ProjectForm
             buf={newBuf}
             onChange={patch => setNewBuf(b => ({ ...b, ...patch }))}
@@ -489,7 +491,7 @@ export default function ProjectsPage() {
 
       {/* Project list */}
       {projects.map(p => (
-        <div key={p.id} style={{ background: 'var(--surface)', border: `1px solid ${editing === p.id ? 'rgba(206, 241, 123,.35)' : 'var(--border)'}`, borderRadius: 8, overflow: 'hidden', transition: 'border-color .2s' }}>
+        <div key={p.id} style={{ background: 'var(--surface)', border: `1px solid ${editing === p.id ? 'rgba(8, 71, 52,.35)' : 'var(--border)'}`, borderRadius: 8, overflow: 'hidden', transition: 'border-color .2s' }}>
           {editing === p.id ? (
             <ProjectForm
               buf={editBuf}
@@ -508,22 +510,23 @@ export default function ProjectsPage() {
 
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 3 }}>
-                  <span style={{ fontSize: 13, color: 'var(--text)', fontFamily: 'ui-monospace, monospace' }}>{p.name}</span>
+                  <span style={{ fontSize: 15, color: 'var(--text)', fontFamily: 'inherit', fontWeight: 500 }}>{p.name}</span>
+                  <ArabicGap fields={p.is_case_study ? [p.name_ar, p.description_ar, p.tagline_ar, p.overview_ar, p.challenge_ar, p.solution_ar] : [p.name_ar, p.description_ar]} />
                   {p.name_ar && <span style={{ fontSize: 13, color: 'var(--muted)', fontFamily: 'system-ui, sans-serif', direction: 'rtl' }}>{p.name_ar}</span>}
-                  <span style={{ fontSize: 10, color: 'var(--muted)', fontFamily: 'ui-monospace, monospace' }}>{p.year}</span>
+                  <span style={{ fontSize: 13, color: 'var(--muted)', fontFamily: 'inherit' }}>{p.year}</span>
                   <TranslationStatus project={p} />
                 </div>
                 {p.description && (
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4, lineHeight: 1.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</div>
+                  <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 4, lineHeight: 1.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</div>
                 )}
                 {p.url && (
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 9, color: 'var(--accent)', fontFamily: 'ui-monospace, monospace', letterSpacing: '.06em', textDecoration: 'none', opacity: .7, marginBottom: 4, display: 'inline-block' }}>
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: 'var(--accent)', fontFamily: 'inherit', letterSpacing: 'normal', textDecoration: 'none', opacity: .7, marginBottom: 4, display: 'inline-block' }}>
                     {p.url.replace(/^https?:\/\//, '')} →
                   </a>
                 )}
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                   {p.tags?.map(t => (
-                    <span key={t} style={{ fontSize: 8, color: 'var(--accent)', border: '1px solid rgba(206, 241, 123,.2)', padding: '2px 7px', borderRadius: 50, fontFamily: 'ui-monospace, monospace', letterSpacing: '.07em', textTransform: 'uppercase' }}>{t}</span>
+                    <span key={t} style={{ fontSize: 13, color: 'var(--accent)', border: '1px solid rgba(8, 71, 52,.2)', padding: '2px 7px', borderRadius: 50, fontFamily: 'inherit', letterSpacing: 'normal', textTransform: 'none' }}>{t}</span>
                   ))}
                 </div>
               </div>
@@ -533,21 +536,21 @@ export default function ProjectsPage() {
                 <button
                   onClick={() => toggleActive(p.id, p.active)}
                   className="adm-action-btn"
-                  style={{ fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', padding: '8px 12px', border: '1px solid var(--border)', background: 'none', color: p.active !== false ? 'var(--accent)' : 'var(--muted)', borderRadius: 4, cursor: 'pointer', fontFamily: 'ui-monospace, monospace', minHeight: 36 }}
+                  style={{ fontSize: 13, letterSpacing: 'normal', textTransform: 'none', padding: '8px 12px', border: '1px solid var(--border)', background: 'none', color: p.active !== false ? 'var(--accent)' : 'var(--muted)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit', minHeight: 36 }}
                 >
                   {p.active !== false ? 'Live' : 'Hidden'}
                 </button>
                 <button
                   onClick={() => { setEditing(p.id); setEditBuf({ ...p }) }}
                   className="adm-action-btn"
-                  style={{ fontSize: 10, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'ui-monospace, monospace', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
+                  style={{ fontSize: 13, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
                 >
                   Edit
                 </button>
                 <button
                   onClick={() => deleteProject(p.id)}
                   className="adm-action-btn"
-                  style={{ fontSize: 10, color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'ui-monospace, monospace', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
+                  style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '8px 10px', minHeight: 36, minWidth: 44 }}
                 >
                   Delete
                 </button>
@@ -596,17 +599,17 @@ export default function ProjectsPage() {
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  fontFamily: 'ui-monospace, monospace',
-  fontSize: 9,
+  fontFamily: 'inherit',
+  fontSize: 13,
   color: 'var(--muted)',
-  letterSpacing: '.18em',
-  textTransform: 'uppercase',
+  letterSpacing: 'normal',
+  textTransform: 'none',
   marginBottom: 5,
 }
 
 const hintStyle: React.CSSProperties = {
-  fontFamily: 'ui-monospace, monospace',
-  fontSize: 8,
+  fontFamily: 'inherit',
+  fontSize: 13,
   color: 'var(--muted)',
   opacity: .55,
   lineHeight: 1.6,
@@ -617,7 +620,7 @@ const textareaStyle: React.CSSProperties = {
   width: '100%',
   resize: 'vertical',
   fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize: 14,
   lineHeight: 1.6,
   color: 'var(--text)',
   background: 'var(--surface)',
@@ -638,10 +641,10 @@ const rtlInputStyle: React.CSSProperties = {
 function btnStyle(bg: string, color: string, border?: string): React.CSSProperties {
   return {
     padding: '9px 20px',
-    fontFamily: 'ui-monospace, monospace',
-    fontSize: 9,
-    letterSpacing: '.14em',
-    textTransform: 'uppercase',
+    fontFamily: 'inherit',
+    fontSize: 13,
+    letterSpacing: 'normal',
+    textTransform: 'none',
     background: bg,
     color,
     border: `1px solid ${border ?? bg}`,

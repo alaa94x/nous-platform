@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { sendTelegramMessage } from '@/lib/telegram'
+import { ADMIN_URL } from '@/lib/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,6 +14,9 @@ interface DueDelivery {
 }
 
 interface ReminderRecord {
+  document_id: string | null
+  client_project_id: string | null
+  customer_id: string | null
   title: string
   details: string | null
   due_at: string
@@ -37,10 +41,14 @@ function formatReminder(reminder: ReminderRecord) {
     timeZone: 'Asia/Qatar',
   }).format(new Date(reminder.due_at))
 
+  const path = reminder.document_id ? `/dashboard/documents/${reminder.document_id}`
+    : reminder.client_project_id ? `/dashboard/clients/projects/${reminder.client_project_id}`
+    : reminder.customer_id ? `/dashboard/clients/${reminder.customer_id}` : '/dashboard/clients?tab=reminders'
   return [
     reminder.title,
     reminder.details,
-    `Due: ${due}`,
+    `When: ${due}`,
+    ADMIN_URL ? `${ADMIN_URL}${path}` : null,
   ].filter(Boolean).join('\n')
 }
 
@@ -81,13 +89,13 @@ export async function GET(request: NextRequest) {
 
     try {
       const [{ data: reminder }, { data: destination }] = await Promise.all([
-        client.from('reminders').select('title, details, due_at, reminder_type, status').eq('id', delivery.reminder_id).single(),
+        client.from('reminders').select('title, details, due_at, reminder_type, status, document_id, client_project_id, customer_id').eq('id', delivery.reminder_id).single(),
         client.from('notification_destinations').select('destination_id, enabled').eq('id', delivery.destination_id).single(),
       ])
 
       const reminderRecord = reminder as ReminderRecord | null
       const destinationRecord = destination as DestinationRecord | null
-      if (!reminderRecord || reminderRecord.status === 'cancelled' || !destinationRecord?.enabled) {
+      if (!reminderRecord || ['cancelled', 'completed'].includes(reminderRecord.status) || !destinationRecord?.enabled) {
         await client.from('reminder_deliveries').update({ status: 'cancelled' }).eq('id', delivery.id)
         continue
       }

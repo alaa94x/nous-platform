@@ -40,14 +40,14 @@ export default function LoginPage() {
           <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-.01em', color: 'var(--accent)', marginBottom: 6 }}>
             nous.
           </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', letterSpacing: '.18em', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 14, color: 'var(--muted)', letterSpacing: 'normal', textTransform: 'none' }}>
             Admin Portal
           </div>
         </div>
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 10, color: 'var(--muted)', letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: 6 }}>
+            <label style={{ display: 'block', fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', textTransform: 'none', marginBottom: 6 }}>
               Email
             </label>
             <input
@@ -61,7 +61,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 10, color: 'var(--muted)', letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: 6 }}>
+            <label style={{ display: 'block', fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', textTransform: 'none', marginBottom: 6 }}>
               Password
             </label>
             <input
@@ -75,7 +75,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p style={{ fontSize: 11, color: 'var(--danger)', letterSpacing: '.04em' }}>{error}</p>
+            <p style={{ fontSize: 14, color: 'var(--danger)', letterSpacing: 'normal' }}>{error}</p>
           )}
 
           <button
@@ -84,22 +84,24 @@ export default function LoginPage() {
             style={{
               marginTop: 8,
               padding: '12px 0',
+              minHeight: 46,
+              borderRadius: 999,
               background: 'var(--accent)',
-              color: '#0E1210',
+              color: '#FFFFFF',
               border: 'none',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '.18em',
-              textTransform: 'uppercase',
+              fontSize: 14,
+              fontWeight: 600,
+              letterSpacing: 'normal',
+              textTransform: 'none',
               opacity: loading ? .5 : 1,
               transition: 'opacity .2s',
             }}
           >
-            {loading ? 'Signing in…' : 'Sign In →'}
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 
-        <p style={{ marginTop: 24, textAlign: 'center', fontSize: 10, color: 'var(--muted)', letterSpacing: '.08em', opacity: .5 }}>
+        <p style={{ marginTop: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', opacity: .5 }}>
           Restricted to authorised Nous team members.
         </p>
       </div>

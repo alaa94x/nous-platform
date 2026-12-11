@@ -1,29 +1,55 @@
 @import "tailwindcss";
+@import "../components/ui/ui.css";
 
 @theme inline {
-  --color-bg:       #0E1210;
-  --color-surface:  #161C19;
-  --color-surface2: #1C2420;
-  --color-accent:   #CEF17B;
-  --color-accent2:  #084734;
-  --color-text:     #E8EDE9;
-  --color-muted:    rgba(232,237,233,0.45);
-  --color-border:   rgba(232,237,233,0.08);
-  --color-danger:   #E74C3C;
-  --color-warn:     #F39C12;
+  --color-bg:       #EEF6E6;
+  --color-surface:  #FFFFFF;
+  --color-surface2: #F6FAF1;
+  --color-accent:   #084734;
+  --color-text:     #0B1F18;
+  --color-muted:    #4B6A5C;
+  --color-border:   rgba(8, 71, 52, 0.12);
+  --color-danger:   #B42318;
+  --color-warn:     #A15C07;
 }
 
+/* Light Nous theme, matching nous.qa. The legacy names (--bg, --surface,
+   --accent...) are kept so older screens follow the new palette. */
 :root {
-  --bg:       #0E1210;
-  --surface:  #161C19;
-  --surface2: #1C2420;
-  --accent:   #CEF17B;
-  --accent2:  #084734;
-  --text:     #E8EDE9;
-  --muted:    rgba(232,237,233,0.45);
-  --border:   rgba(232,237,233,0.08);
-  --danger:   #E74C3C;
-  --warn:     #F39C12;
+  --pine-800: #063B2B;
+  --pine-700: #084734;
+  --pine-500: #157257;
+  --lime-300: #CEF17B;
+  --tea-200:  #CDEDB3;
+  --tea-100:  #E4F5D4;
+
+  --bg:       #EEF6E6;
+  --surface:  #FFFFFF;
+  --surface2: #F6FAF1;
+  --accent:   #084734;
+  --accent2:  #CDEDB3;
+  --accent-soft: rgba(8, 71, 52, 0.08);
+  --text:     #0B1F18;
+  --body:     #36564A;
+  --muted:    #4B6A5C;
+  --faint:    #7C9488;
+  --border:   rgba(8, 71, 52, 0.12);
+  --border-strong: rgba(8, 71, 52, 0.22);
+  --danger:   #B42318;
+  --danger-soft: #FDECEA;
+  --warn:     #A15C07;
+  --warn-soft: #FDF3E1;
+  --ok:       #157257;
+  --ok-soft:  #E4F5D4;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --shadow: 0 1px 2px rgba(8, 71, 52, .05), 0 10px 28px -16px rgba(8, 71, 52, .25);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+
+  --font-body: var(--font-instrument-sans), 'Helvetica Neue', Arial, sans-serif;
+  --font-ar: var(--font-ibm-arabic), var(--font-alexandria), sans-serif;
+  --font-display-ar: var(--font-alexandria), var(--font-ibm-arabic), sans-serif;
 
   /* ── Spacing scale ─────────────────────────────────── */
   --space-1:  4px;
@@ -44,8 +70,6 @@
   --mobile-nav-offset:  16px;
 }
 
-
-
 @media (max-width: 767px) {
   :root {
     --panel-pad-x: 16px;
@@ -65,9 +89,9 @@ html { -webkit-font-smoothing: antialiased; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
-  font-size: 13px;
-  line-height: 1.6;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -88,11 +112,13 @@ input, textarea, select {
   font-size: max(16px, 1em);
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   outline: none;
-  padding: 8px 12px;
+  padding: 10px 14px;
+  min-height: 44px;
   width: 100%;
-  transition: border-color .2s;
+  transition: border-color .2s, box-shadow .2s;
 }
 
 @media (min-width: 768px) {
@@ -101,23 +127,29 @@ input, textarea, select {
 
 input:focus, textarea:focus, select:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(8, 71, 52, .14);
 }
+textarea { min-height: 96px; line-height: 1.55; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+[dir="rtl"], :lang(ar) { font-family: var(--font-ar); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: var(--tea-200); color: var(--text); }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
 /* ── Typography utilities ──────────────────────────────────────────────────── */
 
 /* Stat numbers — clamp prevents overflow in narrow cards */
 .adm-stat-num {
-  font-size: clamp(22px, 5vw, 38px);
-  font-weight: 700;
-  letter-spacing: -.04em;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 600;
+  letter-spacing: -.03em;
   line-height: 1;
-  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   display: block;
 }
@@ -128,11 +160,9 @@ input:focus, textarea:focus, select:focus {
 
 /* Reusable section/field label */
 .adm-section-label {
-  font-family: ui-monospace, monospace;
-  font-size: 8px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
-  letter-spacing: .18em;
-  text-transform: uppercase;
   display: block;
   margin-bottom: 6px;
   white-space: nowrap;
@@ -142,27 +172,23 @@ input:focus, textarea:focus, select:focus {
 
 /* Page-level heading */
 .adm-page-title {
-  font-size: 13px;
+  font-size: 22px;
   color: var(--text);
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: -.02em;
   font-weight: 600;
-  font-family: ui-monospace, monospace;
 }
 
 /* Centred empty / loading copy */
 .adm-empty-state {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--muted);
-  letter-spacing: .08em;
   text-align: center;
 }
 
 /* Bar chart label — min-width:0 prevents overflow inside flex */
 .adm-bar-label {
-  font-size: 9px;
+  font-size: 14px;
   color: var(--text);
-  letter-spacing: .04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -170,10 +196,8 @@ input:focus, textarea:focus, select:focus {
 }
 
 .adm-bar-label--muted {
-  font-family: ui-monospace, monospace;
-  font-size: 8px;
+  font-size: 13px;
   color: var(--muted);
-  letter-spacing: .04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -244,16 +268,16 @@ input:focus, textarea:focus, select:focus {
 }
 
 @media (hover: hover) {
-  .contacts-row:hover         { background: rgba(255,255,255,.018); }
-  .adm-quick-link:hover       { border-color: rgba(206, 241, 123,.25) !important; }
+  .contacts-row:hover         { background: var(--surface2); }
+  .adm-quick-link:hover       { border-color: var(--accent) !important; }
   .adm-action-btn:hover       { opacity: .75; }
   a:not([class]):hover        { opacity: .8; }
 }
 
 /* On touch devices, use :active for pressed feedback instead */
 @media (hover: none) {
-  .contacts-row:active        { background: rgba(255,255,255,.03); }
-  .adm-quick-link:active      { background: rgba(206, 241, 123,.05) !important; }
+  .contacts-row:active        { background: var(--surface2); }
+  .adm-quick-link:active      { background: var(--accent-soft) !important; }
   .adm-action-btn:active      { opacity: .6; }
 }
 
@@ -264,3 +288,5 @@ input:focus, textarea:focus, select:focus {
   transform: scale(.96);
   transition: transform .08s;
 }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

@@ -1,521 +1,293 @@
 'use client'
 
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft, ArrowSquareOut, CheckCircle, DownloadSimple, EnvelopeSimple, Phone, Trash,
+  Tray, UserPlus, WhatsappLogo,
+} from '@phosphor-icons/react'
 import { supabase } from '@/lib/supabase'
+import { Badge, Button, EmptyState, Page, SearchInput, Skeleton, Tabs, timeAgo, formatDate, useUI } from '@/components/ui'
+import './leads.css'
 
-type Contact = {
+type Status = 'new' | 'in_review' | 'closed'
+type Lead = {
   id: string
   name: string
   email: string
   phone: string | null
   services: string[] | null
   message: string | null
-  status: 'new' | 'in_review' | 'closed'
+  status: Status
   created_at: string
 }
+type Filter = 'all' | Status
 
-const STATUS_COLORS: Record<string, string> = {
-  new:       '#CEF17B',
-  in_review: '#F39C12',
-  closed:    'rgba(232,237,233,.28)',
-}
-const STATUS_LABEL: Record<string, string> = {
-  new:       'New',
-  in_review: 'In Review',
-  closed:    'Closed',
-}
+const STATUS_LABEL: Record<Status, string> = { new: 'New', in_review: 'In progress', closed: 'Closed' }
+const STATUS_TONE: Record<Status, 'accent' | 'warn' | undefined> = { new: 'accent', in_review: 'warn', closed: undefined }
 
-// ── Tap-vs-scroll discriminator ────────────────────────────────────────────────
-// A movement > 8px in either axis is classified as a scroll gesture, not a tap.
-// This prevents contact rows from expanding when the user scrolls the list.
+export default function LeadsPage() {
+  const { confirm, toast } = useUI()
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState<Filter>('new')
+  const [search, setSearch] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [clientOf, setClientOf] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
 
-function useTapHandler(onTap: () => void) {
-  const startRef = useRef<{ x: number; y: number } | null>(null)
-
-  return {
-    onTouchStart: (e: React.TouchEvent) => {
-      const touch = e.touches[0]
-      if (touch) {
-        startRef.current = { x: touch.clientX, y: touch.clientY }
-      }
-    },
-    onTouchEnd: (e: React.TouchEvent) => {
-      if (!startRef.current) return
-      const touch = e.changedTouches[0]
-      if (touch) {
-        const dx = Math.abs(touch.clientX - startRef.current.x)
-        const dy = Math.abs(touch.clientY - startRef.current.y)
-        if (dx < 8 && dy < 8) onTap()
-      }
-      startRef.current = null
-    },
-    // Keep onClick for mouse/trackpad users; touch users will have already fired via onTouchEnd
-    onClick: () => {
-      // Only fire on non-touch pointer events (pointer: fine = mouse/trackpad)
-      if (window.matchMedia('(hover: hover)').matches) onTap()
-    },
-  }
-}
-
-export default function ContactsPage() {
-  const [contacts, setContacts] = useState<Contact[]>([])
-  const [loading,  setLoading]  = useState(true)
-  const [filter,   setFilter]   = useState<'all' | 'new' | 'in_review' | 'closed'>('all')
-  const [search,   setSearch]   = useState('')
-  const [expanded, setExpanded] = useState<string | null>(null)
-
-  const fetchContacts = useCallback(async () => {
-    setLoading(true)
-    let q = supabase.from('contacts').select('*').order('created_at', { ascending: false })
-    if (filter !== 'all') q = q.eq('status', filter)
-    const { data } = await q
-    setContacts((data as Contact[]) ?? [])
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('contacts').select('id,name,email,phone,services,message,status,created_at').order('created_at', { ascending: false })
+    const list = (data as Lead[]) ?? []
+    setLeads(list)
     setLoading(false)
-  }, [filter])
+    const ids = list.map(l => l.id)
+    if (ids.length) {
+      const { data: cust } = await supabase.from('customers').select('id,source_contact_id').in('source_contact_id', ids)
+      setClientOf(Object.fromEntries((cust ?? []).map(c => [c.source_contact_id, c.id])))
+    }
+  }, [])
 
-  useEffect(() => { void fetchContacts() }, [fetchContacts])
+  useEffect(() => {
+    void load()
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('id')
+    if (id) { setSelectedId(id); setFilter('all') }
+  }, [load])
 
-  // Realtime: new contacts arrive without page refresh
+  // New briefs appear without refreshing.
   useEffect(() => {
     const channel = supabase
-      .channel('contacts-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'contacts' }, payload => {
-        const newContact = payload.new as Contact
-        setContacts(prev => {
-          // Only prepend if it passes the current status filter
-          if (filter !== 'all' && newContact.status !== filter) return prev
-          return [newContact, ...prev]
-        })
+      .channel('leads-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'contacts' }, p => {
+        setLeads(prev => [p.new as Lead, ...prev])
+        toast(`New brief from ${(p.new as Lead).name}`)
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'contacts' }, payload => {
-        const updated = payload.new as Contact
-        setContacts(prev => prev.map(c => c.id === updated.id ? updated : c))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'contacts' }, p => {
+        setLeads(prev => prev.map(l => l.id === (p.new as Lead).id ? { ...l, ...(p.new as Lead) } : l))
       })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'contacts' }, payload => {
-        setContacts(prev => prev.filter(c => c.id !== (payload.old as Contact).id))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'contacts' }, p => {
+        setLeads(prev => prev.filter(l => l.id !== (p.old as Lead).id))
       })
       .subscribe()
-
     return () => { void supabase.removeChannel(channel) }
-  }, [filter])
+  }, [toast])
 
-  const displayed = useMemo(() => {
-    if (!search.trim()) return contacts
-    const q = search.toLowerCase()
-    return contacts.filter(c =>
-      c.name.toLowerCase().includes(q) ||
-      c.email.toLowerCase().includes(q) ||
-      (c.services ?? []).some(s => s.toLowerCase().includes(q))
+  const counts = useMemo(() => ({
+    all: leads.length,
+    new: leads.filter(l => l.status === 'new').length,
+    in_review: leads.filter(l => l.status === 'in_review').length,
+    closed: leads.filter(l => l.status === 'closed').length,
+  }), [leads])
+
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return leads.filter(l =>
+      (filter === 'all' || l.status === filter) &&
+      (!q || l.name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q) || (l.phone ?? '').includes(q) ||
+        (l.services ?? []).some(s => s.toLowerCase().includes(q)) || (l.message ?? '').toLowerCase().includes(q)),
     )
-  }, [contacts, search])
+  }, [leads, filter, search])
 
-  const updateStatus = async (id: string, status: Contact['status']) => {
-    await supabase.from('contacts').update({ status }).eq('id', id)
-    setContacts(prev => prev.map(c => c.id === id ? { ...c, status } : c))
+  const selected = leads.find(l => l.id === selectedId) ?? null
+
+  // On wide screens, open the first lead so the right side is never blank.
+  useEffect(() => {
+    if (!selectedId && shown.length && window.matchMedia('(min-width: 1100px)').matches) setSelectedId(shown[0]!.id)
+  }, [shown, selectedId])
+
+  // On phones the open lead sits below the list: bring it into view.
+  useEffect(() => {
+    if (selectedId && window.matchMedia('(max-width: 1099px)').matches) {
+      document.querySelector('.lead')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    }
+  }, [selectedId])
+
+  const setStatus = async (lead: Lead, status: Status) => {
+    const prev = lead.status
+    setLeads(ls => ls.map(l => l.id === lead.id ? { ...l, status } : l))
+    const { error } = await supabase.from('contacts').update({ status }).eq('id', lead.id)
+    if (error) {
+      setLeads(ls => ls.map(l => l.id === lead.id ? { ...l, status: prev } : l))
+      toast('Could not update the status. Try again.', 'error')
+    } else toast(`Marked as ${STATUS_LABEL[status].toLowerCase()}`)
   }
 
-  const deleteContact = async (id: string) => {
-    if (!confirm('Delete this contact permanently? Cannot be undone.')) return
-    await supabase.from('contacts').delete().eq('id', id)
-    setContacts(prev => prev.filter(c => c.id !== id))
-    if (expanded === id) setExpanded(null)
+  const remove = async (lead: Lead) => {
+    const ok = await confirm({ title: `Delete ${lead.name}?`, text: 'The brief and its message will be removed for good. This cannot be undone.', confirm: 'Delete', danger: true })
+    if (!ok) return
+    const { error } = await supabase.from('contacts').delete().eq('id', lead.id)
+    if (error) return toast('Could not delete this lead.', 'error')
+    setLeads(ls => ls.filter(l => l.id !== lead.id))
+    setSelectedId(null)
+    toast('Lead deleted')
+  }
+
+  const convert = async (lead: Lead) => {
+    const ok = await confirm({
+      title: `Make ${lead.name} a client?`,
+      text: 'This creates a client record with their contact details and a planned project named after the services they asked for. The lead is marked as in progress.',
+      confirm: 'Create client',
+    })
+    if (!ok) return
+    setBusy(true)
+    const { data: cust, error } = await supabase.from('customers')
+      .insert({ display_name: lead.name, email: lead.email, phone: lead.phone, source_contact_id: lead.id, notes: lead.message })
+      .select('id').single()
+    if (error || !cust) {
+      setBusy(false)
+      return toast('Could not create the client. Check you have permission to manage clients.', 'error')
+    }
+    await supabase.from('client_projects').insert({
+      customer_id: cust.id,
+      name: (lead.services ?? []).join(', ') || `Project for ${lead.name}`,
+      description: lead.message,
+      status: 'planned',
+      record_origin: 'current',
+      currency: 'QAR',
+    })
+    if (lead.status === 'new') await supabase.from('contacts').update({ status: 'in_review' }).eq('id', lead.id)
+    setClientOf(m => ({ ...m, [lead.id]: cust.id }))
+    setLeads(ls => ls.map(l => l.id === lead.id && l.status === 'new' ? { ...l, status: 'in_review' } : l))
+    setBusy(false)
+    toast(`${lead.name} is now a client`)
   }
 
   const exportCSV = () => {
-    const headers = ['Name', 'Email', 'Phone', 'Services', 'Status', 'Date', 'Message']
-    const rows = displayed.map(c => [
-      c.name,
-      c.email,
-      c.phone ?? '',
-      (c.services ?? []).join('; '),
-      c.status,
-      new Date(c.created_at).toLocaleDateString('en-GB'),
-      (c.message ?? '').replace(/"/g, '""'),
-    ])
-    const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url  = URL.createObjectURL(blob)
-    const a    = document.createElement('a')
-    a.href     = url
-    a.download = `contacts_${new Date().toISOString().slice(0, 10)}.csv`
+    const rows = [['Name', 'Email', 'Phone', 'Services', 'Status', 'Date', 'Message'], ...shown.map(l => [
+      l.name, l.email, l.phone ?? '', (l.services ?? []).join('; '), STATUS_LABEL[l.status], formatDate(l.created_at), (l.message ?? '').replace(/"/g, '""'),
+    ])]
+    const blob = new Blob([rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `leads_${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
-    URL.revokeObjectURL(url)
+    URL.revokeObjectURL(a.href)
   }
 
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+  const stale = leads.filter(l => l.status === 'new' && Date.now() - new Date(l.created_at).getTime() > 30 * 86_400_000)
+  const closeStale = async () => {
+    const ok = await confirm({ title: `Close ${stale.length} old brief${stale.length === 1 ? '' : 's'}?`, text: 'They have been marked new for more than a month. Closing keeps them in the list under Closed, nothing is deleted.', confirm: 'Close them' })
+    if (!ok) return
+    const ids = stale.map(l => l.id)
+    const { error } = await supabase.from('contacts').update({ status: 'closed' }).in('id', ids)
+    if (error) return toast('Could not close them. Try again.', 'error')
+    setLeads(ls => ls.map(l => ids.includes(l.id) ? { ...l, status: 'closed' } : l))
+    setSelectedId(null)
+    toast(`${ids.length} old brief${ids.length === 1 ? '' : 's'} closed`)
+  }
 
-  const filters: Array<{ key: typeof filter; label: string; color?: string }> = [
-    { key: 'all',       label: 'All' },
-    { key: 'new',       label: 'New',       color: '#CEF17B' },
-    { key: 'in_review', label: 'In Review', color: '#F39C12' },
-    { key: 'closed',    label: 'Closed' },
-  ]
+  const waitingLong = leads.filter(l => l.status === 'new' && Date.now() - new Date(l.created_at).getTime() > 2 * 86_400_000).length
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-      {/* ── Toolbar ─────────────────────────────────────────────────── */}
-      <div className="contacts-toolbar">
-        {/* Filter tabs */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {filters.map(f => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className="adm-filter-btn"
-              style={{
-                padding: '8px 14px',
-                fontSize: 9,
-                letterSpacing: '.14em',
-                textTransform: 'uppercase',
-                fontFamily: 'ui-monospace, monospace',
-                border: `1px solid ${filter === f.key ? (f.color ?? 'var(--accent)') : 'var(--border)'}`,
-                background: filter === f.key ? `${f.color ?? 'rgba(206, 241, 123'},.08)` : 'transparent',
-                color: filter === f.key ? (f.color ?? 'var(--accent)') : 'var(--muted)',
-                borderRadius: 4,
-                cursor: 'pointer',
-                transition: 'all .15s',
-                minHeight: 36,
-              }}
-            >
-              {f.label}
-            </button>
-          ))}
+    <Page
+      title="Leads"
+      subtitle={counts.new > 0
+        ? `${counts.new} new brief${counts.new === 1 ? '' : 's'} waiting${waitingLong ? `, ${waitingLong} for more than 2 days` : ''}. Clients who hear back within a day are far more likely to go ahead.`
+        : 'Briefs sent from the contact page on nous.qa land here.'}
+      actions={<Button size="sm" onClick={exportCSV} disabled={!shown.length}><DownloadSimple size={16} /> Export</Button>}
+    >
+      {stale.length > 0 && (
+        <div className="ui-card leads__tidy">
+          <p><strong>{stale.length} brief{stale.length === 1 ? ' has' : 's have'} been marked new for more than a month.</strong> If you have already dealt with them, close them so new ones stand out.</p>
+          <Button size="sm" variant="primary" onClick={closeStale}>Close old briefs</Button>
         </div>
+      )}
 
-        {/* Search + export */}
-        <div className="contacts-toolbar-right">
-          <div style={{ position: 'relative', flex: 1 }}>
-            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--muted)', pointerEvents: 'none' }}>⌕</span>
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search name, email..."
-              style={{ paddingLeft: 28, paddingRight: 10, height: 36 }}
-            />
-          </div>
-          {displayed.length > 0 && (
-            <button
-              onClick={exportCSV}
-              title="Export visible rows as CSV"
-              className="adm-action-btn"
-              style={{ padding: '8px 14px', fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'ui-monospace, monospace', border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap', minHeight: 36 }}
-            >
-              ↓ CSV
-            </button>
-          )}
-          <span style={{ fontSize: 9, color: 'var(--muted)', letterSpacing: '.1em', whiteSpace: 'nowrap', alignSelf: 'center' }}>
-            {displayed.length} / {contacts.length}
-          </span>
-        </div>
+      <div className="leads__tools">
+        <Tabs<Filter> label="Filter leads" value={filter} onChange={v => { setFilter(v); setSelectedId(null) }} items={[
+          { value: 'new', label: 'New', count: counts.new },
+          { value: 'in_review', label: 'In progress', count: counts.in_review },
+          { value: 'closed', label: 'Closed', count: counts.closed },
+          { value: 'all', label: 'All', count: counts.all },
+        ]} />
+        <div className="leads__search"><SearchInput label="Search leads" value={search} onChange={setSearch} placeholder="Search name, email, service or message" /></div>
       </div>
 
-      {/* ── Table / Card list ───────────────────────────────────────── */}
-      <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
-        {loading ? (
-          <div style={{ padding: '48px', textAlign: 'center' }}>
-            <span className="adm-empty-state">Loading...</span>
-          </div>
-        ) : displayed.length === 0 ? (
-          <div style={{ padding: '48px', textAlign: 'center' }}>
-            <span className="adm-empty-state">
-              {search ? 'No results match your search.' : 'No contacts found.'}
-            </span>
-          </div>
-        ) : (
-          <div>
-            {/* Column headers — hidden on mobile via CSS */}
-            <div className="contacts-header-row">
-              <span>Contact</span>
-              <span className="col-services">Services</span>
-              <span>Status</span>
-              <span className="col-date">Date</span>
-              <span />
+      <div className={`leads${selected ? ' leads--open' : ''}`}>
+        <div className="ui-card leads__list">
+          {loading ? (
+            <div className="leads__skel">{[0, 1, 2, 3].map(i => <Skeleton key={i} h={56} />)}</div>
+          ) : shown.length === 0 ? (
+            <EmptyState
+              icon={<Tray size={24} />}
+              title={search ? 'No leads match your search' : filter === 'new' ? 'No new briefs' : 'Nothing here yet'}
+              text={search ? 'Try a different name or email.' : filter === 'new' ? 'You are all caught up. New briefs from nous.qa/contact will appear here instantly.' : undefined}
+            />
+          ) : (
+            <ul>
+              {shown.map(l => (
+                <li key={l.id}>
+                  <button type="button" className="lead-row" aria-current={l.id === selectedId} onClick={() => setSelectedId(l.id)}>
+                    <span className="lead-row__avatar" aria-hidden="true">{initials(l.name)}</span>
+                    <span className="lead-row__main">
+                      <span className="lead-row__top">
+                        <strong>{l.name}</strong>
+                        <time dateTime={l.created_at}>{timeAgo(l.created_at)}</time>
+                      </span>
+                      <span className="lead-row__sub">{(l.services ?? []).join(', ') || l.email}</span>
+                    </span>
+                    {l.status === 'new' && <span className="lead-row__new" aria-label="New" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {selected ? (
+          <article className="ui-card lead" aria-label={`Lead from ${selected.name}`}>
+            <button type="button" className="lead__back" onClick={() => setSelectedId(null)}><ArrowLeft size={18} /> All leads</button>
+            <header className="lead__head">
+              <div>
+                <h2 className="lead__name">{selected.name}</h2>
+                <p className="lead__when">Sent {timeAgo(selected.created_at)}, {formatDate(selected.created_at)}</p>
+              </div>
+              <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+            </header>
+
+            <div className="lead__actions">
+              <a className="ui-btn ui-btn--primary" href={`mailto:${selected.email}?subject=${encodeURIComponent('Your brief to Nous')}`}><EnvelopeSimple size={18} /> Email</a>
+              {selected.phone && <a className="ui-btn ui-btn--secondary" href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer"><WhatsappLogo size={18} /> WhatsApp</a>}
+              {selected.phone && <a className="ui-btn ui-btn--secondary" href={`tel:${selected.phone.replace(/[^\d+]/g, '')}`}><Phone size={18} /> Call</a>}
             </div>
 
-            {displayed.map((c, i) => {
-              const toggle = () => setExpanded(expanded === c.id ? null : c.id)
-              return (
-                <div key={c.id} style={{ borderTop: i === 0 ? 'none' : '1px solid var(--border)' }}>
-                  {/* Row / Card */}
-                  <ContactRow
-                    contact={c}
-                    isExpanded={expanded === c.id}
-                    onToggle={toggle}
-                    fmt={fmt}
-                    statusColors={STATUS_COLORS}
-                  />
+            <dl className="lead__facts">
+              <div><dt>Email</dt><dd><a href={`mailto:${selected.email}`}>{selected.email}</a></dd></div>
+              <div><dt>Phone</dt><dd>{selected.phone ? <a href={`tel:${selected.phone.replace(/[^\d+]/g, '')}`} dir="ltr">{selected.phone}</a> : 'Not given'}</dd></div>
+              <div className="lead__wide"><dt>Interested in</dt><dd className="lead__chips">{(selected.services ?? []).length ? selected.services!.map(s => <Badge key={s}>{s}</Badge>) : 'Not specified'}</dd></div>
+            </dl>
 
-                  {/* Expanded details */}
-                  {expanded === c.id && (
-                    <div style={{ padding: 'var(--panel-pad-y) var(--panel-pad-x)', background: 'var(--surface2)', borderTop: '1px solid var(--border)' }}>
-                      <div className="contacts-detail-grid">
-                        {/* Contact info */}
-                        <div>
-                          <span className="adm-section-label">Contact Info</span>
-                          <div style={{ fontSize: 11, color: 'var(--text)', lineHeight: 2, fontFamily: 'ui-monospace, monospace' }}>
-                            <a href={`mailto:${c.email}`} style={{ color: 'var(--accent)' }}>{c.email}</a>
-                            {c.phone && <><br /><a href={`tel:${c.phone}`} style={{ color: 'var(--muted)' }}>{c.phone}</a></>}
-                          </div>
-                          <div style={{ marginTop: 10 }}>
-                            <span className="adm-section-label">Date</span>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'ui-monospace, monospace' }}>
-                              {new Date(c.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                          </div>
-                        </div>
+            <section className="lead__msg">
+              <h3>Their message</h3>
+              {selected.message ? <p dir="auto">{selected.message}</p> : <p className="lead__none">No message was added.</p>}
+            </section>
 
-                        {/* Services */}
-                        <div>
-                          <span className="adm-section-label">Services Requested</span>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                            {(c.services ?? []).length > 0
-                              ? (c.services ?? []).map(s => (
-                                <span key={s} style={{ fontSize: 9, color: 'var(--accent)', border: '1px solid rgba(206, 241, 123,.25)', padding: '3px 10px', borderRadius: 3, fontFamily: 'ui-monospace, monospace', letterSpacing: '.08em' }}>{s}</span>
-                              ))
-                              : <span style={{ fontSize: 10, color: 'var(--muted)' }}>None selected</span>
-                            }
-                          </div>
-                          <div style={{ marginTop: 14 }}>
-                            <span style={{ fontSize: 9, color: STATUS_COLORS[c.status], border: `1px solid ${STATUS_COLORS[c.status]}40`, padding: '3px 10px', borderRadius: 3, fontFamily: 'ui-monospace, monospace', letterSpacing: '.1em', textTransform: 'uppercase' }}>
-                              {STATUS_LABEL[c.status]}
-                            </span>
-                          </div>
-                        </div>
+            <section className="lead__next">
+              <h3>Next step</h3>
+              <div className="ui-row">
+                {selected.status !== 'in_review' && <Button size="sm" onClick={() => setStatus(selected, 'in_review')}>Mark in progress</Button>}
+                {selected.status !== 'closed' && <Button size="sm" onClick={() => setStatus(selected, 'closed')}><CheckCircle size={16} /> Close</Button>}
+                {selected.status === 'closed' && <Button size="sm" onClick={() => setStatus(selected, 'new')}>Reopen</Button>}
+                {clientOf[selected.id]
+                  ? <a className="ui-btn ui-btn--secondary ui-btn--sm" href={`/dashboard/clients/${clientOf[selected.id]}`}><ArrowSquareOut size={16} /> Open client</a>
+                  : <Button size="sm" variant="primary" disabled={busy} onClick={() => convert(selected)}><UserPlus size={16} /> Make client</Button>}
+              </div>
+            </section>
 
-                        {/* Message */}
-                        {c.message && (
-                          <div style={{ gridColumn: '1 / -1' }}>
-                            <span className="adm-section-label">Vision / Message</span>
-                            <p style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.85, maxWidth: '72ch', marginTop: 6 }}>{c.message}</p>
-                          </div>
-                        )}
-
-                        {/* Actions */}
-                        <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                          {/* Status updater */}
-                          <select
-                            value={c.status}
-                            onChange={e => { void updateStatus(c.id, e.target.value as Contact['status']) }}
-                            style={{ padding: '8px 10px', fontSize: 9, color: STATUS_COLORS[c.status], background: 'var(--surface2)', border: `1px solid ${STATUS_COLORS[c.status]}40`, borderRadius: 4, letterSpacing: '.1em', textTransform: 'uppercase', width: 'auto', fontFamily: 'ui-monospace, monospace', minHeight: 36 }}
-                          >
-                            <option value="new">New</option>
-                            <option value="in_review">In Review</option>
-                            <option value="closed">Closed</option>
-                          </select>
-                          <a
-                            href={`mailto:${c.email}?subject=Re: Your Nous inquiry`}
-                            className="adm-action-btn"
-                            style={{ padding: '8px 16px', fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'ui-monospace, monospace', border: '1px solid rgba(206, 241, 123,.35)', background: 'rgba(206, 241, 123,.06)', color: 'var(--accent)', borderRadius: 4, textDecoration: 'none', minHeight: 36, display: 'inline-flex', alignItems: 'center' }}
-                          >
-                            Reply by email
-                          </a>
-                          {c.phone && (() => {
-                            const digits = c.phone.replace(/[^\d+]/g, '')
-                            const msg = encodeURIComponent(`Hi ${c.name.split(' ')[0]}, thanks for reaching out to Nous. We’d love to discuss your project.`)
-                            return (
-                              <a
-                                href={`https://wa.me/${digits}?text=${msg}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="adm-action-btn"
-                                style={{ padding: '8px 16px', fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'ui-monospace, monospace', border: '1px solid rgba(37,211,102,.35)', background: 'rgba(37,211,102,.06)', color: '#25D366', borderRadius: 4, textDecoration: 'none', minHeight: 36, display: 'inline-flex', alignItems: 'center' }}
-                              >
-                                WhatsApp
-                              </a>
-                            )
-                          })()}
-                          <button
-                            onClick={() => void deleteContact(c.id)}
-                            className="adm-action-btn"
-                            style={{ padding: '8px 16px', fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'ui-monospace, monospace', border: '1px solid rgba(231,76,60,.3)', background: 'transparent', color: 'var(--danger)', borderRadius: 4, cursor: 'pointer', minHeight: 36 }}
-                          >
-                            Delete contact
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            <footer className="lead__foot">
+              <Button size="sm" variant="ghost" onClick={() => remove(selected)}><Trash size={16} /> Delete lead</Button>
+            </footer>
+          </article>
+        ) : (
+          <div className="ui-card lead lead--empty">
+            <EmptyState icon={<Tray size={24} />} title="Pick a lead" text="Choose a brief on the left to read it and reply." />
           </div>
         )}
       </div>
-
-      <style>{`
-        /* ── Toolbar ──────────────────────────────────────────── */
-        .contacts-toolbar {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-        .contacts-toolbar-right {
-          display: flex;
-          gap: 8px;
-          align-items: center;
-        }
-        @media (max-width: 480px) {
-          .contacts-toolbar { flex-direction: column; align-items: stretch; }
-          .contacts-toolbar-right { width: 100%; }
-          .contacts-toolbar-right input { flex: 1; }
-        }
-
-        /* ── Table header row ─────────────────────────────────── */
-        .contacts-header-row {
-          display: grid;
-          grid-template-columns: 1fr 160px 130px 90px 36px;
-          gap: 0;
-          padding: 10px var(--panel-pad-x);
-          border-bottom: 1px solid var(--border);
-          font-family: ui-monospace, monospace;
-          font-size: 8px;
-          color: var(--muted);
-          letter-spacing: .16em;
-          text-transform: uppercase;
-        }
-
-        /* ── Table / card row ─────────────────────────────────── */
-        .contacts-row {
-          display: grid;
-          grid-template-columns: 1fr 160px 130px 90px 36px;
-          gap: 0;
-          padding: 14px var(--panel-pad-x);
-          cursor: pointer;
-          transition: background .1s;
-          align-items: center;
-          touch-action: manipulation;
-          -webkit-tap-highlight-color: transparent;
-        }
-
-        /* ── Tablet: drop Services and Date columns ───────────── */
-        @media (max-width: 720px) {
-          .col-services { display: none !important; }
-          .col-date     { display: none !important; }
-          .contacts-header-row { grid-template-columns: 1fr 130px 36px; }
-          .contacts-row        { grid-template-columns: 1fr 130px 36px; }
-        }
-
-        /* ── Mobile: full card layout (no table header) ───────── */
-        @media (max-width: 480px) {
-          .contacts-header-row { display: none; }
-
-          .contacts-row {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 6px;
-            padding: 14px var(--panel-pad-x);
-            position: relative;
-            /* Reserve right side for the chevron */
-            padding-right: 44px;
-          }
-
-          /* Status select shows inline on card */
-          .contacts-row .ct-status { display: flex !important; }
-
-          /* Chevron floats top-right */
-          .contacts-row .ct-chevron {
-            position: absolute;
-            top: 50%;
-            right: var(--panel-pad-x);
-            transform: translateY(-50%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 28px;
-            height: 28px;
-          }
-          .contacts-row .ct-chevron--open { transform: translateY(-50%) rotate(180deg); }
-        }
-
-        /* ── Hover / active states (pointer-guarded) ──────────── */
-        @media (hover: hover) {
-          .contacts-row:hover { background: rgba(255,255,255,.018); }
-        }
-        @media (hover: none) {
-          .contacts-row:active { background: rgba(255,255,255,.03); }
-        }
-
-        /* ── Detail expand grid ───────────────────────────────── */
-        .contacts-detail-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 24px;
-        }
-        @media (max-width: 480px) {
-          .contacts-detail-grid { grid-template-columns: 1fr; gap: 16px; }
-        }
-      `}</style>
-    </div>
+    </Page>
   )
 }
 
-// ── Extracted row component (allows hook usage per-row) ────────────────────────
-
-function ContactRow({
-  contact: c,
-  isExpanded,
-  onToggle,
-  fmt,
-  statusColors,
-}: {
-  contact: Contact
-  isExpanded: boolean
-  onToggle: () => void
-  fmt: (iso: string) => string
-  statusColors: Record<string, string>
-}) {
-  const tapHandlers = useTapHandler(onToggle)
-
-  return (
-    <div className="contacts-row" {...tapHandlers}>
-      {/* Name + email */}
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, color: 'var(--text)', marginBottom: 2, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
-        <div style={{ fontSize: 10, color: 'var(--muted)', fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.email}</div>
-      </div>
-
-      {/* Services preview */}
-      <div className="col-services" style={{ fontSize: 10, color: 'var(--muted)' }}>
-        {(c.services ?? []).slice(0, 2).join(', ') || '-'}
-        {(c.services?.length ?? 0) > 2 && ` +${(c.services?.length ?? 0) - 2}`}
-      </div>
-
-      {/* Status badge — always visible on mobile card layout */}
-      <div className="ct-status">
-        <span style={{ fontSize: 8, color: statusColors[c.status] ?? 'var(--muted)', letterSpacing: '.12em', textTransform: 'uppercase', border: `1px solid ${statusColors[c.status] ?? 'var(--border)'}40`, padding: '3px 8px', borderRadius: 3, fontFamily: 'ui-monospace, monospace' }}>
-          {c.status.replace('_', ' ')}
-        </span>
-      </div>
-
-      {/* Date */}
-      <div className="col-date" style={{ fontSize: 10, color: 'var(--muted)', fontFamily: 'ui-monospace, monospace' }}>
-        {fmt(c.created_at)}
-      </div>
-
-      {/* Expand chevron — 44px touch target */}
-      <div
-        className={`ct-chevron${isExpanded ? ' ct-chevron--open' : ''}`}
-        style={{ fontSize: 9, color: 'var(--muted)', transition: 'transform .2s', minWidth: 36, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      >
-        ▼
-      </div>
-    </div>
-  )
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() ?? '').join('')
 }
-
-const sectionLabelStyle: React.CSSProperties = {
-  fontFamily: 'ui-monospace, monospace',
-  fontSize: 8,
-  color: 'var(--muted)',
-  letterSpacing: '.18em',
-  textTransform: 'uppercase',
-  marginBottom: 6,
-  display: 'block',
-}
-// Keep export for any place that might import it
-export { sectionLabelStyle }

@@ -39,7 +39,7 @@ interface Section {
 
 // ── Schema ─────────────────────────────────────────────────────────────────────
 
-const SECTIONS: Section[] = [
+const ALL_SECTIONS: Section[] = [
   {
     id: 'hero',
     title: 'Hero Narrative',
@@ -58,9 +58,9 @@ const SECTIONS: Section[] = [
       { key: 'hero_cta_secondary_en', label: 'WhatsApp CTA (EN)', hint: 'The icon already identifies the channel—use a short label', placeholder: 'WhatsApp', maxChars: 20 },
       { key: 'hero_cta_secondary_ar', label: 'WhatsApp CTA (AR)', hint: 'استخدم تسمية قصيرة وواضحة', placeholder: 'واتساب', maxChars: 20, rtl: true },
       { key: 'hero_motion_mode', label: 'Ambient Motion', hint: 'Reduced-motion preference always overrides this', options: [
-        { value: 'standard', label: 'Standard — expressive but calm' },
-        { value: 'calm', label: 'Calm — lower intensity' },
-        { value: 'off', label: 'Off — static composition' },
+        { value: 'standard', label: 'Standard, gentle movement' },
+        { value: 'calm', label: 'Calm, slower and softer' },
+        { value: 'off', label: 'Off, completely still' },
       ], colSpan: 2 },
     ],
   },
@@ -194,6 +194,14 @@ const SECTIONS: Section[] = [
   },
 ]
 
+// Homepage text moved to Page text (/dashboard/content). Settings keeps company
+// details plus the motion switch; older fields stay in the database untouched.
+const MOTION_FIELD = ALL_SECTIONS[0]!.fields.find(f => f.key === 'hero_motion_mode')!
+const SECTIONS: Section[] = [
+  ...ALL_SECTIONS.filter(s => s.id === 'identity').map(s => ({ ...s, title: 'Company details', description: 'Your name, email and copyright line, used in the menu and footer of nous.qa.' })),
+  { id: 'motion', title: 'Homepage animation', description: 'How much the background of the homepage moves. Visitors who turn off motion on their device always get the still version.', fields: [{ ...MOTION_FIELD, label: 'Animation level', hint: '' }] },
+]
+
 const ALL_KEYS = SECTIONS.flatMap(s => s.fields.map(f => f.key))
 
 // ── Option maps ────────────────────────────────────────────────────────────────
@@ -241,9 +249,9 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
   return (
     <div style={{
       position: 'fixed', bottom: 28, right: 28,
-      background: 'var(--accent)', color: '#0E1210',
-      fontFamily: 'ui-monospace, monospace', fontSize: 10,
-      letterSpacing: '.14em', textTransform: 'uppercase',
+      background: 'var(--accent)', color: '#FFFFFF',
+      fontFamily: 'inherit', fontSize: 13,
+      letterSpacing: 'normal', textTransform: 'none',
       padding: '11px 22px', borderRadius: 4,
       boxShadow: '0 8px 32px rgba(0,0,0,.4)',
       transform: visible ? 'translateY(0)' : 'translateY(16px)',
@@ -256,11 +264,11 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
   )
 }
 
-const mono: React.CSSProperties = { fontFamily: 'ui-monospace, monospace' }
+const mono: React.CSSProperties = { fontFamily: 'inherit' }
 
 function Hint({ children }: { children: React.ReactNode }) {
   return (
-    <span style={{ ...mono, fontSize: 8, color: 'var(--muted)', opacity: .55, letterSpacing: '.04em' }}>
+    <span style={{ ...mono, fontSize: 13, color: 'var(--muted)', opacity: .55, letterSpacing: 'normal' }}>
       {children}
     </span>
   )
@@ -270,7 +278,7 @@ function adm_input(extra?: React.CSSProperties): React.CSSProperties {
   return {
     width: '100%', background: 'var(--bg)', border: '1px solid var(--border)',
     borderRadius: 4, padding: '7px 10px', color: 'var(--text)',
-    fontFamily: 'ui-monospace, monospace', fontSize: 10,
+    fontFamily: 'inherit', fontSize: 13,
     outline: 'none', boxSizing: 'border-box', ...extra,
   }
 }
@@ -307,7 +315,7 @@ function CardWrap({ children, dirty }: { children: React.ReactNode; dirty?: bool
   return (
     <div style={{
       background: 'var(--surface)',
-      border: `1px solid ${dirty ? 'rgba(206, 241, 123,.4)' : 'var(--border)'}`,
+      border: `1px solid ${dirty ? 'rgba(8, 71, 52,.4)' : 'var(--border)'}`,
       borderRadius: 8, overflow: 'hidden', transition: 'border-color .2s',
     }}>
       {children}
@@ -323,20 +331,20 @@ function CardHeader({ title, description, dirty, onSave, isSaving }: {
     <div className="settings-card-header">
       <div style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ ...mono, fontSize: 10, fontWeight: 600, color: 'var(--text)', letterSpacing: '.1em', textTransform: 'uppercase' }}>
+          <span style={{ ...mono, fontSize: 13, fontWeight: 600, color: 'var(--text)', letterSpacing: 'normal', textTransform: 'none' }}>
             {title}
           </span>
           {dirty && (
             <span style={{
-              ...mono, fontSize: 8, letterSpacing: '.1em', textTransform: 'uppercase',
-              color: 'var(--accent)', background: 'rgba(206, 241, 123,.1)',
-              border: '1px solid rgba(206, 241, 123,.25)', padding: '2px 8px', borderRadius: 4,
+              ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none',
+              color: 'var(--accent)', background: 'rgba(8, 71, 52,.1)',
+              border: '1px solid rgba(8, 71, 52,.25)', padding: '2px 8px', borderRadius: 4,
             }}>
               Unsaved
             </span>
           )}
         </div>
-        <p style={{ ...mono, fontSize: 9, color: 'var(--muted)', marginTop: 3, letterSpacing: '.04em' }}>
+        <p style={{ ...mono, fontSize: 13, color: 'var(--muted)', marginTop: 3, letterSpacing: 'normal' }}>
           {description}
         </p>
       </div>
@@ -344,9 +352,9 @@ function CardHeader({ title, description, dirty, onSave, isSaving }: {
         onClick={onSave} disabled={!dirty || isSaving}
         className="adm-action-btn"
         style={{
-          ...mono, fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase',
+          ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none',
           padding: '9px 20px', background: dirty ? 'var(--accent)' : 'transparent',
-          color: dirty ? '#0E1210' : 'var(--border)',
+          color: dirty ? '#FFFFFF' : 'var(--border)',
           border: `1px solid ${dirty ? 'var(--accent)' : 'var(--border)'}`,
           borderRadius: 4, cursor: dirty ? 'pointer' : 'not-allowed',
           transition: 'all .2s', flexShrink: 0, whiteSpace: 'nowrap', minHeight: 36,
@@ -391,14 +399,14 @@ function SectionCard({
             <div key={field.key} className={field.colSpan === 2 ? 'settings-field settings-field--full' : 'settings-field'}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <label htmlFor={field.key} style={{
-                  ...mono, fontSize: 9, color: changed ? 'var(--accent)' : 'var(--text)',
-                  letterSpacing: '.12em', textTransform: 'uppercase', transition: 'color .2s',
+                  ...mono, fontSize: 13, color: changed ? 'var(--accent)' : 'var(--text)',
+                  letterSpacing: 'normal', textTransform: 'none', transition: 'color .2s',
                 }}>
                   {field.label}
                 </label>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   {field.maxChars !== undefined && (
-                    <span style={{ ...mono, fontSize: 8, color: overMax ? '#e74c3c' : 'var(--muted)', letterSpacing: '.06em' }}>
+                    <span style={{ ...mono, fontSize: 13, color: overMax ? '#B42318' : 'var(--muted)', letterSpacing: 'normal' }}>
                       {chars}/{field.maxChars}
                     </span>
                   )}
@@ -412,7 +420,7 @@ function SectionCard({
                   value={val || field.options[0]?.value || ''}
                   onChange={e => onChangeField(field.key, e.target.value)}
                   style={{
-                    borderColor: changed ? 'rgba(206, 241, 123,.35)' : undefined,
+                    borderColor: changed ? 'rgba(8, 71, 52,.35)' : undefined,
                     marginTop: 5,
                   }}
                 >
@@ -428,7 +436,7 @@ function SectionCard({
                   rows={field.rows ?? 3}
                   onChange={e => { onChangeField(field.key, e.target.value); autosize(e.target) }}
                   style={{
-                    borderColor: overMax ? 'rgba(231,76,60,.5)' : changed ? 'rgba(206, 241, 123,.35)' : undefined,
+                    borderColor: overMax ? 'rgba(231,76,60,.5)' : changed ? 'rgba(8, 71, 52,.35)' : undefined,
                     resize: 'none', lineHeight: 1.6,
                     direction: field.rtl === true ? 'rtl' : 'ltr',
                     textAlign: field.rtl === true ? 'right' : 'left',
@@ -444,7 +452,7 @@ function SectionCard({
                   value={val} placeholder={field.placeholder}
                   onChange={e => onChangeField(field.key, e.target.value)}
                   style={{
-                    borderColor: overMax ? 'rgba(231,76,60,.5)' : changed ? 'rgba(206, 241, 123,.35)' : undefined,
+                    borderColor: overMax ? 'rgba(231,76,60,.5)' : changed ? 'rgba(8, 71, 52,.35)' : undefined,
                     direction: field.rtl === true ? 'rtl' : 'ltr',
                     textAlign: field.rtl === true ? 'right' : 'left',
                     fontFamily: field.rtl === true ? 'var(--font-sans, sans-serif)' : 'ui-monospace, monospace',
@@ -505,7 +513,7 @@ function ContactEditor({
         {/* Column headers */}
         <div style={{ display: 'grid', gridTemplateColumns: '16px 1fr 1fr 100px 72px 60px 52px', gap: 8, alignItems: 'center', paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
           {['', 'Label', 'URL / href', 'Icon', 'Primary', 'Enabled', ''].map((h, i) => (
-            <span key={i} style={{ ...mono, fontSize: 7, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{h}</span>
+            <span key={i} style={{ ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none', color: 'var(--muted)' }}>{h}</span>
           ))}
         </div>
 
@@ -514,13 +522,13 @@ function ContactEditor({
             display: 'grid', gridTemplateColumns: '16px 1fr 1fr 100px 72px 60px 52px',
             gap: 8, alignItems: 'center',
             padding: '10px 12px', borderRadius: 6,
-            background: item.primary ? 'rgba(206, 241, 123,.05)' : 'transparent',
-            border: `1px solid ${item.primary ? 'rgba(206, 241, 123,.18)' : 'var(--border)'}`,
+            background: item.primary ? 'rgba(8, 71, 52,.05)' : 'transparent',
+            border: `1px solid ${item.primary ? 'rgba(8, 71, 52,.18)' : 'var(--border)'}`,
           }}>
             {/* Order handle */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <button onClick={() => moveUp(idx)} title="Move up" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 9, lineHeight: 1 }}>▲</button>
-              <button onClick={() => moveDown(idx)} title="Move down" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 9, lineHeight: 1 }}>▼</button>
+              <button onClick={() => moveUp(idx)} title="Move up" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 13, lineHeight: 1 }}>▲</button>
+              <button onClick={() => moveDown(idx)} title="Move down" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 13, lineHeight: 1 }}>▼</button>
             </div>
 
             {/* Label */}
@@ -528,7 +536,7 @@ function ContactEditor({
               value={item.label}
               placeholder="Label"
               onChange={e => update(item.id, { label: e.target.value })}
-              style={adm_input({ fontSize: 9 })}
+              style={adm_input({ fontSize: 13 })}
             />
 
             {/* Href */}
@@ -536,7 +544,7 @@ function ContactEditor({
               value={item.href}
               placeholder="mailto: / https:// / tel:"
               onChange={e => update(item.id, { href: e.target.value })}
-              style={adm_input({ fontSize: 9 })}
+              style={adm_input({ fontSize: 13 })}
             />
 
             {/* Icon */}
@@ -553,7 +561,7 @@ function ContactEditor({
             {/* Primary toggle */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               <Toggle checked={item.primary} onChange={v => update(item.id, { primary: v })} />
-              <span style={{ ...mono, fontSize: 7, color: item.primary ? 'var(--accent)' : 'var(--muted)' }}>
+              <span style={{ ...mono, fontSize: 13, color: item.primary ? 'var(--accent)' : 'var(--muted)' }}>
                 {item.primary ? 'Featured' : 'Secondary'}
               </span>
             </div>
@@ -577,9 +585,9 @@ function ContactEditor({
         <button
           onClick={addItem}
           style={{
-            ...mono, fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase',
+            ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none',
             padding: '8px 16px', background: 'transparent', color: 'var(--accent)',
-            border: '1px dashed rgba(206, 241, 123,.35)', borderRadius: 4, cursor: 'pointer',
+            border: '1px dashed rgba(8, 71, 52,.35)', borderRadius: 4, cursor: 'pointer',
             transition: 'border-color .2s', alignSelf: 'flex-start',
           }}
         >
@@ -634,7 +642,7 @@ function SocialEditor({
         {/* Column headers */}
         <div style={{ display: 'grid', gridTemplateColumns: '16px 80px 1fr 110px 90px 52px', gap: 8, alignItems: 'center', paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
           {['', 'Icon', 'URL', 'Label', 'Show as', ''].map((h, i) => (
-            <span key={i} style={{ ...mono, fontSize: 7, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{h}</span>
+            <span key={i} style={{ ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none', color: 'var(--muted)' }}>{h}</span>
           ))}
         </div>
 
@@ -649,8 +657,8 @@ function SocialEditor({
           }}>
             {/* Order handle */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <button onClick={() => moveUp(idx)} title="Move up" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 9, lineHeight: 1 }}>▲</button>
-              <button onClick={() => moveDown(idx)} title="Move down" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 9, lineHeight: 1 }}>▼</button>
+              <button onClick={() => moveUp(idx)} title="Move up" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 13, lineHeight: 1 }}>▲</button>
+              <button onClick={() => moveDown(idx)} title="Move down" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 13, lineHeight: 1 }}>▼</button>
             </div>
 
             {/* Icon */}
@@ -669,7 +677,7 @@ function SocialEditor({
               value={item.href}
               placeholder="https://..."
               onChange={e => update(item.id, { href: e.target.value })}
-              style={adm_input({ fontSize: 9 })}
+              style={adm_input({ fontSize: 13 })}
             />
 
             {/* Label */}
@@ -677,7 +685,7 @@ function SocialEditor({
               value={item.label}
               placeholder="Display name"
               onChange={e => update(item.id, { label: e.target.value })}
-              style={adm_input({ fontSize: 9 })}
+              style={adm_input({ fontSize: 13 })}
             />
 
             {/* Display mode */}
@@ -708,9 +716,9 @@ function SocialEditor({
         <button
           onClick={addItem}
           style={{
-            ...mono, fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase',
+            ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none',
             padding: '8px 16px', background: 'transparent', color: 'var(--accent)',
-            border: '1px dashed rgba(206, 241, 123,.35)', borderRadius: 4, cursor: 'pointer',
+            border: '1px dashed rgba(8, 71, 52,.35)', borderRadius: 4, cursor: 'pointer',
             alignSelf: 'flex-start',
           }}
         >
@@ -839,43 +847,25 @@ export default function SettingsPage() {
       {/* Page header */}
       <div className="settings-page-header">
         <div style={{ minWidth: 0 }}>
-          <h1 className="adm-page-title" style={{ marginBottom: 5 }}>Site Settings</h1>
-          <p style={{ ...mono, fontSize: 9, color: 'var(--muted)', letterSpacing: '.06em', lineHeight: 1.7 }}>
-            Changes are live immediately on the next page request. No deploy needed.
+          <h1 className="ui-page__title" style={{ marginBottom: 5 }}>Settings</h1>
+          <p style={{ ...mono, fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', lineHeight: 1.7 }}>
+            Company details, contact buttons and social links shown across nous.qa. Homepage words are under Page text.
           </p>
         </div>
         <a
-          href={process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3002'}
+          href={process.env.NEXT_PUBLIC_SITE_URL ?? 'https://nous.qa'}
           target="_blank" rel="noreferrer"
           className="adm-action-btn"
           style={{
-            ...mono, fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase',
+            ...mono, fontSize: 13, letterSpacing: 'normal', textTransform: 'none',
             padding: '9px 18px', background: 'transparent', color: 'var(--accent)',
-            border: '1px solid rgba(206, 241, 123,.3)', borderRadius: 4,
+            border: '1px solid rgba(8, 71, 52,.3)', borderRadius: 4,
             whiteSpace: 'nowrap', textDecoration: 'none', flexShrink: 0,
             display: 'inline-flex', alignItems: 'center', minHeight: 36,
           }}
         >
-          Preview Site
+          View website
         </a>
-      </div>
-
-      <div style={{
-        ...mono,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        marginBottom: 14, padding: '12px 14px', borderRadius: 8,
-        background: 'var(--surface)', border: '1px solid var(--border)',
-      }}>
-        <div>
-          <div style={{ fontSize: 9, color: 'var(--text)', letterSpacing: '.12em', textTransform: 'uppercase', marginBottom: 4 }}>Arabic homepage coverage</div>
-          <div style={{ fontSize: 9, color: 'var(--muted)', lineHeight: 1.5 }}>Every Arabic editorial field is tracked across the complete homepage journey.</div>
-        </div>
-        {(() => {
-          const requiredArabic = SECTIONS.flatMap(section => section.fields.map(field => field.key)).filter(key => key.endsWith('_ar'))
-          const translated = requiredArabic.filter(key => Boolean(values[key]?.trim())).length
-          const complete = translated === requiredArabic.length
-          return <span style={{ fontSize: 9, color: complete ? 'var(--accent)' : '#f3c969', border: `1px solid ${complete ? 'rgba(206,241,123,.3)' : 'rgba(243,201,105,.35)'}`, borderRadius: 50, padding: '5px 10px', whiteSpace: 'nowrap' }}>AR {translated}/{requiredArabic.length}</span>
-        })()}
       </div>
 
       {/* Section cards */}
@@ -934,13 +924,7 @@ export default function SettingsPage() {
         .settings-field { display: flex; flex-direction: column; gap: 0; }
         .settings-field--full { grid-column: 1 / -1; }
 
-        input, select, textarea {
-          width: 100%; background: var(--bg); border: 1px solid var(--border);
-          border-radius: 4; padding: 7px 10px; color: var(--text);
-          font-family: ui-monospace, monospace; font-size: 10px; outline: none;
-          box-sizing: border-box; transition: border-color .2s;
-        }
-        input:focus, select:focus, textarea:focus { border-color: rgba(206, 241, 123,.5); }
+
       `}</style>
     </div>
   )
