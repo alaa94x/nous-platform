@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { money } from '@/lib/balances'
 import styles from './operations.module.css'
 
 type Tab = 'projects' | 'customers' | 'vendors' | 'reminders'
 type Customer = { id: string; display_name: string; email: string | null; phone: string | null; payment_terms_days: number }
 type Project = { id: string; customer_id: string; name: string; status: string; record_origin: string; target_end_date: string | null; customer?: { display_name: string } | null }
-type Vendor = { id: string; display_name: string; kind: string; email: string | null; phone: string | null }
+type Vendor = { id: string; display_name: string; kind: string; email: string | null; phone: string | null; notes: string | null; active: boolean }
 type Reminder = { id: string; title: string; reminder_type: string; due_at: string; status: string }
+type Ledger = Record<string, { owed: Record<string, number>; paid: Record<string, number> }>
 type Destination = { id: string; name: string; destination_id: string; enabled: boolean }
 
 const EMPTY_CUSTOMER = { display_name: '', email: '', phone: '', payment_terms_days: 0 }
@@ -26,23 +28,44 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [destinations, setDestinations] = useState<Destination[]>([])
+  const [ledger, setLedger] = useState<Ledger>({})
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [customerForm, setCustomerForm] = useState(EMPTY_CUSTOMER)
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT)
   const [vendorForm, setVendorForm] = useState(EMPTY_VENDOR)
+  const [vendorId, setVendorId] = useState<string | null>(null)
   const [reminderForm, setReminderForm] = useState(EMPTY_REMINDER)
   const [telegramForm, setTelegramForm] = useState({ name: 'Nous reminders', destination_id: '' })
 
   const load = useCallback(async () => {
-    const [customerResult, projectResult, vendorResult, reminderResult, destinationResult] = await Promise.all([
+    const [customerResult, projectResult, vendorResult, reminderResult, destinationResult, costResult, outResult] = await Promise.all([
       supabase.from('customers').select('id,display_name,email,phone,payment_terms_days').order('display_name'),
       supabase.from('client_projects').select('id,customer_id,name,status,record_origin,target_end_date,customer:customers(display_name)').order('created_at', { ascending: false }),
-      supabase.from('vendors').select('id,display_name,kind,email,phone').order('display_name'),
+      supabase.from('vendors').select('id,display_name,kind,email,phone,notes,active').order('display_name'),
       supabase.from('reminders').select('id,title,reminder_type,due_at,status').order('due_at', { ascending: true }),
       supabase.from('notification_destinations').select('id,name,destination_id,enabled').order('created_at'),
+      supabase.from('project_costs').select('id,vendor_id,total_minor,status,currency').not('vendor_id', 'is', null),
+      supabase.from('outgoing_payments').select('vendor_id,amount_minor,currency,status,outgoing_payment_allocations(project_cost_id,amount_minor)').eq('status', 'confirmed'),
     ])
+    // What each partner has been paid, and what is still owed to them, per currency.
+    const next: Ledger = {}
+    const add = (vid: string, k: 'owed' | 'paid', cur: string, n: number) => {
+      const row = next[vid] ??= { owed: {}, paid: {} }
+      row[k][cur] = (row[k][cur] ?? 0) + n
+    }
+    const allocated: Record<string, number> = {}
+    for (const p of (outResult.data ?? []) as { vendor_id: string | null; amount_minor: number; currency: string; outgoing_payment_allocations: { project_cost_id: string; amount_minor: number }[] }[]) {
+      if (p.vendor_id) add(p.vendor_id, 'paid', p.currency, Number(p.amount_minor))
+      for (const a of p.outgoing_payment_allocations ?? []) allocated[a.project_cost_id] = (allocated[a.project_cost_id] ?? 0) + Number(a.amount_minor)
+    }
+    for (const c of (costResult.data ?? []) as { id: string; vendor_id: string; total_minor: number; status: string; currency: string }[]) {
+      if (['draft', 'void', 'paid'].includes(c.status)) continue
+      const left = Number(c.total_minor) - (allocated[c.id] ?? 0)
+      if (left > 0) add(c.vendor_id, 'owed', c.currency, left)
+    }
+    setLedger(next)
     setCustomers((customerResult.data ?? []) as Customer[])
     setProjects((projectResult.data ?? []) as unknown as Project[])
     setVendors((vendorResult.data ?? []) as Vendor[])
@@ -51,7 +74,7 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
   }, [])
 
   useEffect(() => { void load() }, [load])
-  useEffect(() => { setShowForm(false); setError('') }, [tab])
+  useEffect(() => { setShowForm(false); setError(''); setVendorId(null) }, [tab])
 
   const counts = useMemo(() => ({ projects: projects.length, customers: customers.length, vendors: vendors.length, reminders: reminders.length }), [projects, customers, vendors, reminders])
 
@@ -88,15 +111,18 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
       }
       if (tab === 'vendors') {
         if (!vendorForm.display_name.trim()) throw new Error('Vendor or freelancer name is required.')
-        const { error: saveError } = await supabase.from('vendors').insert({
+        const row = {
           ...vendorForm,
           display_name: vendorForm.display_name.trim(),
           email: vendorForm.email || null,
           phone: vendorForm.phone || null,
           notes: vendorForm.notes || null,
-        })
+        }
+        const { error: saveError } = vendorId
+          ? await supabase.from('vendors').update(row).eq('id', vendorId)
+          : await supabase.from('vendors').insert(row)
         if (saveError) throw saveError
-        setVendorForm(EMPTY_VENDOR)
+        setVendorForm(EMPTY_VENDOR); setVendorId(null)
       }
       if (tab === 'reminders') {
         if (!reminderForm.title.trim() || !reminderForm.due_at) throw new Error('Reminder title and due time are required.')
@@ -121,6 +147,36 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
     }
   }
 
+  const editVendor = (v: Vendor) => {
+    setVendorForm({ display_name: v.display_name, kind: v.kind, email: v.email ?? '', phone: v.phone ?? '', notes: v.notes ?? '' })
+    setVendorId(v.id); setError(''); setShowForm(true)
+  }
+  const closeForm = () => { setShowForm(false); setVendorId(null); setVendorForm(EMPTY_VENDOR); setError('') }
+  const setVendorActive = async (active: boolean) => {
+    if (!vendorId) return
+    const { error: e } = await supabase.from('vendors').update({ active }).eq('id', vendorId)
+    if (e) { setError(e.message); return }
+    closeForm(); await load()
+  }
+  const deleteVendor = async () => {
+    if (!vendorId || !window.confirm(`Delete ${vendorForm.display_name}? This cannot be undone.`)) return
+    const { error: e } = await supabase.from('vendors').delete().eq('id', vendorId)
+    if (e) { setError(e.code === '23503' ? 'This partner is linked to costs or payments. Hide them instead.' : e.message); return }
+    closeForm(); await load()
+  }
+  const setDestination = async (id: string, enabled: boolean) => {
+    const { error: e } = await supabase.from('notification_destinations').update({ enabled }).eq('id', id)
+    if (e) { setError(e.message); return }
+    await load()
+  }
+  const removeDestination = async (id: string) => {
+    if (!window.confirm('Disconnect this Telegram chat? Reminders will stop being sent there.')) return
+    const { error: e } = await supabase.from('notification_destinations').delete().eq('id', id)
+    if (e) { setError(e.message); return }
+    await load()
+  }
+  const vendorActive = vendors.find(v => v.id === vendorId)?.active !== false
+
   const noun = tab === 'projects' ? 'project' : tab === 'customers' ? 'customer' : tab === 'vendors' ? 'vendor' : 'reminder'
 
   const saveTelegram = async () => {
@@ -137,7 +193,7 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
     <div className={styles.page}>
       <header className={styles.header}>
         {!embedded && <div><h1>Operations</h1><p>Customers, projects, collaborators and due dates in one place.</p></div>}
-        <button className={styles.primary} onClick={() => setShowForm(value => !value)}>{showForm ? 'Close' : `Add ${noun === 'vendor' ? 'partner' : noun}`}</button>
+        <button className={styles.primary} onClick={() => showForm ? closeForm() : setShowForm(true)}>{showForm ? 'Close' : `Add ${noun === 'vendor' ? 'partner' : noun}`}</button>
       </header>
 
       {!embedded && <div className={styles.tabs} aria-label="Operations sections">
@@ -146,7 +202,7 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
         ))}
       </div>}
 
-      {tab === 'reminders' && <section className={styles.panel}><div className={styles.panelHead}><strong>Telegram delivery</strong><span>{destinations.some(item => item.enabled) ? 'Connected' : 'Not connected'}</span></div>{destinations.length > 0 ? <div className={styles.list}>{destinations.map(item => <div className={styles.row} key={item.id}><div><strong>{item.name}</strong></div><div><p>Chat ID · {item.destination_id}</p></div><span className={styles.badge}>{item.enabled ? 'Enabled' : 'Disabled'}</span></div>)}</div> : <div className={styles.form}>{error && <p className={styles.message}>{error}</p>}<div className={styles.grid2}><Field label="Connection name"><input value={telegramForm.name} onChange={event => setTelegramForm(current => ({ ...current, name: event.target.value }))} /></Field><Field label="Telegram chat ID"><input value={telegramForm.destination_id} onChange={event => setTelegramForm(current => ({ ...current, destination_id: event.target.value }))} placeholder="Example: 123456789" /></Field></div><div className={styles.actions}><button className={styles.primary} onClick={() => void saveTelegram()}>Connect Telegram</button></div></div>}</section>}
+      {tab === 'reminders' && <section className={styles.panel}><div className={styles.panelHead}><strong>Telegram delivery</strong><span>{destinations.some(item => item.enabled) ? 'Connected' : 'Not connected'}</span></div>{destinations.length > 0 ? <div className={styles.list}>{error && <p className={styles.message}>{error}</p>}{destinations.map(item => <div className={styles.row} key={item.id}><div><strong>{item.name}</strong></div><div><p>Chat ID {item.destination_id}</p></div><span className={styles.actions} style={{ justifySelf: 'end' }}><button className={styles.secondary} onClick={() => void setDestination(item.id, !item.enabled)}>{item.enabled ? 'Pause' : 'Resume'}</button><button className={styles.secondary} onClick={() => void removeDestination(item.id)}>Disconnect</button></span></div>)}</div> : <div className={styles.form}>{error && <p className={styles.message}>{error}</p>}<div className={styles.grid2}><Field label="Connection name"><input value={telegramForm.name} onChange={event => setTelegramForm(current => ({ ...current, name: event.target.value }))} /></Field><Field label="Telegram chat ID"><input value={telegramForm.destination_id} onChange={event => setTelegramForm(current => ({ ...current, destination_id: event.target.value }))} placeholder="Example: 123456789" /></Field></div><div className={styles.actions}><button className={styles.primary} onClick={() => void saveTelegram()}>Connect Telegram</button></div></div>}</section>}
 
       <section className={styles.panel}>
         <div className={styles.panelHead}><strong>{tab === 'vendors' ? 'Partners' : tab === 'customers' ? 'Clients' : `${tab[0]?.toUpperCase()}${tab.slice(1)}`}</strong><span>{counts[tab]} total</span></div>
@@ -156,9 +212,9 @@ export default function OperationsView({ initialTab = 'projects', embedded = fal
           {tab === 'projects' && <ProjectForm value={projectForm} customers={customers} onChange={patch => setProjectForm(current => ({ ...current, ...patch }))} />}
           {tab === 'vendors' && <VendorForm value={vendorForm} onChange={patch => setVendorForm(current => ({ ...current, ...patch }))} />}
           {tab === 'reminders' && <ReminderForm value={reminderForm} onChange={patch => setReminderForm(current => ({ ...current, ...patch }))} />}
-          <div className={styles.actions}><button className={styles.secondary} onClick={() => setShowForm(false)}>Cancel</button><button className={styles.primary} disabled={saving} onClick={save}>{saving ? 'Saving…' : `Save ${noun === 'vendor' ? 'partner' : noun}`}</button></div>
+          <div className={styles.actions}>{vendorId && <><button className={styles.secondary} onClick={() => void setVendorActive(!vendorActive)}>{vendorActive ? 'Hide partner' : 'Show partner'}</button><button className={styles.danger} onClick={() => void deleteVendor()}>Delete</button></>}<button className={styles.secondary} onClick={closeForm}>Cancel</button><button className={styles.primary} disabled={saving} onClick={save}>{saving ? 'Saving…' : `Save ${noun === 'vendor' ? 'partner' : noun}`}</button></div>
         </div>}
-        <RecordList tab={tab} customers={customers} projects={projects} vendors={vendors} reminders={reminders} />
+        <RecordList tab={tab} customers={customers} projects={projects} vendors={vendors} reminders={reminders} onVendor={editVendor} ledger={ledger} />
       </section>
     </div>
   )
@@ -178,8 +234,15 @@ function ReminderForm({ value, onChange }: { value: typeof EMPTY_REMINDER; onCha
   return <><div className={styles.grid2}><Field label="Reminder type"><select value={value.reminder_type} onChange={e => onChange({ reminder_type: e.target.value })}><option value="client_payment_due">Client payment due</option><option value="vendor_payment_due">Freelancer payment due</option><option value="meeting">Meeting</option><option value="document_send">Send document</option><option value="document_follow_up">Document follow-up</option><option value="custom">Custom</option></select></Field><Field label="Due date and time"><input type="datetime-local" value={value.due_at} onChange={e => onChange({ due_at: e.target.value })} /></Field></div><Field label="Title"><input value={value.title} onChange={e => onChange({ title: e.target.value })} /></Field><Field label="Details"><textarea value={value.details} onChange={e => onChange({ details: e.target.value })} /></Field><Field label="Notify before"><select value={value.lead_hours} onChange={e => onChange({ lead_hours: Number(e.target.value) })}><option value={1}>1 hour</option><option value={24}>1 day</option><option value={72}>3 days</option><option value={168}>7 days</option></select></Field></>
 }
 
-function RecordList({ tab, customers, projects, vendors, reminders }: { tab: Tab; customers: Customer[]; projects: Project[]; vendors: Vendor[]; reminders: Reminder[] }) {
-  const rows = tab === 'customers' ? customers.map(item => ({ id:item.id, title:item.display_name, detail:item.email || item.phone || 'No contact details', meta:`${item.payment_terms_days} day terms` })) : tab === 'projects' ? projects.map(item => ({ id:item.id, title:item.name, detail:item.customer?.display_name || 'Customer', meta:item.record_origin === 'historical_manual' ? 'Historical' : item.status })) : tab === 'vendors' ? vendors.map(item => ({ id:item.id, title:item.display_name, detail:item.email || item.phone || 'No contact details', meta:item.kind })) : reminders.map(item => ({ id:item.id, title:item.title, detail:new Date(item.due_at).toLocaleString('en-QA'), meta:item.status }))
+const sums = (m: Record<string, number> | undefined) => Object.entries(m ?? {}).filter(([, n]) => n > 0).map(([c, n]) => money(n, c)).join(' + ')
+function partnerDetail(item: Vendor, l: Ledger) {
+  const owed = sums(l[item.id]?.owed), paid = sums(l[item.id]?.paid)
+  if (owed || paid) return [owed && `Owed ${owed}`, paid && `paid ${paid}`].filter(Boolean).join(', ')
+  return item.email || item.phone || 'No contact details'
+}
+function RecordList({ tab, customers, projects, vendors, reminders, onVendor, ledger }: { tab: Tab; customers: Customer[]; projects: Project[]; vendors: Vendor[]; reminders: Reminder[]; onVendor: (v: Vendor) => void; ledger: Ledger }) {
+  const rows = tab === 'customers' ? customers.map(item => ({ id:item.id, title:item.display_name, detail:item.email || item.phone || 'No contact details', meta:`${item.payment_terms_days} day terms` })) : tab === 'projects' ? projects.map(item => ({ id:item.id, title:item.name, detail:item.customer?.display_name || 'Customer', meta:item.record_origin === 'historical_manual' ? 'Historical' : item.status })) : tab === 'vendors' ? vendors.map(item => ({ id:item.id, title:item.display_name, detail:partnerDetail(item, ledger), meta:item.active ? item.kind : 'Hidden' })) : reminders.map(item => ({ id:item.id, title:item.title, detail:new Date(item.due_at).toLocaleString('en-QA'), meta:item.status }))
   if (rows.length === 0) return <div className={styles.empty}>No {tab} yet.</div>
-  return <div className={styles.list}>{rows.map(row => <div className={styles.row} key={row.id}><div><strong>{row.title}</strong></div><div><p>{row.detail}</p></div><span className={styles.badge}>{row.meta}</span></div>)}</div>
+  const open = (id: string) => { const v = tab === 'vendors' ? vendors.find(x => x.id === id) : undefined; if (v) onVendor(v) }
+  return <div className={styles.list}>{rows.map(row => <div className={styles.row} key={row.id} {...(tab === 'vendors' ? { role: 'button', tabIndex: 0, style: { cursor: 'pointer' }, title: 'Edit partner', onClick: () => open(row.id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') open(row.id) } } : {})}><div><strong>{row.title}</strong></div><div><p>{row.detail}</p></div><span className={styles.badge}>{row.meta}</span></div>)}</div>
 }

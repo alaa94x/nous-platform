@@ -34,3 +34,4 @@ button.pj-ms__main:hover strong { color: var(--accent); }
   .pj-money .ui-stat + .ui-stat { border-left: 0; border-top: 1px solid var(--border); }
   .pj-progress { flex-wrap: wrap; }
 }
+.pj-void { opacity: .55; }
