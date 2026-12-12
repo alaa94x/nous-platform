@@ -1,4 +1,5 @@
 import { getAdminClient } from './supabase'
+import { countryName, getReport, groupSources, n, pageLabel } from './web-insights'
 
 /* Everything the Today screen needs, gathered in one pass on the server.
    Each query fails soft: a missing table returns empty data, never a crash. */
@@ -20,7 +21,7 @@ export type Attention = {
 export type TodayData = {
   attention: Attention[]
   money: { owed: number; overdue: number; overdueCount: number; paidThisMonth: number; paidLastMonth: number; quotesOpen: number; quotesOpenCount: number; currency: string; hasData: boolean }
-  web: { visitors: number; visitorsPrev: number; started: number; sent: number; sentPrev: number; topService: string | null; topCountry: string | null; topPage: string | null }
+  web: { ready: boolean; visitors: number; visitorsPrev: number; sessions: number; sent: number; talks: number; converted: number; topService: string | null; topSource: string | null; topSourceNote: string | null; topCountry: string | null; topPage: string | null }
   leads: { newCount: number; weekCount: number }
   activity: { id: string; text: string; at: string }[]
 }
@@ -50,9 +51,10 @@ export async function getToday(): Promise<TodayData> {
     db.from('documents').select('id,kind,status,document_number,due_date,valid_until,issue_date,currency,current_revision_id,customer:customers(display_name)').or(`and(kind.eq.invoice,status.in.(${OPEN_INVOICE.join(',')})),and(kind.eq.quotation,status.in.(${OPEN_QUOTE.join(',')}))`),
     db.from('customer_payments').select('amount_minor,payment_date,currency').eq('status', 'confirmed').gte('payment_date', lastMonthStart),
     db.from('reminders').select('id,title,due_at,status,snoozed_until,document_id,client_project_id,customer_id').in('status', ['scheduled', 'snoozed']).lte('due_at', weekAhead).order('due_at').limit(30),
-    db.from('analytics_events').select('event,session_id,country,path,created_at').gte('created_at', twoWeeks).limit(20000),
+    getReport(db, new Date(week), now),
     db.from('activity_log').select('id,action,entity_type,metadata,created_at').order('created_at', { ascending: false }).limit(8),
     db.from('project_milestones').select('id,title,amount_minor,due_date,status,client_project_id,client_projects(name,currency,status)').in('status', ['upcoming', 'ready']).is('invoice_document_id', null),
+    getReport(db, new Date(twoWeeks), new Date(week)),
   ])
 
   type Lead = { id: string; name: string; services: string[] | null; created_at: string }
@@ -60,7 +62,6 @@ export async function getToday(): Promise<TodayData> {
   type Pay = { amount_minor: number; payment_date: string; currency: string }
   type Rem = { id: string; title: string; due_at: string; status: string; snoozed_until?: string | null; document_id?: string | null; client_project_id?: string | null; customer_id?: string | null }
   type Ms = { id: string; title: string; amount_minor: number; due_date: string | null; status: string; client_project_id: string; client_projects: { name: string; currency: string; status: string } | null }
-  type Ev = { event: string; session_id: string | null; country: string | null; path: string | null; created_at: string }
   type Act = { id: string; action: string; entity_type: string; metadata: Record<string, unknown> | null; created_at: string }
 
   // A null deleted_at column may not exist on older databases: retry without it.
@@ -77,7 +78,8 @@ export async function getToday(): Promise<TodayData> {
   const docs = settled<Doc[]>(results[2] as PromiseSettledResult<{ data: Doc[] | null }>) as Doc[]
   const pays = settled<Pay[]>(results[3] as PromiseSettledResult<{ data: Pay[] | null }>) as Pay[]
   const rems = settled<Rem[]>(results[4] as PromiseSettledResult<{ data: Rem[] | null }>) as Rem[]
-  const events = settled<Ev[]>(results[5] as PromiseSettledResult<{ data: Ev[] | null }>) as Ev[]
+  const report = results[5].status === 'fulfilled' ? (results[5].value as Awaited<ReturnType<typeof getReport>>).report : null
+  const prevReport = results[8].status === 'fulfilled' ? (results[8].value as Awaited<ReturnType<typeof getReport>>).report : null
   const acts = settled<Act[]>(results[6] as PromiseSettledResult<{ data: Act[] | null }>) as Act[]
   const milestones = settled<Ms[]>(results[7] as PromiseSettledResult<{ data: Ms[] | null }>) as Ms[]
 
@@ -189,15 +191,13 @@ export async function getToday(): Promise<TodayData> {
   }
 
   // Website: this week vs the week before.
-  const thisWeek = events.filter(e => e.created_at >= week)
-  const prevWeek = events.filter(e => e.created_at < week)
-  const sessions = (list: Ev[]) => new Set(list.filter(e => e.event === 'page_view').map(e => e.session_id ?? e.created_at)).size
-  const count = (list: Ev[], name: string) => list.filter(e => e.event === name).length
   const top = (vals: (string | null | undefined)[]) => {
     const m = new Map<string, number>()
     for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1)
     return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
   }
+  const bestSource = report ? groupSources(report.sources)[0] ?? null : null
+  const topCountryCode = report ? Object.entries(report.audience.countries).sort((a, b) => n(b[1]) - n(a[1]))[0]?.[0] ?? null : null
   const weekLeads = recent.filter(l => l.created_at >= week)
 
   const activity = acts.map(a => ({
@@ -214,13 +214,17 @@ export async function getToday(): Promise<TodayData> {
       hasData: docs.length > 0 || pays.length > 0,
     },
     web: {
-      visitors: sessions(thisWeek), visitorsPrev: sessions(prevWeek),
-      started: count(thisWeek, 'contact_form_started'),
-      sent: count(thisWeek, 'contact_form_submitted') || weekLeads.length,
-      sentPrev: count(prevWeek, 'contact_form_submitted'),
+      ready: !!report,
+      visitors: n(report?.totals.visitors), visitorsPrev: n(prevReport?.totals.visitors),
+      sessions: n(report?.totals.sessions),
+      sent: report ? n(report.totals.briefs) : weekLeads.length,
+      talks: n(report?.totals.click_sessions),
+      converted: n(report?.totals.converted),
       topService: top(weekLeads.flatMap(l => l.services ?? [])) ?? top(recent.flatMap(l => l.services ?? [])),
-      topCountry: top(thisWeek.filter(e => e.event === 'page_view').map(e => e.country)),
-      topPage: top(thisWeek.filter(e => e.event === 'page_view').map(e => e.path)),
+      topSource: bestSource && bestSource.briefs + bestSource.clicks > 0 ? bestSource.label : null,
+      topSourceNote: bestSource && bestSource.briefs + bestSource.clicks > 0 ? `${bestSource.briefs + bestSource.clicks} of ${bestSource.sessions} visits got in touch` : null,
+      topCountry: topCountryCode ? countryName(topCountryCode) : null,
+      topPage: report?.pages[0] ? pageLabel(report.pages[0].path).label : null,
     },
     leads: { newCount: newLeads.length, weekCount: weekLeads.length },
     activity,

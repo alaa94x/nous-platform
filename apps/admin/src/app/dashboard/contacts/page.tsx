@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react'
 import { supabase } from '@/lib/supabase'
 import { Badge, Button, EmptyState, Page, SearchInput, Skeleton, Tabs, timeAgo, formatDate, useUI } from '@/components/ui'
+import LeadJourney from './LeadJourney'
 import './leads.css'
 
 type Status = 'new' | 'in_review' | 'closed'
@@ -261,6 +262,8 @@ export default function LeadsPage() {
               <h3>Their message</h3>
               {selected.message ? <p dir="auto">{selected.message}</p> : <p className="lead__none">No message was added.</p>}
             </section>
+
+            <LeadJourney id={selected.id} />
 
             <section className="lead__next">
               <h3>Next step</h3>
