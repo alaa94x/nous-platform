@@ -21,6 +21,16 @@ const schema = z.object({
   phone:    z.string().max(30).trim().optional(),
   services: z.array(z.string().max(80)).min(1).max(10),
   message:  z.string().max(2000).trim().optional(),
+  // Where the visitor came from (anonymous, set by lib/analytics). Never required.
+  attribution: z.object({
+    session_id:   z.string().max(64).optional(),
+    visitor_id:   z.string().max(64).optional(),
+    referrer:     z.string().max(500).nullable().optional(),
+    landing_path: z.string().max(300).optional(),
+    utm_source:   z.string().max(100).optional(),
+    utm_medium:   z.string().max(100).optional(),
+    utm_campaign: z.string().max(100).optional(),
+  }).optional().catch(undefined),
 })
 
 export async function POST(req: NextRequest) {
@@ -41,7 +51,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const { name, email, phone, services, message } = parsed.data
+  const { name, email, phone, services, message, attribution } = parsed.data
 
   const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   // Public form submission — the anon key is sufficient (see the
@@ -56,14 +66,26 @@ export async function POST(req: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false },
     })
 
-    const { error } = await supabase.from('contacts').insert({
+    const lead = {
       name,
       email,
       phone:    phone ?? null,
       services,
       message:  message ?? null,
       status:   'new' as const,
-    })
+    }
+    const source = attribution ? {
+      session_id:   attribution.session_id ?? null,
+      visitor_id:   attribution.visitor_id ?? null,
+      referrer:     attribution.referrer ?? null,
+      landing_path: attribution.landing_path ?? null,
+      utm_source:   attribution.utm_source ?? null,
+      utm_medium:   attribution.utm_medium ?? null,
+      utm_campaign: attribution.utm_campaign ?? null,
+    } : {}
+    let { error } = await supabase.from('contacts').insert({ ...lead, ...source })
+    // Before migration 021 adds the attribution columns, save the brief without them.
+    if (error && attribution) ({ error } = await supabase.from('contacts').insert(lead))
 
     if (error) {
       console.error('[contact] supabase insert error:', error)

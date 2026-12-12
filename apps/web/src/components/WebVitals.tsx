@@ -1,22 +1,20 @@
 'use client'
 
 import { useReportWebVitals } from 'next/web-vitals'
+import { track } from '@/lib/analytics'
+
+// Only the three Core Web Vitals, tied to the page and session they came from.
+const KEEP = new Set(['LCP', 'INP', 'CLS'])
 
 export default function WebVitals() {
   useReportWebVitals(metric => {
-    // Send to our own analytics table
-    navigator.sendBeacon(
-      '/api/track',
-      JSON.stringify({
-        event: 'web_vital',
-        metadata: {
-          name:   metric.name,
-          value:  Math.round(metric.value),
-          rating: metric.rating,
-          id:     metric.id,
-        },
-      }),
-    )
+    if (!KEEP.has(metric.name)) return
+    track('web_vital', {
+      name: metric.name,
+      // CLS is a unitless score: keep 3 decimals by storing it x1000.
+      value: Math.round(metric.name === 'CLS' ? metric.value * 1000 : metric.value),
+      rating: metric.rating,
+    }, { beacon: true })
   })
   return null
 }

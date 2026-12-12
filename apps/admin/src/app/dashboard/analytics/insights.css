@@ -26,3 +26,45 @@
 .ins-table td, .ins-table th { padding: 4px 16px 4px 0; text-align: left; }
 .today__link { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--accent); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .ins-col__bar { transition: none; } }
+
+/* Headline numbers */
+.ins-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.ins-stats .ui-stat + .ui-stat { border-left: 1px solid var(--border); }
+@media (max-width: 520px) { .ins-stats .ui-stat + .ui-stat { border-left: 0; border-top: 1px solid var(--border); } }
+
+/* What stands out */
+.ins-notes { list-style: none; display: grid; gap: 10px; }
+.ins-note { position: relative; padding: 10px 14px 10px 16px; border-radius: 10px; background: var(--surface2); color: var(--text); font-size: 14.5px; line-height: 1.5; max-width: 90ch; }
+.ins-note::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--muted); }
+.ins-note--ok::before { background: var(--ok); }
+.ins-note--warn::before { background: var(--warn); }
+.ins-note--danger::before { background: var(--danger); }
+
+/* Per-day chart: share of people who got in touch */
+.ins-col__bar { position: relative; overflow: hidden; }
+.ins-col__mark { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pine-800); }
+.ins-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.ins-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+.ins-key--mark { background: var(--pine-800); margin-left: 10px; }
+
+/* Tables */
+.ins-scroll { overflow-x: auto; }
+.ins-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ins-tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 0 12px 8px 0; white-space: nowrap; }
+.ins-tbl td { padding: 9px 12px 9px 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; vertical-align: top; }
+.ins-tbl th:not(:first-child), .ins-tbl td:not(:first-child) { text-align: right; }
+.ins-tbl td small { display: block; color: var(--muted); font-size: 12.5px; }
+.ins-tbl td:not(:first-child) small { display: inline; margin-left: 4px; }
+.ins-tbl__main { color: var(--text); font-weight: 500; }
+.ins-dim { color: var(--muted); }
+.ins-hint { margin-top: 12px; font-size: 13px; color: var(--muted); max-width: 80ch; }
+.ins-hint code { font-size: 12.5px; padding: 1px 5px; border-radius: 4px; background: var(--surface2); color: var(--body); }
+
+/* Messages started */
+.ins-channels { list-style: none; display: grid; gap: 14px; }
+.ins-channels li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.ins-channels__name { font-weight: 500; color: var(--text); }
+.ins-channels__n { font-variant-numeric: tabular-nums; font-weight: 500; }
+.ins-channels small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+
+.ins-aud { display: grid; gap: 18px; }

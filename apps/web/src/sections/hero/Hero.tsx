@@ -54,12 +54,9 @@ export default function Hero({
 
         <HeroStage
           mode={motionMode}
-          rtl={isAr}
           labels={{
-            nameLabel: dictionary.hero.nameLabel,
-            namePlaceholder: dictionary.hero.namePlaceholder,
-            nameClear: dictionary.hero.nameClear,
-            nameSubmit: dictionary.hero.nameSubmit,
+            words: dictionary.hero.stageWords,
+            pointerHint: dictionary.hero.pointerHint,
             tiltHint: dictionary.hero.tiltHint,
             tiltTitle: dictionary.hero.tiltTitle,
             tiltSub: dictionary.hero.tiltSub,
@@ -91,60 +88,29 @@ export default function Hero({
           box-shadow: var(--n-shadow);
         }
         .n-hero__visual { display: flex; flex-direction: column; }
-        .n-hero__canvas { position: relative; flex: 1 1 auto; min-height: 0; cursor: text; }
+        .n-hero__canvas { position: relative; flex: 1 1 auto; min-height: 0; }
         .n-hero__canvas .n-name-morph { display: block; width: 100%; height: 100%; touch-action: pan-y; }
-        .n-hero__prompt { display: grid; gap: 8px; padding: 0 20px 20px; }
-        .n-hero__prompt-label { font-size: 13px; line-height: 1.4; color: rgba(246, 250, 240, .78); }
-        .n-hero__bar {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          height: 48px;
-          padding-inline: 18px 6px;
-          border: 1px solid rgba(246, 250, 240, .22);
-          border-radius: 999px;
-          background: rgba(246, 250, 240, .08);
-          -webkit-backdrop-filter: blur(10px);
-          backdrop-filter: blur(10px);
-          transition: border-color .2s var(--ease-out), box-shadow .2s var(--ease-out), background-color .2s var(--ease-out);
+        .n-hero__caption {
+          position: absolute;
+          inset-inline: 16px;
+          bottom: 22px;
+          margin: 0;
+          min-height: 1.5em;
+          text-align: center;
+          font-size: 14px;
+          line-height: 1.5;
+          letter-spacing: .01em;
+          color: rgba(246, 250, 240, .8);
+          pointer-events: none;
         }
-        .n-hero__bar:hover { border-color: rgba(246, 250, 240, .38); }
-        .n-hero__bar:focus-within {
-          border-color: #B8E07A;
-          background: rgba(246, 250, 240, .12);
-          box-shadow: 0 0 0 3px rgba(184, 224, 122, .2);
+        .n-hero__caption span { display: inline-block; }
+        @media (prefers-reduced-motion: no-preference) {
+          .n-hero__caption span { animation: n-caption-in .7s var(--ease-out) .35s both; }
         }
-        .n-hero__bar input {
-          flex: 1 1 auto;
-          min-width: 0;
-          height: 100%;
-          border: 0;
-          background: transparent;
-          color: #F6FAF0;
-          font: inherit;
-          font-size: 16px;
-          outline: none;
-        }
-        /* The bar shows focus for the whole field; no second ring on the input. */
-        .n-hero__bar input:focus, .n-hero__bar input:focus-visible { outline: none; box-shadow: none; }
-        .n-hero__bar input::placeholder { color: rgba(246, 250, 240, .6); }
-        .n-hero__icon, .n-hero__send {
-          display: grid;
-          place-items: center;
-          flex: none;
-          width: 36px;
-          height: 36px;
-          border: 0;
-          border-radius: 999px;
-          cursor: pointer;
-          transition: background-color .2s var(--ease-out), transform .15s var(--ease-out);
-        }
-        .n-hero__icon { background: transparent; color: rgba(246, 250, 240, .8); }
-        .n-hero__icon:hover { background: rgba(246, 250, 240, .12); color: #F6FAF0; }
-        .n-hero__send { background: #B8E07A; color: #0B3328; }
-        .n-hero__send:hover { background: #CDEB9C; }
-        .n-hero__send:active, .n-hero__icon:active { transform: scale(.94); }
-        .n-hero__icon:focus-visible, .n-hero__send:focus-visible { outline: 2px solid #B8E07A; outline-offset: 2px; }
+        @keyframes n-caption-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        /* While the grains fly to the command bar, the words around them step aside first. */
+        .n-hero__visual[data-lifting] .n-hero__caption,
+        .n-hero__visual[data-lifting] .n-tilt { opacity: 0; transition: opacity .25s ease; }
         /* Tilt badge: an invitation chip that turns into Nous's reply. */
         .n-tilt {
           position: absolute;
@@ -223,13 +189,16 @@ export default function Hero({
         @keyframes n-hero-visual { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 
         @media (max-width: 960px) {
-          .n-hero { padding-top: 120px; }
-          .n-hero__grid { grid-template-columns: 1fr; gap: 40px; }
-          .n-hero__visual { height: clamp(340px, 96vw, 440px); }
-          .n-hero__prompt { padding: 0 14px 14px; }
+          .n-hero { padding-top: 96px; }
+          .n-hero__grid { grid-template-columns: 1fr; gap: 28px; }
+          .n-hero__copy { gap: 18px; }
+          /* A square stage that fits the first screen under the copy. */
+          .n-hero__visual { height: auto; aspect-ratio: 1 / 1; max-height: 460px; }
         }
         @media (max-width: 480px) {
-          .n-hero__actions .n-btn { flex: 1 1 100%; }
+          .n-hero__actions { margin-top: 4px; }
+          .n-hero__actions .n-btn { flex: 1 1 0; padding-inline: 12px; }
+          .n-hero__caption { bottom: 16px; font-size: 13px; }
         }
       `}</style>
     </section>

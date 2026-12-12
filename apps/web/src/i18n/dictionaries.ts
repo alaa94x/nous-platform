@@ -38,10 +38,9 @@ export interface HomeDictionary {
     location: string
     signal: string
     responsive: string
-    nameLabel: string
-    namePlaceholder: string
-    nameClear: string
-    nameSubmit: string
+    /** What the stage spells, in order, each with a short line under it (empty for the brand). */
+    stageWords: { word: string; caption: string }[]
+    pointerHint: string
     tiltHint: string
     tiltTitle: string
     tiltSub: string
@@ -131,10 +130,15 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       location: 'Anywhere',
       signal: 'Live system',
       responsive: 'Ambient / Responsive',
-      nameLabel: 'Your name, the Nous way',
-      namePlaceholder: 'Start typing',
-      nameClear: 'Clear name',
-      nameSubmit: 'Write my name',
+      stageWords: [
+        { word: 'NOUS', caption: '' },
+        { word: 'AI', caption: 'Artificial intelligence' },
+        { word: 'Apps', caption: 'iOS and Android apps' },
+        { word: 'Web', caption: 'Custom web platforms' },
+        { word: 'Stores', caption: 'E-commerce' },
+        { word: 'نوس', caption: '' },
+      ],
+      pointerHint: 'Move your mouse over it',
       tiltHint: 'Tilt your phone',
       tiltTitle: 'With you at every angle.',
       tiltSub: 'We catch the smallest detail.',
@@ -230,10 +234,15 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       location: 'من أي مكان',
       signal: 'نظام حي',
       responsive: 'متفاعل / متجاوب',
-      nameLabel: 'اسمك، بأسلوب نوس',
-      namePlaceholder: 'ابدأ الكتابة',
-      nameClear: 'امسح الاسم',
-      nameSubmit: 'اكتب اسمي',
+      stageWords: [
+        { word: 'نوس', caption: '' },
+        { word: 'ذكاء', caption: 'الذكاء الاصطناعي' },
+        { word: 'تطبيقات', caption: 'تطبيقات iOS وأندرويد' },
+        { word: 'منصات', caption: 'منصات ويب مخصصة' },
+        { word: 'متاجر', caption: 'التجارة الإلكترونية' },
+        { word: 'NOUS', caption: '' },
+      ],
+      pointerHint: 'حرّك الماوس فوقها',
       tiltHint: 'أمِل جوالك',
       tiltTitle: 'معك من كل زاوية.',
       tiltSub: 'نلتقط أدق التفاصيل.',

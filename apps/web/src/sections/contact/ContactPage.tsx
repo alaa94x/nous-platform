@@ -1,15 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft, ArrowRight, Brain, Browsers, Check, CheckCircle, CircleNotch, Clock, Cloud, DeviceMobile,
   PenNib, Question, ShoppingBagOpen, WarningCircle, WhatsappLogo,
 } from '@phosphor-icons/react'
-import { track } from '@/lib/analytics'
+import { getAttribution, track } from '@/lib/analytics'
 import { serviceSlug } from '@/lib/service-slugs'
 import type { Locale } from '@/i18n/config'
 import CountryPicker, { COUNTRY_CODES } from './CountryPicker'
+import NameSignature from './NameSignature'
 
 export interface ContactService {
   id: string
@@ -32,7 +33,7 @@ const ICONS = { ai: Brain, 'full-stack': Browsers, mobile: DeviceMobile, ecommer
 const COPY = {
   en: {
     title: 'Start a project.', lead: 'Four short questions. We reply within 24 hours.',
-    q1: "What's your name?", namePh: 'Your full name',
+    q1: "What's your name?", namePh: 'Your full name', signLabel: 'Your name, written the Nous way',
     q2: 'How can we reach you?', email: 'Email', phone: 'Phone', optional: 'Optional',
     phoneHelp: 'The same number works for WhatsApp.',
     q3: 'What do you need?', q3Help: 'Pick everything that applies.', notSure: 'Not sure yet', notSureHelp: "Tell us the goal and we'll suggest the path.",
@@ -50,7 +51,7 @@ const COPY = {
   },
   ar: {
     title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة قصيرة، ونرد عليك خلال 24 ساعة.',
-    q1: 'ما اسمك؟', namePh: 'اسمك الكامل',
+    q1: 'ما اسمك؟', namePh: 'اسمك الكامل', signLabel: 'اسمك، مكتوب بأسلوب نوس',
     q2: 'كيف نتواصل معك؟', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', optional: 'اختياري',
     phoneHelp: 'الرقم نفسه يصلح للتواصل عبر واتساب.',
     q3: 'بماذا نساعدك؟', q3Help: 'اختر كل ما ينطبق.', notSure: 'لست متأكداً بعد', notSureHelp: 'أخبرنا بهدفك ونقترح عليك الطريق.',
@@ -75,7 +76,14 @@ const PLAIN_AR: Record<keyof typeof ICONS, string> = {
 }
 
 const DRAFT_KEY = 'nous-contact-draft'
-const HERO_NAME_KEY = 'nous-hero-name'
+/** Wide screens show the signature in the brief panel; narrow ones under the name field. */
+const WIDE_QUERY = '(min-width: 901px)'
+const subscribeWide = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+const readWide = () => window.matchMedia(WIDE_QUERY).matches
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 export default function ContactPage({ services, contactEmail = 'we@nous.qa', whatsapp = '+97477484004', locale = 'en' }: ContactPageProps) {
@@ -85,6 +93,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   const waHref = `https://wa.me/${whatsapp.replace(/\D/g, '')}`
 
   const [name, setName] = useState('')
+  const wide = useSyncExternalStore(subscribeWide, readWide, () => true)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [countryIso, setCountryIso] = useState('QA')
@@ -114,7 +123,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
     msg: show('msg') && !hasMsg ? copy.errMsg : '',
   }
 
-  // Restore a saved draft, or carry over the name typed in the homepage hero.
+  // Restore a saved draft.
   // Deferred to a microtask so the first render matches the server HTML.
   useEffect(() => {
     queueMicrotask(() => {
@@ -125,8 +134,6 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           setMessage(draft.message ?? ''); setPicked(Array.isArray(draft.picked) ? draft.picked : [])
           if (draft.countryIso) setCountryIso(draft.countryIso)
         } else {
-          const heroName = sessionStorage.getItem(HERO_NAME_KEY)
-          if (heroName) setName(heroName)
           const region = navigator.language.split('-')[1]?.toUpperCase()
           const match = COUNTRY_CODES.find(item => item.iso === region)
           if (match) setCountryIso(match.iso)
@@ -145,15 +152,18 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
     return () => clearTimeout(timer)
   }, [name, email, phone, countryIso, message, picked, status])
 
-  const tracked = useRef({ start: false, s1: false, s2: false, s3: false, s4: false })
+  // Each field is reported once, the first time it is filled in validly.
+  const tracked = useRef(new Set<string>())
   useEffect(() => {
     const t = tracked.current
-    if (!t.start && name.length > 0) { t.start = true; track('contact_form_started') }
-    if (!t.s1 && hasName) { t.s1 = true; track('contact_form_step', { step: 1 }) }
-    if (!t.s2 && hasEmail) { t.s2 = true; track('contact_form_step', { step: 2 }) }
-    if (!t.s3 && hasSvc) { t.s3 = true; track('contact_form_step', { step: 3 }) }
-    if (!t.s4 && hasMsg) { t.s4 = true; track('contact_form_step', { step: 4 }) }
-  }, [name, hasName, hasEmail, hasSvc, hasMsg])
+    const once = (key: string, fire: () => void) => { if (!t.has(key)) { t.add(key); fire() } }
+    if (name.length > 0 || email.length > 0) once('start', () => track('contact_form_started'))
+    if (hasName) once('name', () => track('contact_form_step', { field: 'name' }))
+    if (hasEmail) once('email', () => track('contact_form_step', { field: 'email' }))
+    if (phoneDigits.length > 0 && hasPhone) once('phone', () => track('contact_form_step', { field: 'phone' }))
+    if (hasSvc) once('services', () => track('contact_form_step', { field: 'services' }))
+    if (hasMsg) once('message', () => track('contact_form_step', { field: 'message' }))
+  }, [name, email, phoneDigits, hasName, hasEmail, hasPhone, hasSvc, hasMsg])
 
   // Grow the idea box with its text.
   useEffect(() => {
@@ -188,6 +198,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
     setTried(true)
     const firstInvalid = !hasName ? 'cp-name' : !hasEmail ? 'cp-email' : !hasPhone ? 'cp-phone' : !hasSvc ? 'cp-services' : !hasMsg ? 'cp-message' : null
     if (firstInvalid) {
+      track('contact_form_error', { field: firstInvalid.replace('cp-', '') })
       const target = document.getElementById(firstInvalid)
       target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       ;(target?.matches('input, textarea') ? target : target?.querySelector('button'))?.focus({ preventScroll: true })
@@ -204,6 +215,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           phone: phoneDigits ? `${countryCode} ${phone.trim()}` : undefined,
           services: picked,
           message: message.trim(),
+          attribution: getAttribution() ?? undefined,
         }),
       })
       if (!res.ok) throw new Error('Submit failed')
@@ -268,6 +280,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
             <input id="cp-name" className="n-input" value={name} onChange={e => setName(e.target.value)} onBlur={blur('name')}
               placeholder={copy.namePh} autoComplete="name" required aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'cp-name-err' : undefined} />
             <FieldError id="cp-name-err" text={errors.name} />
+            {!wide && <NameSignature name={name} label={copy.signLabel} />}
           </Step>
 
           <Step n={2} done={hasEmail && hasPhone} title={copy.q2}>
@@ -343,6 +356,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
         <aside className="n-card n-brief" aria-label={copy.summary}>
           <h2 className="n-h3">{copy.summary}</h2>
+          {wide && <NameSignature name={name} label={copy.signLabel} />}
           <dl>
             <Row label={copy.sName} value={name.trim()} empty={copy.empty} />
             <Row label={copy.sReply} value={hasEmail ? email.trim() : ''} empty={copy.empty} ltr />

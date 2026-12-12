@@ -1,95 +1,355 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { loadDocuments, money } from '@/lib/balances'
+import {
+  DAY, countryName, duration, findings, formFunnel, getReport, groupSources, n, pageLabel, pct,
+  qatarDay, qatarDayStart, vitalText, vitalTone, type Report,
+} from '@/lib/web-insights'
 import './insights.css'
 
 export const dynamic = 'force-dynamic'
 
-type Ev = { event: string; path: string | null; session_id: string | null; country: string | null; device: string | null; referrer: string | null; created_at: string }
-const RANGES = [7, 30, 90] as const
-const DAY = 86_400_000
+const RANGES = [
+  { key: 'today', label: 'Today' },
+  { key: '7', label: '7 days' },
+  { key: '30', label: '30 days' },
+  { key: '90', label: '90 days' },
+] as const
 
-function countryName(code: string) {
-  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code } catch { return code }
+const CHANNEL = { whatsapp: 'WhatsApp', email: 'Email', phone: 'Phone' } as Record<string, string>
+const LOCATION: Record<string, string> = {
+  command_bar: 'Command bar', footer: 'Footer', header: 'Top bar', nav: 'Menu', main: 'Page body', 'main-content': 'Page body', page: 'Page body',
+  hero: 'Hero', contact: 'Contact section',
 }
-function source(ref: string | null) {
-  if (!ref) return 'Direct or app'
-  try {
-    const h = new URL(ref).hostname.replace(/^www\./, '')
-    if (h.includes('nous.qa') || h === 'localhost') return null
-    if (h.includes('google')) return 'Google'
-    if (h.includes('linkedin') || h === 'lnkd.in') return 'LinkedIn'
-    if (h.includes('instagram')) return 'Instagram'
-    if (h.includes('facebook') || h === 'fb.com') return 'Facebook'
-    if (h === 't.co' || h.includes('twitter') || h === 'x.com') return 'X'
-    if (h.includes('whatsapp')) return 'WhatsApp'
-    return h
-  } catch { return 'Other' }
-}
-function rank(vals: (string | null)[], top = 6) {
-  const m = new Map<string, number>()
-  for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1)
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, top)
-}
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
+const LANG: Record<string, string> = { en: 'English', ar: 'Arabic' }
+const DEVICE: Record<string, string> = { mobile: 'Phone', desktop: 'Computer', tablet: 'Tablet' }
 
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const { days: dq } = await searchParams
-  const days = RANGES.includes(Number(dq) as 7) ? Number(dq) : 30
-  const since = new Date(Date.now() - days * DAY)
-  const prevSince = new Date(since.getTime() - days * DAY)
+  const range = RANGES.find(r => r.key === dq) ?? RANGES[2]
+  const now = Date.now()
+  const until = new Date(now)
+  const since = range.key === 'today' ? qatarDayStart(now) : new Date(qatarDayStart(now).getTime() - (Number(range.key) - 1) * DAY)
+  const span = until.getTime() - since.getTime()
+  const prevSince = new Date(since.getTime() - (range.key === 'today' ? DAY : span))
+  const prevUntil = range.key === 'today' ? new Date(now - DAY) : since
+  const periodLabel = range.key === 'today' ? 'today' : `in the last ${range.key} days`
 
   const db = await getAdminClient()
-  const [evRes, prevRes, leadsRes, docs, paysRes] = await Promise.all([
-    db.from('analytics_events').select('event,path,session_id,country,device,referrer,created_at').gte('created_at', since.toISOString()).limit(50000),
-    db.from('analytics_events').select('session_id').eq('event', 'page_view').gte('created_at', prevSince.toISOString()).lt('created_at', since.toISOString()).limit(50000),
-    db.from('contacts').select('id,services,created_at').gte('created_at', since.toISOString()),
+  const [cur, prev, docs, paysRes] = await Promise.all([
+    getReport(db, since, until),
+    getReport(db, prevSince, prevUntil),
     loadDocuments(db).catch(() => []),
     db.from('customer_payments').select('amount_minor,payment_date').eq('status', 'confirmed'),
   ])
-  const events = (evRes.data ?? []) as Ev[]
-  const views = events.filter(e => e.event === 'page_view')
-  const sessions = new Set(views.map(e => e.session_id ?? e.created_at))
-  const prevVisitors = new Set((prevRes.data ?? []).map(e => e.session_id)).size
-  const leads = leadsRes.data ?? []
+  const r = cur.report
+  const p = prev.report
 
-  // Visitors per day
-  const perDay: { day: string; label: string; n: number }[] = []
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(Date.now() - i * DAY)
-    const key = d.toISOString().slice(0, 10)
-    perDay.push({ day: key, label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), n: 0 })
+  return (
+    <div className="ui-page">
+      <header className="ui-page__head">
+        <div>
+          <h1 className="ui-page__title">Insights</h1>
+          <p className="ui-page__sub">Who visits nous.qa, what brings them, and what makes them get in touch.</p>
+        </div>
+        <nav className="ui-tabs" aria-label="Date range">
+          {RANGES.map(x => <a key={x.key} href={`?days=${x.key}`} className="ui-tab" aria-selected={x.key === range.key} role="tab">{x.label}</a>)}
+        </nav>
+      </header>
+
+      {!r ? (
+        <section className="ui-card">
+          <div className="ui-card__body">
+            <p className="ins-take"><strong>Website numbers are not available.</strong></p>
+            <p className="ins-none">
+              {cur.missing
+                ? 'Run packages/db/migrations/021_analytics_v2.sql in the Supabase SQL editor, then reload this page.'
+                : 'The database did not answer. Reload the page in a minute.'}
+            </p>
+          </div>
+        </section>
+      ) : <WebSections r={r} p={p} range={range.key} since={since} periodLabel={periodLabel} />}
+
+      <MoneySection docs={docs} pays={paysRes.data ?? []} />
+    </div>
+  )
+}
+
+function change(now: number, before: number | null): { text: string; trend?: 'up' | 'down' } {
+  if (before === null) return { text: ' ' }
+  if (before === 0) return now ? { text: 'None the period before', trend: 'up' } : { text: 'None the period before either' }
+  const c = Math.round(((now - before) / before) * 100)
+  if (c === 0) return { text: 'Same as the period before' }
+  return { text: `${c > 0 ? 'Up' : 'Down'} ${Math.abs(c)}% on the period before`, trend: c > 0 ? 'up' : 'down' }
+}
+
+function WebSections({ r, p, range, since, periodLabel }: { r: Report; p: Report | null; range: string; since: Date; periodLabel: string }) {
+  const t = r.totals
+  const visitors = n(t.visitors), sessions = n(t.sessions)
+  const briefs = n(t.briefs), talks = n(t.click_sessions), converted = n(t.converted)
+  const pt = p?.totals
+  const notes = findings(r, p, periodLabel)
+
+  // Visitors per day, Qatar days, gaps filled.
+  const perDay: { day: string; label: string; v: number; c: number }[] = []
+  if (range !== 'today') {
+    const byDay = new Map(r.daily.map(d => [d.day, d]))
+    for (let at = since.getTime() + 3_600_000 * 4; at <= Date.now(); at += DAY) {
+      const key = qatarDay(at)
+      const d = byDay.get(key)
+      perDay.push({ day: key, label: new Date(`${key}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), v: n(d?.visitors), c: n(d?.converted) })
+    }
   }
-  const daySessions = new Map<string, Set<string>>()
-  for (const v of views) {
-    const k = v.created_at.slice(0, 10)
-    if (!daySessions.has(k)) daySessions.set(k, new Set())
-    daySessions.get(k)!.add(v.session_id ?? v.created_at)
+  const maxDay = Math.max(1, ...perDay.map(d => d.v))
+  const best = perDay.reduce<(typeof perDay)[number] | null>((a, b) => (!a || b.v > a.v ? b : a), null)
+
+  const sources = groupSources(r.sources)
+  const funnelAll = formFunnel(r)
+  const funnelPhone = formFunnel(r, 'mobile')
+  const funnelDesk = formFunnel(r, 'desktop')
+  const errors = Object.entries(r.form.errors).map(([k, v]) => [k, n(v)] as const).sort((a, b) => b[1] - a[1])
+
+  const pages = r.pages.slice(0, 12)
+  const countries = Object.entries(r.audience.countries).map(([k, v]) => [countryName(k), n(v)] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 6)
+  const devices = Object.entries(r.audience.devices).map(([k, v]) => [DEVICE[k] ?? k, n(v)] as [string, number]).sort((a, b) => b[1] - a[1])
+  const langs = Object.entries(r.audience.langs).map(([k, v]) => [LANG[k] ?? k, n(v)] as [string, number]).sort((a, b) => b[1] - a[1])
+  const knownNew = n(t.known_new)
+  const newPeople = n(t.new_visitors)
+
+  const clicks = new Map<string, { n: number; where: Map<string, number> }>()
+  for (const c of r.clicks) {
+    const ch = CHANNEL[c.channel] ?? c.channel
+    const e = clicks.get(ch) ?? { n: 0, where: new Map() }
+    e.n += n(c.sessions)
+    const loc = LOCATION[c.location] ?? c.location
+    e.where.set(loc, (e.where.get(loc) ?? 0) + n(c.n))
+    clicks.set(ch, e)
   }
-  for (const p of perDay) p.n = daySessions.get(p.day)?.size ?? 0
-  const maxDay = Math.max(1, ...perDay.map(p => p.n))
-  const best = perDay.reduce((a, b) => (b.n > a.n ? b : a), perDay[0]!)
-  const visitorChange = prevVisitors ? Math.round(((sessions.size - prevVisitors) / prevVisitors) * 100) : null
 
-  // Brief funnel
-  const contactSessions = new Set(views.filter(e => /\/contact/.test(e.path ?? '')).map(e => e.session_id))
-  const started = new Set(events.filter(e => e.event === 'contact_form_started').map(e => e.session_id)).size
-  const sent = Math.max(events.filter(e => e.event === 'contact_form_submitted').length, leads.length)
-  const funnel = [
-    { label: 'Visited the site', n: sessions.size },
-    { label: 'Opened the contact page', n: contactSessions.size },
-    { label: 'Started the form', n: started },
-    { label: 'Sent a brief', n: sent },
-  ]
-  const biggestDrop = funnel.slice(1).map((f, i) => ({ from: funnel[i]!, to: f, lost: funnel[i]!.n - f.n })).sort((a, b) => b.lost - a.lost)[0]
+  // Speed, grouped by kind of page (worst p75 among pages with enough samples).
+  const speed = new Map<string, Partial<Record<'LCP' | 'INP' | 'CLS', { v: number; n: number }>>>()
+  for (const v of r.vitals) {
+    const kind = pageLabel(v.path).kind
+    const g = speed.get(kind) ?? {}
+    const cur = g[v.name]
+    const total = (cur?.n ?? 0) + n(v.n)
+    // Weighted by samples so a single slow load doesn't dominate.
+    g[v.name] = { v: cur ? (cur.v * cur.n + n(v.p75) * n(v.n)) / total : n(v.p75), n: total }
+    speed.set(kind, g)
+  }
 
-  const sources = rank(views.map(e => source(e.referrer)))
-  const countries = rank(views.map(e => e.country)).map(([k, v]) => [countryName(k), v] as [string, number])
-  const devices = rank(views.map(e => e.device), 3)
-  const pages = rank(views.map(e => e.path))
-  const services = rank(leads.flatMap(l => (l.services ?? []) as string[]), 5)
+  const services = Object.entries(r.brief_services).map(([k, v]) => [k, n(v)] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 5)
 
-  // Money per month, last 6 months
+  return (
+    <>
+      <section className="ui-card">
+        <div className="ins-stats">
+          <Stat label="People" value={visitors} note={change(visitors, pt ? n(pt.visitors) : null)} />
+          <Stat label="Briefs sent" value={briefs} note={change(briefs, pt ? n(pt.briefs) : null)} />
+          <Stat label="Opened WhatsApp, email or phone" value={talks} note={change(talks, pt ? n(pt.click_sessions) : null)} />
+          <Stat label="Got in touch" value={`${pct(converted, sessions)}%`} note={{ text: `${converted} of ${sessions} visits sent a brief or a message` }} />
+        </div>
+      </section>
+
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">What stands out</h2></div>
+        <div className="ui-card__body">
+          {notes.length === 0 ? (
+            <p className="ins-none">{sessions < 5 ? `Only ${sessions} visit${sessions === 1 ? '' : 's'} ${periodLabel}. Observations appear once there is more to compare.` : 'Nothing unusual in this period.'}</p>
+          ) : (
+            <ul className="ins-notes">
+              {notes.map(f => <li key={f.text} className={`ins-note ins-note--${f.tone}`}>{f.text}</li>)}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {range !== 'today' && (
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">People per day</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">
+              <strong>{visitors} {visitors === 1 ? 'person' : 'people'}</strong> made {sessions} visit{sessions === 1 ? '' : 's'} {periodLabel}.
+              {best && best.v > 0 ? ` Busiest day: ${best.label} with ${best.v}.` : ''}
+            </p>
+            {visitors === 0 ? <p className="ins-none">No visits recorded in this period yet.</p> : (
+              <div className="ins-cols" style={{ ['--n' as string]: perDay.length }} role="img" aria-label={`People per day, highest ${best?.v ?? 0} on ${best?.label ?? ''}`}>
+                {perDay.map((d, i) => (
+                  <div key={d.day} className="ins-col" tabIndex={0} aria-label={`${d.label}: ${d.v} people, ${d.c} got in touch`}>
+                    <span className="ins-col__bar" style={{ height: `${(d.v / maxDay) * 100}%` }}>
+                      {d.c > 0 && <span className="ins-col__mark" style={{ height: `${Math.min(100, (d.c / Math.max(1, d.v)) * 100)}%` }} />}
+                    </span>
+                    <span className="ins-tip">{d.label}<b>{d.v} {d.v === 1 ? 'person' : 'people'}</b>{d.c > 0 ? `${d.c} got in touch` : ''}</span>
+                    {(i === 0 || i === perDay.length - 1 || (perDay.length > 7 && i % Math.ceil(perDay.length / 6) === 0)) && <span className="ins-col__x">{d.label}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="ins-legend"><span className="ins-key" /> People <span className="ins-key ins-key--mark" /> Got in touch</p>
+          </div>
+        </section>
+      )}
+
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">Where people come from, and who gets in touch</h2></div>
+        <div className="ui-card__body">
+          {sources.length === 0 ? <p className="ins-none">No traffic data yet.</p> : (
+            <div className="ins-scroll">
+              <table className="ins-tbl">
+                <thead><tr><th>Source</th><th>People</th><th>Briefs</th><th>Messages</th><th>Got in touch</th></tr></thead>
+                <tbody>
+                  {sources.slice(0, 10).map(s => (
+                    <tr key={s.label}>
+                      <td><span className="ins-tbl__main">{s.label}</span>{s.campaigns.length > 0 && <small>Campaign: {s.campaigns.slice(0, 3).join(', ')}</small>}</td>
+                      <td>{s.visitors}</td>
+                      <td>{s.briefs || <span className="ins-dim">0</span>}</td>
+                      <td>{s.clicks || <span className="ins-dim">0</span>}</td>
+                      <td>{pct(s.briefs + s.clicks, s.sessions)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="ins-hint">Add <code>?utm_source=instagram&amp;utm_campaign=bio</code> to links you share so each one shows up here by name.</p>
+        </div>
+      </section>
+
+      <div className="ui-grid2">
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">The brief form, step by step</h2><Link href="/dashboard/contacts" className="today__link">Leads</Link></div>
+          <div className="ui-card__body">
+            {funnelAll[0]!.n === 0 ? <p className="ins-none">Nobody opened the contact page in this period.</p> : (
+              <div className="ins-scroll">
+                <table className="ins-tbl ins-tbl--funnel">
+                  <thead><tr><th>Step</th><th>All</th><th>Phone</th><th>Computer</th></tr></thead>
+                  <tbody>
+                    {funnelAll.map((s, i) => (
+                      <tr key={s.key}>
+                        <td>{s.label}</td>
+                        <td><span className="ins-tbl__main">{s.n}</span>{i > 0 && <small>{pct(s.n, funnelAll[0]!.n)}%</small>}</td>
+                        <td>{funnelPhone[i]!.n}</td>
+                        <td>{funnelDesk[i]!.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {errors.length > 0 && <p className="ins-hint">Stopped by a field that needed fixing: {errors.map(([k, v]) => `${k} (${v})`).join(', ')}.</p>}
+            {services.length > 0 && <p className="ins-hint">Most asked for in briefs: {services.map(([k, v]) => `${k} (${v})`).join(', ')}.</p>}
+          </div>
+        </section>
+
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Messages started</h2></div>
+          <div className="ui-card__body">
+            {clicks.size === 0 ? <p className="ins-none">When someone taps WhatsApp, email or phone on the site, it shows here with the button they used.</p> : (
+              <ul className="ins-channels">
+                {[...clicks.entries()].sort((a, b) => b[1].n - a[1].n).map(([ch, e]) => (
+                  <li key={ch}>
+                    <span className="ins-channels__name">{ch}</span>
+                    <span className="ins-channels__n">{e.n} {e.n === 1 ? 'person' : 'people'}</span>
+                    <small>From: {[...e.where.entries()].sort((a, b) => b[1] - a[1]).map(([w, c]) => `${w} (${c})`).join(', ')}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">Pages</h2></div>
+        <div className="ui-card__body">
+          {pages.length === 0 ? <p className="ins-none">No page views yet.</p> : (
+            <div className="ins-scroll">
+              <table className="ins-tbl">
+                <thead><tr><th>Page</th><th>Views</th><th>Time on page</th><th>Read to</th><th>Then got in touch</th></tr></thead>
+                <tbody>
+                  {pages.map(pg => {
+                    const views = n(pg.views)
+                    return (
+                      <tr key={pg.path}>
+                        <td><span className="ins-tbl__main">{pageLabel(pg.path).label}</span><small>{pg.path}</small></td>
+                        <td>{views}</td>
+                        <td>{n(pg.seconds) ? duration(n(pg.seconds) / views) : <span className="ins-dim">not yet</span>}</td>
+                        <td>{pg.scroll !== null ? `${n(pg.scroll)}%` : <span className="ins-dim">not yet</span>}</td>
+                        <td>{n(pg.converted)} <small>{pct(n(pg.converted), n(pg.sessions))}%</small></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="ins-hint">Time on page counts only while the tab is on screen. “Read to” is how far down people scroll on average.</p>
+        </div>
+      </section>
+
+      <div className="ui-grid2">
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Countries</h2></div>
+          <div className="ui-card__body">
+            <p className="ins-take">{countries[0] ? <>Most people are in <strong>{countries[0][0]}</strong>.</> : 'No country data yet.'}</p>
+            <Bars rows={countries} />
+          </div>
+        </section>
+
+        <section className="ui-card">
+          <div className="ui-card__head"><h2 className="ui-card__title">Audience</h2></div>
+          <div className="ui-card__body ins-aud">
+            <div><h3 className="ins-sub">Device</h3><Bars rows={devices} note={v => `${pct(v, sessions)}%`} /></div>
+            <div><h3 className="ins-sub">Language</h3><Bars rows={langs} note={v => `${pct(v, sessions)}%`} /></div>
+            <div>
+              <h3 className="ins-sub">New or returning</h3>
+              {knownNew === 0 ? <p className="ins-none">Counted from visits after the tracking update.</p>
+                : <Bars rows={[['First visit', newPeople], ['Came back', Math.max(visitors - newPeople, 0)]]} />}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="ui-card">
+        <div className="ui-card__head"><h2 className="ui-card__title">Speed for real visitors</h2></div>
+        <div className="ui-card__body">
+          {speed.size === 0 ? <p className="ins-none">Speed is measured on every visit and shows here once a few have come in.</p> : (
+            <div className="ins-scroll">
+              <table className="ins-tbl">
+                <thead><tr><th>Pages</th><th>Main content shows</th><th>Reacts to taps</th><th>Layout stays still</th></tr></thead>
+                <tbody>
+                  {[...speed.entries()].map(([kind, g]) => (
+                    <tr key={kind}>
+                      <td>{kind}</td>
+                      {(['LCP', 'INP', 'CLS'] as const).map(k => (
+                        <td key={k}>{g[k] ? <span className={`ui-badge ui-badge--${vitalTone(k, g[k]!.v)}`}>{vitalText(k, g[k]!.v)}</span> : <span className="ins-dim">no data</span>}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="ins-hint">Three out of four visits are at least this fast. Green is good, amber needs work, red loses visitors.</p>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function Stat({ label, value, note }: { label: string; value: number | string; note: { text: string; trend?: 'up' | 'down' } }) {
+  return (
+    <div className="ui-stat">
+      <span className="ui-stat__label">{label}</span>
+      <span className="ui-stat__value">{value}</span>
+      <span className={`ui-stat__note${note.trend ? ` ui-stat__note--${note.trend}` : ''}`}>{note.text}</span>
+    </div>
+  )
+}
+
+type Doc = Awaited<ReturnType<typeof loadDocuments>>[number]
+
+function MoneySection({ docs, pays }: { docs: Doc[]; pays: { amount_minor: number; payment_date: string }[] }) {
   const months: { key: string; label: string; invoiced: number; paid: number }[] = []
   for (let i = 5; i >= 0; i--) {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i)
@@ -99,7 +359,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
     if (d.kind !== 'invoice' || ['draft', 'void', 'internal_review'].includes(d.status) || !d.issue_date) continue
     const m = months.find(x => x.key === d.issue_date!.slice(0, 7)); if (m) m.invoiced += d.total
   }
-  for (const p of paysRes.data ?? []) {
+  for (const p of pays) {
     const m = months.find(x => x.key === String(p.payment_date).slice(0, 7)); if (m) m.paid += Number(p.amount_minor) || 0
   }
   const maxMoney = Math.max(1, ...months.flatMap(m => [m.invoiced, m.paid]))
@@ -108,106 +368,32 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const sixPaid = months.reduce((s, m) => s + m.paid, 0)
 
   return (
-    <div className="ui-page">
-      <header className="ui-page__head">
-        <div>
-          <h1 className="ui-page__title">Insights</h1>
-          <p className="ui-page__sub">How nous.qa is doing and where your money stands.</p>
-        </div>
-        <nav className="ui-tabs" aria-label="Date range">
-          {RANGES.map(r => <a key={r} href={`?days=${r}`} className="ui-tab" aria-selected={r === days} role="tab">Last {r} days</a>)}
-        </nav>
-      </header>
-
-      <section className="ui-card">
-        <div className="ui-card__head"><h2 className="ui-card__title">Visitors per day</h2></div>
-        <div className="ui-card__body">
-          <p className="ins-take">
-            <strong>{sessions.size} visitor{sessions.size === 1 ? '' : 's'}</strong> in the last {days} days
-            {visitorChange !== null ? `, ${visitorChange >= 0 ? 'up' : 'down'} ${Math.abs(visitorChange)}% on the ${days} days before.` : '.'}
-            {best.n > 0 ? ` Busiest day: ${best.label} with ${best.n}.` : ''}
-          </p>
-          {sessions.size === 0 ? <p className="ins-none">No visits recorded in this period yet.</p> : (
-            <div className="ins-cols" style={{ ['--n' as string]: perDay.length }} role="img" aria-label={`Visitors per day, highest ${best.n} on ${best.label}`}>
-              {perDay.map((p, i) => (
-                <div key={p.day} className="ins-col" tabIndex={0} aria-label={`${p.label}: ${p.n} visitors`}>
-                  <span className="ins-col__bar" style={{ height: `${(p.n / maxDay) * 100}%` }} />
-                  <span className="ins-tip">{p.label}<b>{p.n} visitor{p.n === 1 ? '' : 's'}</b></span>
-                  {(i === 0 || i === perDay.length - 1 || (days > 7 && i % Math.ceil(days / 6) === 0)) && <span className="ins-col__x">{p.label}</span>}
+    <section className="ui-card">
+      <div className="ui-card__head"><h2 className="ui-card__title">Money, last 6 months</h2><Link href="/dashboard/documents" className="today__link">Documents</Link></div>
+      <div className="ui-card__body">
+        {!hasMoney ? <p className="ins-none">Once you issue invoices and record payments, this shows what you billed and collected each month.</p> : (
+          <>
+            <p className="ins-take"><strong>{money(sixPaid)}</strong> collected from <strong>{money(sixInvoiced)}</strong> invoiced ({pct(sixPaid, sixInvoiced)}%).</p>
+            <div className="ui-grid2">
+              {(['invoiced', 'paid'] as const).map(k => (
+                <div key={k}>
+                  <h3 className="ins-sub">{k === 'invoiced' ? 'Invoiced' : 'Collected'}</h3>
+                  <div className="ins-cols ins-cols--short" style={{ ['--n' as string]: 6 }}>
+                    {months.map(m => (
+                      <div key={m.key} className="ins-col" tabIndex={0} aria-label={`${m.label}: ${money(m[k])}`}>
+                        <span className="ins-col__bar" style={{ height: `${(m[k] / maxMoney) * 100}%` }} />
+                        <span className="ins-tip">{m.label}<b>{money(m[k])}</b></span>
+                        <span className="ins-col__x">{m.label}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>
-          )}
-          <details className="ins-table"><summary>Show as a table</summary>
-            <table><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody>{perDay.filter(p => p.n).map(p => <tr key={p.day}><td>{p.label}</td><td>{p.n}</td></tr>)}</tbody></table>
-          </details>
-        </div>
-      </section>
-
-      <div className="ui-grid2">
-        <section className="ui-card">
-          <div className="ui-card__head"><h2 className="ui-card__title">From visit to brief</h2></div>
-          <div className="ui-card__body">
-            <p className="ins-take">
-              {sent > 0 ? <><strong>{pct(sent, sessions.size)}% of visitors</strong> sent a brief.</> : 'No briefs sent in this period.'}
-              {biggestDrop && biggestDrop.lost > 0 ? ` Most people are lost between “${biggestDrop.from.label.toLowerCase()}” and “${biggestDrop.to.label.toLowerCase()}”.` : ''}
-            </p>
-            <Bars rows={funnel.map(f => [f.label, f.n])} max={Math.max(1, funnel[0]!.n)} note={(n, i) => i === 0 ? '' : `${pct(n, funnel[0]!.n)}%`} />
-          </div>
-        </section>
-
-        <section className="ui-card">
-          <div className="ui-card__head"><h2 className="ui-card__title">Where visitors come from</h2></div>
-          <div className="ui-card__body">
-            <p className="ins-take">{sources[0] ? <><strong>{sources[0][0]}</strong> brings the most visits ({pct(sources[0][1], views.length)}% of page views).</> : 'No traffic data yet.'}</p>
-            <Bars rows={sources} />
-          </div>
-        </section>
-
-        <section className="ui-card">
-          <div className="ui-card__head"><h2 className="ui-card__title">Countries</h2></div>
-          <div className="ui-card__body">
-            <p className="ins-take">{countries[0] ? <>Most visitors are in <strong>{countries[0][0]}</strong>.</> : 'No country data yet.'}{devices.length ? ` ${pct(devices.find(d => d[0] === 'mobile')?.[1] ?? 0, views.length)}% browse on a phone.` : ''}</p>
-            <Bars rows={countries} />
-          </div>
-        </section>
-
-        <section className="ui-card">
-          <div className="ui-card__head"><h2 className="ui-card__title">Most viewed pages</h2></div>
-          <div className="ui-card__body">
-            <p className="ins-take">{services[0] ? <>In briefs, the most requested service is <strong>{services[0][0]}</strong>.</> : 'Briefs will show which services people ask for.'}</p>
-            <Bars rows={pages} />
-          </div>
-        </section>
+          </>
+        )}
       </div>
-
-      <section className="ui-card">
-        <div className="ui-card__head"><h2 className="ui-card__title">Money, last 6 months</h2><Link href="/dashboard/documents" className="today__link">Documents</Link></div>
-        <div className="ui-card__body">
-          {!hasMoney ? <p className="ins-none">Once you issue invoices and record payments, this shows what you billed and collected each month.</p> : (
-            <>
-              <p className="ins-take"><strong>{money(sixPaid)}</strong> collected from <strong>{money(sixInvoiced)}</strong> invoiced ({pct(sixPaid, sixInvoiced)}%).</p>
-              <div className="ui-grid2">
-                {(['invoiced', 'paid'] as const).map(k => (
-                  <div key={k}>
-                    <h3 className="ins-sub">{k === 'invoiced' ? 'Invoiced' : 'Collected'}</h3>
-                    <div className="ins-cols ins-cols--short" style={{ ['--n' as string]: 6 }}>
-                      {months.map(m => (
-                        <div key={m.key} className="ins-col" tabIndex={0} aria-label={`${m.label}: ${money(m[k])}`}>
-                          <span className="ins-col__bar" style={{ height: `${(m[k] / maxMoney) * 100}%` }} />
-                          <span className="ins-tip">{m.label}<b>{money(m[k])}</b></span>
-                          <span className="ins-col__x">{m.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
-    </div>
+    </section>
   )
 }
 
@@ -216,11 +402,11 @@ function Bars({ rows, max, note }: { rows: [string, number][]; max?: number; not
   const top = max ?? Math.max(1, ...rows.map(r => r[1]))
   return (
     <ul className="ins-bars">
-      {rows.map(([label, n], i) => (
+      {rows.map(([label, v], i) => (
         <li key={label}>
           <span className="ins-bars__label" title={label}>{label}</span>
-          <span className="ins-bars__track"><span className="ins-bars__bar" style={{ width: `${Math.max((n / top) * 100, n ? 2 : 0)}%` }} /></span>
-          <span className="ins-bars__val">{n}{note && note(n, i) ? <small> {note(n, i)}</small> : null}</span>
+          <span className="ins-bars__track"><span className="ins-bars__bar" style={{ width: `${Math.max((v / top) * 100, v ? 2 : 0)}%` }} /></span>
+          <span className="ins-bars__val">{v}{note && note(v, i) ? <small> {note(v, i)}</small> : null}</span>
         </li>
       ))}
     </ul>

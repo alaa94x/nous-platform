@@ -43,3 +43,4 @@
 .leads__tidy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--warn-soft); border-color: transparent; box-shadow: none; }
 .leads__tidy p { color: var(--body); max-width: 70ch; }
 .lead { scroll-margin-top: 72px; }
+.lead__pages { margin-top: 6px; font-size: 13.5px; color: var(--muted) !important; }

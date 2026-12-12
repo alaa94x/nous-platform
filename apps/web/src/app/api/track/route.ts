@@ -1,88 +1,74 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-function getClientIp(req: NextRequest): string | null {
-  const forwarded = req.headers.get('X-Forwarded-For')
-  if (forwarded) return forwarded.split(',')[0].trim()
-  return req.headers.get('X-Real-IP')
-}
+// Only events the site actually sends. Anything else is rejected.
+const EVENTS = new Set([
+  'page_view',
+  'page_engaged',
+  'contact_click',
+  'contact_form_started',
+  'contact_form_step',
+  'contact_form_error',
+  'contact_form_submitted',
+  'web_vital',
+])
 
-function isPrivateIp(ip: string): boolean {
-  if (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost') return true
-  if (ip.startsWith('192.168.') || ip.startsWith('10.')) return true
-  // 172.16.0.0 – 172.31.255.255
-  const m = ip.match(/^172\.(\d+)\./)
-  if (m && +m[1] >= 16 && +m[1] <= 31) return true
-  return false
-}
+// Crawlers, previews and headless browsers that run JavaScript.
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|quora link|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|curl|wget|python|node-fetch|axios|go-http/i
 
-async function resolveCountry(req: NextRequest): Promise<string | null> {
-  // Cloudflare - injected automatically, zero latency
+const str = (v: unknown, max: number) => (typeof v === 'string' && v.length ? v.slice(0, max) : null)
+
+function country(req: NextRequest): string | null {
+  // Cloudflare sits in front of the site and adds the visitor's country.
   const cf = req.headers.get('CF-IPCountry')
-  if (cf && cf !== 'XX' && cf !== 'T1') return cf.toUpperCase()
-
-  // Vercel Edge - injected automatically, zero latency
-  const vercel = req.headers.get('X-Vercel-IP-Country')
-  if (vercel) return vercel.toUpperCase()
-
-  // Fallback: IP geolocation (other hosts or local tunnels)
-  const ip = getClientIp(req)
-  if (!ip || isPrivateIp(ip)) return null
-
-  try {
-    const res = await fetch(`https://ipapi.co/${ip}/country/`, {
-      signal: AbortSignal.timeout(2000),
-    })
-    if (!res.ok) return null
-    const country = (await res.text()).trim()
-    // ipapi.co returns the 2-letter code or "Undefined" on failure
-    return country.length === 2 ? country.toUpperCase() : null
-  } catch {
-    return null
-  }
+  if (cf && /^[A-Z]{2}$/i.test(cf) && cf !== 'XX' && cf !== 'T1') return cf.toUpperCase()
+  return null
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json() as {
-      event?: string
-      path?: string
-      metadata?: unknown
-      session_id?: string
-      referrer?: string | null
-      device?: string
-    }
-    const { event, path, metadata, session_id, referrer, device } = body
-    if (!event || typeof event !== 'string' || event.length > 80) {
+    if (BOT_UA.test(req.headers.get('user-agent') ?? '')) return NextResponse.json({ ok: true })
+
+    // sendBeacon posts text/plain, fetch posts JSON: read the text either way.
+    const text = await req.text()
+    if (text.length > 4000) return NextResponse.json({ ok: false }, { status: 413 })
+    const body = JSON.parse(text) as Record<string, unknown>
+
+    const event = body.event
+    if (typeof event !== 'string' || !EVENTS.has(event)) {
       return NextResponse.json({ ok: false }, { status: 400 })
     }
-    // metadata is client-controlled and otherwise unbounded — cap it so a
-    // malicious or buggy client can't bloat the analytics table indefinitely.
-    if (metadata !== undefined && JSON.stringify(metadata).length > 2000) {
+    const metadata = body.metadata && typeof body.metadata === 'object' ? body.metadata : null
+    if (metadata && JSON.stringify(metadata).length > 2000) {
       return NextResponse.json({ ok: false }, { status: 400 })
     }
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-    // Public event ingestion — the anon key is sufficient (see the
-    // public_insert_analytics policy in supabase/migrations/001_rls_policies.sql).
+    // Public event ingestion: the anon key is enough (public_insert_analytics policy).
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    if (!url || !key || url.includes('your-project')) {
-      return NextResponse.json({ ok: true })
+    if (!url || !key || url.includes('your-project')) return NextResponse.json({ ok: true })
+
+    const device = ['mobile', 'tablet', 'desktop'].includes(body.device as string) ? (body.device as string) : null
+    const row = {
+      event,
+      path: str(body.path, 300),
+      metadata,
+      session_id: str(body.session_id, 64),
+      country: country(req),
+      referrer: str(body.referrer, 500),
+      device,
+    }
+    const extra = {
+      visitor_id: str(body.visitor_id, 64),
+      lang: body.lang === 'ar' ? 'ar' : body.lang === 'en' ? 'en' : null,
     }
 
-    const country = await resolveCountry(req)
     const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
-    await db.from('analytics_events').insert({
-      event,
-      path,
-      metadata,
-      session_id: session_id ?? null,
-      country,
-      referrer: referrer ?? null,
-      device: device ?? null,
-    })
+    const { error } = await db.from('analytics_events').insert({ ...row, ...extra })
+    // Before migration 021 runs, the new columns don't exist yet: save without them.
+    if (error) await db.from('analytics_events').insert(row)
     return NextResponse.json({ ok: true })
   } catch {
-    return NextResponse.json({ ok: false }, { status: 500 })
+    return NextResponse.json({ ok: false }, { status: 400 })
   }
 }

@@ -177,6 +177,13 @@ export interface Database {
           services: string[] | null
           message: string | null
           status: 'new' | 'in_review' | 'closed'
+          session_id: string | null
+          visitor_id: string | null
+          referrer: string | null
+          landing_path: string | null
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
           created_at: string
         }
         Insert: {
@@ -187,6 +194,13 @@ export interface Database {
           services?: string[] | null
           message?: string | null
           status?: 'new' | 'in_review' | 'closed'
+          session_id?: string | null
+          visitor_id?: string | null
+          referrer?: string | null
+          landing_path?: string | null
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
           created_at?: string
         }
         Update: {
@@ -197,6 +211,13 @@ export interface Database {
           services?: string[] | null
           message?: string | null
           status?: 'new' | 'in_review' | 'closed'
+          session_id?: string | null
+          visitor_id?: string | null
+          referrer?: string | null
+          landing_path?: string | null
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
           created_at?: string
         }
       }
@@ -210,6 +231,8 @@ export interface Database {
           country: string | null
           referrer: string | null
           device: string | null
+          visitor_id: string | null
+          lang: string | null
           created_at: string
         }
         Insert: {
@@ -221,6 +244,8 @@ export interface Database {
           country?: string | null
           referrer?: string | null
           device?: string | null
+          visitor_id?: string | null
+          lang?: string | null
           created_at?: string
         }
         Update: {
@@ -232,6 +257,8 @@ export interface Database {
           country?: string | null
           referrer?: string | null
           device?: string | null
+          visitor_id?: string | null
+          lang?: string | null
           created_at?: string
         }
       }

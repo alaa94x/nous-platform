@@ -25,7 +25,7 @@ function greeting() {
 export default async function TodayPage() {
   const d = await getToday()
   const visitors = change(d.web.visitors, d.web.visitorsPrev)
-  const conversion = d.web.started > 0 ? Math.round((d.web.sent / d.web.started) * 100) : null
+  const reach = d.web.sessions > 0 ? Math.round((d.web.converted / d.web.sessions) * 100) : null
   const urgent = d.attention.filter(a => a.tone === 'danger').length
   const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Qatar' }).format(new Date())
 
@@ -109,28 +109,31 @@ export default async function TodayPage() {
           <h2 id="web-title" className="ui-card__title">Website this week</h2>
           <a href="/dashboard/analytics" className="today__link">Insights <ArrowRight size={14} /></a>
         </div>
+        {!d.web.ready && <p className="ui-card__body ui-stat__note">Website numbers need migration 021_analytics_v2.sql. Run it in the Supabase SQL editor.</p>}
         <div className="web">
           <div className="ui-stat">
-            <span className="ui-stat__label">Visitors</span>
+            <span className="ui-stat__label">People</span>
             <span className="ui-stat__value">{d.web.visitors}</span>
             <span className={`ui-stat__note${visitors.trend ? ` ui-stat__note--${visitors.trend}` : ''}`}>{visitors.text}</span>
           </div>
           <div className="ui-stat">
-            <span className="ui-stat__label">Briefs sent</span>
-            <span className="ui-stat__value">{d.web.sent}</span>
+            <span className="ui-stat__label">Got in touch</span>
+            <span className="ui-stat__value">{d.web.sent + d.web.talks}</span>
             <span className="ui-stat__note">
-              {conversion !== null ? `${conversion}% of the ${d.web.started} who started the form` : d.web.sent > 0 ? 'From the contact page' : 'None this week yet'}
+              {d.web.sent + d.web.talks > 0
+                ? `${d.web.sent} brief${d.web.sent === 1 ? '' : 's'}, ${d.web.talks} opened WhatsApp, email or phone${reach !== null ? ` (${reach}% of visits)` : ''}`
+                : 'Nobody yet this week'}
             </span>
+          </div>
+          <div className="ui-stat">
+            <span className="ui-stat__label">Best source</span>
+            <span className="ui-stat__value ui-stat__value--text">{d.web.topSource ?? 'Not enough data'}</span>
+            <span className="ui-stat__note">{d.web.topSourceNote ?? 'Where the people who get in touch come from'}</span>
           </div>
           <div className="ui-stat">
             <span className="ui-stat__label">Most asked for</span>
             <span className="ui-stat__value ui-stat__value--text">{d.web.topService ?? 'Not enough data'}</span>
-            <span className="ui-stat__note">From recent briefs</span>
-          </div>
-          <div className="ui-stat">
-            <span className="ui-stat__label">Top country</span>
-            <span className="ui-stat__value ui-stat__value--text">{d.web.topCountry ? countryName(d.web.topCountry) : 'Not enough data'}</span>
-            <span className="ui-stat__note">{d.web.topPage ? `Most viewed page: ${d.web.topPage}` : 'Where visitors come from'}</span>
+            <span className="ui-stat__note">{d.web.topCountry ? `Most visitors in ${d.web.topCountry}` : 'From recent briefs'}</span>
           </div>
         </div>
       </section>
@@ -155,6 +158,3 @@ function AttentionRow({ a }: { a: Attention }) {
   )
 }
 
-function countryName(code: string) {
-  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code } catch { return code }
-}
