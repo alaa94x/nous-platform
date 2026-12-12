@@ -71,7 +71,7 @@ const service: ServicePageData = {
     },
     {
       q: 'Do you work with on-premise or hybrid setups?',
-      a: 'Yes. We work with hybrid cloud and on-premise setups, including Contabo VPS and bare-metal environments.',
+      a: 'Yes. We work with hybrid cloud and on-premise setups, including VPS and bare-metal servers.',
     },
     {
       q: 'Can you help with data residency requirements?',

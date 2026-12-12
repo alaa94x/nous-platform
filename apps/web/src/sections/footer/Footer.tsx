@@ -64,7 +64,7 @@ const FOOTER_NAV: FooterNavGroup[] = [
     title: 'Selected Work',
     links: [
       { label: 'Stitched',          href: '/work/stitched' },
-      { label: 'Elite Collections', href: '/work/elite-collections' },
+      { label: 'Elite Collection',  href: '/work/elite-collections' },
       { label: 'The Seventh Sense', href: '/work/the-seventh-sense' },
     ],
   },
@@ -147,7 +147,7 @@ export default function Footer({
       title: 'أعمال مختارة',
       links: [
         { label: 'ستيتشد', href: '/ar/work/stitched' },
-        { label: 'إيليت كوليكشنز', href: '/ar/work/elite-collections' },
+        { label: 'إيليت كولكشن', href: '/ar/work/elite-collections' },
         { label: 'الحاسة السابعة', href: '/ar/work/the-seventh-sense' },
       ],
     },

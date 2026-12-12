@@ -34,7 +34,7 @@ const jsonLd = {
 
 const service: ServicePageData = {
   name: 'Full-Stack Engineering',
-  nameAr: 'تطوير الويب المتكامل',
+  nameAr: 'هندسة البرمجيات المتكاملة',
   slug: 'full-stack',
   tagline: 'Web platforms and APIs built to grow with you.',
   description:

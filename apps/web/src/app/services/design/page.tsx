@@ -38,7 +38,7 @@ const service: ServicePageData = {
   slug: 'design',
   tagline: 'Premium interfaces and motion for brands that care about craft.',
   description:
-    'We design digital products and brand experiences that look and feel like they cost significantly more than they did. Our process is research-first: we audit your audience, your competition, and your brand assets before touching Figma. Every design we deliver is production-ready, not a concept that needs to be re-engineered before it can ship.',
+    'We design digital products and brand experiences that feel considered in every detail. Our process starts with research: we study your audience, your competitors and your brand assets before opening Figma. Everything we deliver is ready to build, not a concept that has to be reworked before it can ship.',
   whatWeDeliver: [
     'UI/UX design for web and mobile (Figma)',
     'Design systems and component libraries',
@@ -49,7 +49,7 @@ const service: ServicePageData = {
     'Brand identity and visual language',
     'Framer-based interactive marketing sites',
   ],
-  techStack: ['Figma', 'Framer', 'GSAP', 'Three.js', 'Motion (Framer Motion)', 'Spline', 'After Effects', 'Lottie', 'CSS Animation', 'WebGL'],
+  techStack: ['Figma', 'Framer', 'GSAP', 'Three.js', 'Motion', 'Spline', 'After Effects', 'Lottie', 'CSS Animation', 'WebGL'],
   useCases: [
     {
       title: 'Brand launch sites',

@@ -40,7 +40,7 @@ const service: ServicePageData = {
   description:
     'We design, build, and deploy production-grade AI systems, from large language model integrations and retrieval-augmented generation pipelines to custom NLP models and AI agents. Every system we build is grounded in real business outcomes, not technology for its own sake.',
   whatWeDeliver: [
-    'LLM integration (GPT-4, Claude, Gemini, open-source models)',
+    'LLM integration (GPT, Claude, Gemini and open-source models)',
     'Retrieval-Augmented Generation (RAG) pipelines',
     'Custom AI agents and autonomous workflows',
     'Natural language processing and text classification',
