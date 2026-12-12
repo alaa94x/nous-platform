@@ -420,6 +420,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           className="n-cmd__form"
           onSubmit={(event) => {
             event.preventDefault()
+            // An empty bar has nothing to send: hand the cursor to the field and
+            // show the shortcuts, instead of jumping to the first one.
+            if (!value.trim() && !open) {
+              inputRef.current?.focus()
+              setActive(0)
+              setOpen(true)
+              return
+            }
             run(items[open ? Math.min(active, items.length - 1) : 0])
           }}
         >
@@ -555,7 +563,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           display: grid; place-items: center; flex: none; width: 52px; height: 40px;
           border: 0; border-radius: 999px; background: transparent; cursor: pointer;
         }
-        .n-cmd__logo:focus-visible, .n-cmd__go:focus-visible { outline: 2px solid #B8E07A; outline-offset: 2px; }
+        .n-cmd .n-cmd__logo:focus-visible, .n-cmd .n-cmd__go:focus-visible { outline: 2px solid #B8E07A; outline-offset: 2px; border-radius: 999px; }
+        .n-cmd .n-cmd__logo:focus:not(:focus-visible), .n-cmd .n-cmd__go:focus:not(:focus-visible) { outline: none; }
         .n-cmd__form { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
         .n-cmd__form input {
           flex: 1 1 auto; min-width: 0; height: 100%;
