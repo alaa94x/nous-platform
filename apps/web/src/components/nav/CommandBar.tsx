@@ -20,6 +20,8 @@ interface CommandBarProps {
   whatsappHref: string
   /** The page's one "start a project" label. */
   ctaLabel: string
+  /** Section anchors the admin has hidden; their shortcuts are left out. */
+  hiddenHashes?: string[]
   /**
    * Whether the page opens with the particle stage. Without it (inner pages)
    * the bar grows out of the NOUS lockup instead, as soon as the visitor scrolls.
@@ -77,7 +79,7 @@ function pillPoint(r: DOMRect, u: number): [number, number] {
  * out of the stage and trace a floating command bar, which then becomes
  * solid: type what you want to build, or jump to a section.
  */
-export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, withHero = true, withBar = true }: CommandBarProps) {
+export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, hiddenHashes, withHero = true, withBar = true }: CommandBarProps) {
   const dictionary = getDictionary(locale)
   const copy = dictionary.command
   const isAr = locale === 'ar'
@@ -117,7 +119,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
       keys: 'faq cost price pricing time timeline long سعر أسعار تكلفة مدة وقت أسئلة' },
     { id: 'whatsapp', label: dictionary.hero.secondary, sub: copy.whatsappSub, href: whatsappHref,
       keys: 'whatsapp talk call contact chat واتساب تواصل اتصال محادثة' },
-  ], [dictionary, copy, whatsappHref])
+  ].filter((item) => !item.hash || !hiddenHashes?.includes(item.hash)), [dictionary, copy, whatsappHref, hiddenHashes])
 
   const items = useMemo<Item[]>(() => {
     const query = value.trim()
@@ -179,9 +181,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
       ;(inStage ? onDark : onLight).rect(x, y, size, size)
     }
     ctx.globalAlpha = alpha
-    ctx.fillStyle = 'rgba(184, 224, 122, .8)'
+    ctx.fillStyle = 'rgba(163, 230, 53, .8)'
     ctx.fill(onDark)
-    ctx.fillStyle = 'rgba(8, 71, 52, .78)'
+    ctx.fillStyle = 'rgba(30, 27, 75, .78)'
     ctx.fill(onLight)
     ctx.globalAlpha = 1
 
@@ -383,7 +385,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
         <div className="n-container n-cmdtop__row">
           <Link ref={brandRef} href={home} className="n-cmdtop__brand" aria-hidden={lockupInBar ? true : undefined} tabIndex={lockupInBar ? -1 : undefined} aria-label={isAr ? `${name}، الرئيسية` : `${name}, home`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/nous-logo.svg" alt="" width={50} height={20} />
+            <img src="/nous-logo-light.svg" alt="" width={50} height={20} />
             <span dir="ltr">{name}</span>
           </Link>
           <LanguageSwitch locale={locale} label={dictionary.nav.switchLabel} className="n-cmdtop__lang" />
@@ -413,7 +415,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
             else router.push(home)
           }}
         >
-          <NousLogo width={44} height={18} mint="#5fb89a" dark="currentColor" />
+          <NousLogo width={44} height={18} mint="#A3E635" dark="currentColor" />
           {!withHero && <span className="n-cmd__word" dir="ltr">{name}</span>}
         </button>
         <form
@@ -501,7 +503,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           display: inline-flex; align-items: center; justify-content: center;
           min-width: 56px; min-height: 40px; padding: 0 16px; border-radius: 999px;
           border: 1px solid var(--n-line-strong);
-          background: rgba(246, 250, 240, .72);
+          background: rgba(253, 253, 255, .72);
           -webkit-backdrop-filter: blur(10px);
           backdrop-filter: blur(10px);
           font-size: 14px; font-weight: 500; color: var(--n-ink);
@@ -510,7 +512,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
         .n-cmdtop__lang[lang="ar"] { font-family: var(--font-arabic); }
         .n-cmdtop__lang[lang="en"] { font-family: var(--font-body); }
         @media (hover: hover) and (pointer: fine) {
-          .n-cmdtop__lang:hover { background: #F6FAF0; border-color: var(--n-ink); }
+          .n-cmdtop__lang:hover { background: var(--n-card); border-color: var(--n-ink); }
         }
 
         .n-cmdflight {
@@ -537,7 +539,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           padding-inline: 14px 7px;
           isolation: isolate;
           border-radius: 999px;
-          color: color-mix(in srgb, #F6FAF0 calc(var(--fg, 1) * 100%), var(--n-ink));
+          color: color-mix(in srgb, #F4F3FA calc(var(--fg, 1) * 100%), var(--n-ink));
           opacity: 0;
         }
         .n-cmd::before {
@@ -547,7 +549,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           z-index: -1;
           border-radius: inherit;
           background: var(--n-ink);
-          box-shadow: 0 14px 34px -10px rgba(11, 31, 24, .45);
+          box-shadow: 0 14px 34px -10px rgb(var(--n-tone) / .45);
           opacity: var(--b, 1);
         }
         /* Inner pages: the bar starts as the NOUS lockup (placed from script) and stretches out. */
@@ -555,37 +557,39 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
         .n-cmd[data-mode="logo"] .n-cmd__form { opacity: var(--in); }
         .n-cmd[data-mode="logo"]:not([data-field="on"]) .n-cmd__form { display: none; }
         .n-cmd[data-mode="logo"] .n-cmd__logo { display: inline-flex; align-items: center; width: auto; gap: 10px; padding-inline: 4px; color: inherit; }
+        /* The mark is violet on the light page and turns lime as the indigo bar fills in behind it. */
+        .n-cmd__logo svg [fill="#A3E635"] { fill: color-mix(in srgb, #A3E635 calc(var(--b, 1) * 100%), #7C3AED); }
         .n-cmd__word { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; opacity: var(--wm, 0); }
         .n-cmd[data-word="off"] .n-cmd__word { display: none; }
         .n-cmdtop__brand[aria-hidden="true"] { visibility: hidden; }
-        .n-cmd[data-docked="true"]:focus-within { box-shadow: 0 0 0 3px rgba(184, 224, 122, .45), 0 14px 34px -10px rgba(11, 31, 24, .45); }
+        .n-cmd[data-docked="true"]:focus-within { box-shadow: 0 0 0 3px rgba(163, 230, 53, .45), 0 14px 34px -10px rgba(10, 8, 34, .45); }
         .n-cmd__logo {
           display: grid; place-items: center; flex: none; width: 52px; height: 40px;
           border: 0; border-radius: 999px; background: transparent; cursor: pointer;
         }
-        .n-cmd .n-cmd__logo:focus-visible, .n-cmd .n-cmd__go:focus-visible { outline: 2px solid #B8E07A; outline-offset: 2px; border-radius: 999px; }
+        .n-cmd .n-cmd__logo:focus-visible, .n-cmd .n-cmd__go:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; border-radius: 999px; }
         .n-cmd .n-cmd__logo:focus:not(:focus-visible), .n-cmd .n-cmd__go:focus:not(:focus-visible) { outline: none; }
         .n-cmd__form { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
         .n-cmd__form input {
           flex: 1 1 auto; min-width: 0; height: 100%;
-          border: 0; background: transparent; color: #F6FAF0;
+          border: 0; background: transparent; color: #F4F3FA;
           font: inherit; font-size: 16px; outline: none;
         }
         .n-cmd__form input:focus, .n-cmd__form input:focus-visible { outline: none; box-shadow: none; }
-        .n-cmd__form input::placeholder { color: rgba(246, 250, 240, .64); }
+        .n-cmd__form input::placeholder { color: rgba(244, 243, 250, .64); }
         .n-cmd__go {
           display: grid; place-items: center; flex: none; width: 42px; height: 42px;
-          border: 0; border-radius: 999px; background: #B8E07A; color: #0B3328; cursor: pointer;
+          border: 0; border-radius: 999px; background: #A3E635; color: #1E1B4B; cursor: pointer;
           transition: background-color .2s var(--ease-out), transform .15s var(--ease-out);
         }
-        .n-cmd__go:hover { background: #CDEB9C; }
+        .n-cmd__go:hover { background: #B8EE5C; }
         .n-cmd__go:active { transform: scale(.94); }
         .n-cmd__list {
           position: absolute; left: 0; right: 0; top: calc(100% + 8px);
           margin: 0; padding: 8px; list-style: none;
-          background: #F6FAF0; color: var(--n-ink);
+          background: var(--n-card); color: var(--n-ink);
           border: 1px solid var(--n-line); border-radius: 20px;
-          box-shadow: 0 20px 50px -12px rgba(11, 31, 24, .3);
+          box-shadow: 0 20px 50px -12px rgba(10, 8, 34, .3);
         }
         .n-cmd__list[hidden] { display: none; }
         .n-cmd__opt {
@@ -596,7 +600,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
           min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
           font-size: 13px; font-weight: 400; color: var(--n-body);
         }
-        .n-cmd__opt[aria-selected="true"] { background: #E4F5D4; }
+        .n-cmd__opt[aria-selected="true"] { background: var(--n-tint); }
 
         @media (max-width: 760px) {
           .n-cmdtop__row { height: 68px; }

@@ -124,7 +124,7 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     hero: {
       eyebrow: 'Nous · Digital Systems',
       headline: 'Fluent in machine. Written for humans.',
-      subtext: 'AI, apps and platforms, built by one team from the first idea to the product people use every day.',
+      subtext: 'Nous builds websites, apps and AI for companies that want serious technology their customers never have to think about.',
       primary: 'Start a project',
       secondary: 'WhatsApp',
       location: 'Anywhere',
@@ -147,8 +147,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     about: {
       title: 'Why Nous',
-      body: 'Great ideas get lost between too many hands. So we keep strategy, design and engineering in one senior team, and nothing gets lost on the way to launch.',
-      note: 'Small by choice. Bilingual by nature. The people who plan your product are the people who build it.',
+      body: 'Most software works. Very little of it gets used. We build for the moment a real person opens it and knows exactly what to do.',
+      note: 'Strategy, design and engineering sit at one table, so what we plan is exactly what ships.',
     },
     capabilities: {
       label: '[ THE PROOF ]',
@@ -228,7 +228,7 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     hero: {
       eyebrow: 'نوس · أنظمة رقمية',
       headline: 'نُحدّث الآلة بلغتها، ونكتب للناس بلغتهم.',
-      subtext: 'ذكاء اصطناعي وتطبيقات ومنصات، يصنعها فريق واحد من أول فكرة حتى منتج يستخدمه الناس كل يوم.',
+      subtext: 'نوس تبني المواقع والتطبيقات وحلول الذكاء الاصطناعي لشركات تريد تقنية قوية من الداخل، وسهلة على من يستخدمها.',
       primary: 'ابدأ مشروعك',
       secondary: 'واتساب',
       location: 'من أي مكان',
@@ -251,8 +251,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
     },
     about: {
       title: 'لماذا نوس',
-      body: 'الأفكار الكبيرة تضيع بين الأيدي الكثيرة. لذلك نجمع الاستراتيجية والتصميم والهندسة في فريق خبير واحد، فلا يضيع شيء في الطريق إلى الإطلاق.',
-      note: 'صغارٌ باختيارنا، ثنائيو اللغة بطبعنا. من يخطط لمنتجك هو نفسه من يبنيه.',
+      body: 'معظم البرمجيات تعمل، وقليل منها يُستخدم فعلاً. نحن نبني للحظة التي يفتح فيها شخص حقيقي المنتج ويعرف تماماً ماذا يفعل.',
+      note: 'الاستراتيجية والتصميم والهندسة على طاولة واحدة، فما نخطط له هو بالضبط ما يُطلق.',
     },
     capabilities: {
       label: '[ ما نبنيه ]',

@@ -30,27 +30,38 @@
   --pine-700: #084734;
   --pine-600: #0B5B43;
   --pine-500: #157257;
-  --lime-400: #B6E85B;
-  --lime-300: #CEF17B;
+  --lime-400: #B8EE5C;
+  --lime-300: #A3E635;
   --tea-200: #CDEDB3;
   --tea-100: #E4F5D4;
   /* Accessible secondary tones for Green Tea and Lime surfaces. These replace
      low-opacity pine text that fell below WCAG AA on small metadata. */
   --light-muted: #3F6854;
   --light-micro: #365F4B;
-  --paper-100: #F2F5EC;
+  --paper-100: #F4F3FA;
   --paper-50: #F8FAF4;
 
-  --bg: var(--ink-900);
-  --bg2: #13241F;
-  --surface: #172B25;
+  /* Indigo + lime system (Dec 2026), light theme. Off-white page, indigo
+     ink and indigo feature panels, lime only for the primary action,
+     violet only inside visuals. */
+  --indigo-950: #110F2E;
+  --indigo-900: #15133A;
+  --indigo-800: #1E1B4B;
+  --indigo-700: #262360;
+  --indigo-600: #2E2A70;
+  --violet-soft: #4B3FA6;
+  --n-tone: 30 27 75;
+
+  --bg: var(--indigo-800);
+  --bg2: var(--indigo-900);
+  --surface: var(--indigo-700);
   --text: var(--paper-100);
   --accent: var(--lime-300);
   --mint: var(--lime-300);
   --emerald: var(--pine-700);
   --lime: var(--lime-300);
   --green-tea: var(--tea-200);
-  --muted: #9DB8AE;
+  --muted: #A3A8C3;
   --border:  rgba(255, 255, 255, 0.10);
   --border2: rgba(255, 255, 255, 0.06);
   --font-display: var(--font-instrument-sans, 'Helvetica Neue', Arial, sans-serif);
@@ -186,47 +197,55 @@ body {
 /* The footer keeps its light tokens in the global cascade so it never
    inherits the dark root palette during a client navigation. */
 .footer-light {
-  --bg: var(--tea-100);
-  --text: var(--pine-800);
-  --muted: var(--light-muted);
-  --border: rgba(8, 71, 52, .2);
-  --accent: var(--pine-700);
+  --bg: #F5F3FF;
+  --text: var(--indigo-800);
+  --muted: #586079;
+  --border: rgb(var(--n-tone) / .16);
+  --accent: var(--indigo-800);
   color: var(--text);
-  background: var(--tea-100);
+  background: #F5F3FF;
 }
 
-/* ══ Nous UI: light green-tea system ═══════════════════════════════════
-   One theme, one type scale, one radius scale, one accent.
+/* ══ Nous UI: light indigo system ═════════════════════════════════════
+   One theme, one type scale, one radius scale.
    Type:   12 / 14 / 16 / 18 / 20 / 24 / clamp(34-52) / clamp(44-72)
    Radius: 8 (chips, inputs) / 16 (cards, media) / pill (buttons, nav)
-   Accent: pine. Lime is only used inside the pine feature surfaces. */
+   Indigo: ink, links, icons, focus and the dark feature panels.
+   Lime: the primary action only (and highlights inside indigo panels).
+   Violet: glows inside visuals only. */
 .n-page, .n-chrome {
-  --n-page: var(--tea-100);
-  --n-card: #F6FAF0;
-  --n-tint: var(--tea-200);
-  --n-strong: var(--pine-800);
-  --n-ink: #0B1F18;
-  --n-body: #36564A;
-  --n-muted: #4B6A5C;
-  --n-line: rgba(8, 71, 52, .12);
-  --n-line-strong: rgba(8, 71, 52, .22);
-  --n-accent: var(--pine-700);
-  --n-accent-hover: var(--pine-800);
-  --n-on-accent: #F6FAF0;
+  --n-page: #F5F3FF;
+  --n-card: #FDFDFF;
+  --n-tint: #EBE7FC;
+  --n-strong: var(--indigo-800);
+  --n-ink: var(--indigo-800);
+  --n-body: #45436B;
+  --n-muted: #586079;
+  --n-line: rgb(var(--n-tone) / .10);
+  --n-line-strong: rgb(var(--n-tone) / .20);
+  --n-accent: var(--indigo-800);
+  --n-accent-hover: var(--indigo-950);
+  --n-on-accent: #F4F3FA;
+  --n-action: var(--lime-300);
+  --n-action-hover: var(--lime-400);
+  --n-on-action: var(--indigo-800);
+  --n-violet: var(--violet-soft);
+  --n-field: #FDFDFF;
   --n-r-sm: 8px;
   --n-r-md: 16px;
-  --n-shadow: 0 1px 2px rgba(8, 71, 52, .05), 0 12px 32px -18px rgba(8, 71, 52, .28);
+  --n-shadow: 0 1px 2px rgb(var(--n-tone) / .05), 0 12px 32px -18px rgb(var(--n-tone) / .28);
   --n-container: 1200px;
   --n-gutter: 24px;
   --n-section: 112px;
 }
 .n-page {
   background: var(--n-page);
+  color-scheme: light;
   color: var(--n-ink);
   font-family: var(--font-body);
 }
 [dir="rtl"].n-page, .n-page [dir="rtl"] { font-family: var(--font-arabic); }
-body:has(.n-page) { background: var(--tea-100); }
+body:has(.n-page) { background: #F5F3FF; }
 
 .n-container {
   width: 100%;
@@ -238,15 +257,35 @@ body:has(.n-page) { background: var(--tea-100); }
    always exactly one --n-section regardless of wrapper elements. */
 .n-section { padding-top: var(--n-section); }
 
-/* Type */
+/* Type scale: seven steps, one size per role.
+   display  hero headline only
+   h2       every section title, the Why Nous statement
+   h3       card, step, fact and FAQ titles
+   lead     the line under a section title
+   body / small / micro
+   Arabic display sizes run about 10% smaller with more line height,
+   because Arabic glyphs read larger at the same size. */
+:root {
+  --t-display: clamp(40px, 4.4vw, 64px);
+  --t-h2: clamp(30px, 3.3vw, 48px);
+  --t-h3: clamp(20px, 1.55vw, 22px);
+  --t-lead: clamp(18px, 1.4vw, 20px);
+  --t-body: 16px;
+  --t-small: 14px;
+  --t-micro: 12px;
+}
+[dir="rtl"] {
+  --t-display: clamp(36px, 4vw, 58px);
+  --t-h2: clamp(28px, 3vw, 44px);
+}
 .n-h1, .n-h2, .n-h3 { margin: 0; font-family: var(--font-display); font-weight: 500; color: var(--n-ink); text-wrap: balance; }
-.n-h1 { font-size: clamp(44px, 5.2vw, 72px); line-height: 1.02; letter-spacing: -.04em; }
-.n-h2 { font-size: clamp(34px, 3.6vw, 52px); line-height: 1.06; letter-spacing: -.035em; }
-.n-h3 { font-size: 20px; line-height: 1.3; letter-spacing: -.015em; }
-.n-h3--lg { font-size: 24px; letter-spacing: -.02em; }
-.n-lead { margin: 0; max-width: 56ch; font-size: 18px; line-height: 1.6; color: var(--n-body); text-wrap: pretty; }
-.n-body { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.6; color: var(--n-body); text-wrap: pretty; }
-.n-small { font-size: 14px; line-height: 1.5; color: var(--n-muted); }
+.n-h1 { font-size: var(--t-display); line-height: 1.04; letter-spacing: -.04em; }
+.n-h2 { font-size: var(--t-h2); line-height: 1.1; letter-spacing: -.03em; }
+.n-h3 { font-size: var(--t-h3); line-height: 1.3; letter-spacing: -.015em; }
+.n-h3--lg { letter-spacing: -.02em; }
+.n-lead { margin: 0; max-width: 56ch; font-size: var(--t-lead); line-height: 1.6; color: var(--n-body); text-wrap: pretty; }
+.n-body { margin: 0; max-width: 62ch; font-size: var(--t-body); line-height: 1.6; color: var(--n-body); text-wrap: pretty; }
+.n-small { font-size: var(--t-small); line-height: 1.5; color: var(--n-muted); }
 [dir="rtl"] .n-h1, [dir="rtl"] .n-h2, [dir="rtl"] .n-h3 { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.3; }
 [dir="rtl"] .n-lead, [dir="rtl"] .n-body { line-height: 1.85; }
 
@@ -265,13 +304,13 @@ body:has(.n-page) { background: var(--tea-100); }
   transition: background-color var(--motion-ui) ease, border-color var(--motion-ui) ease, color var(--motion-ui) ease, transform var(--motion-fast) var(--ease-out);
 }
 .n-btn:active { transform: scale(.98); }
-.n-btn--primary { background: var(--n-accent); color: var(--n-on-accent); }
+.n-btn--primary { background: var(--n-action); color: var(--n-on-action); }
 .n-btn--secondary { background: transparent; color: var(--n-ink); border-color: var(--n-line-strong); }
 .n-btn--sm { min-height: 40px; padding: 0 18px; font-size: 14px; }
 .n-btn svg { flex: 0 0 auto; }
 @media (hover: hover) and (pointer: fine) {
-  .n-btn--primary:hover { background: var(--n-accent-hover); }
-  .n-btn--secondary:hover { background: rgba(8, 71, 52, .06); border-color: var(--n-accent); }
+  .n-btn--primary:hover { background: var(--n-action-hover); }
+  .n-btn--secondary:hover { background: rgb(var(--n-tone) / .06); border-color: var(--n-accent); }
 }
 [dir="rtl"] .n-btn { font-family: var(--font-arabic); }
 .n-page :focus-visible, .n-chrome :focus-visible { outline: 2px solid var(--n-accent); outline-offset: 3px; border-radius: 4px; }
@@ -306,8 +345,8 @@ body:has(.n-page) { background: var(--tea-100); }
 [dir="rtl"] .n-loader__bar { transform-origin: right center; }
 @keyframes n-loader-in { to { opacity: 1; } }
 @keyframes n-loader-breathe {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(21, 114, 87, 0)); }
-  50% { transform: scale(1.04); filter: drop-shadow(0 0 18px rgba(21, 114, 87, .35)); }
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(163, 230, 53, 0)); }
+  50% { transform: scale(1.04); filter: drop-shadow(0 0 18px rgba(163, 230, 53, .35)); }
 }
 @keyframes n-loader-bar { to { transform: scaleX(.85); } }
 @media (prefers-reduced-motion: reduce) { .n-loader__bar { display: none; } .n-loader__mark { opacity: 1; } }
@@ -315,7 +354,7 @@ body:has(.n-page) { background: var(--tea-100); }
 /* Status pages: 404, error, offline. */
 .n-status { min-height: 100dvh; display: grid; place-items: center; padding: 96px var(--n-gutter); text-align: center; }
 .n-status__box { display: grid; gap: 18px; justify-items: center; max-width: 620px; }
-.n-status__code { font-family: var(--font-display); font-size: clamp(96px, 16vw, 180px); font-weight: 500; line-height: .9; letter-spacing: -.05em; color: rgba(8, 71, 52, .16); }
+.n-status__code { font-family: var(--font-display); font-size: clamp(96px, 16vw, 180px); font-weight: 500; line-height: .9; letter-spacing: -.05em; color: rgb(var(--n-tone) / .16); }
 .n-status .n-h1 { font-size: clamp(34px, 4.4vw, 56px); }
 .n-status__ar { margin: 0; font-family: var(--font-display-ar); font-size: clamp(22px, 2.6vw, 30px); color: var(--n-body); }
 .n-status__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
@@ -324,15 +363,14 @@ body:has(.n-page) { background: var(--tea-100); }
 .n-card { background: var(--n-card); border: 1px solid var(--n-line); border-radius: var(--n-r-md); }
 .n-chip {
   display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px;
-  border-radius: var(--n-r-sm); background: rgba(8, 71, 52, .07);
-  font-size: 12px; font-weight: 500; line-height: 1; color: var(--n-body); white-space: nowrap;
+  border-radius: var(--n-r-sm); background: rgb(var(--n-tone) / .07);
+  font-size: var(--t-micro); font-weight: 500; line-height: 1; color: var(--n-body); white-space: nowrap;
 }
 .n-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 @media (max-width: 767px) {
   .n-page, .n-chrome { --n-gutter: 20px; --n-section: 72px; }
   .n-head { margin-bottom: 36px; gap: 12px; }
-  .n-lead { font-size: 17px; }
 }
 
 a { text-decoration: none; color: inherit; }
@@ -357,7 +395,7 @@ button { font-family: inherit; background: none; border: none; }
 @keyframes badge-rot     { to { transform: rotate(360deg); } }
 @keyframes blink         { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes line-grow     { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes btn-pulse     { 0%, 100% { box-shadow: 0 0 0 0 rgba(8, 71, 52,0); } 50% { box-shadow: 0 0 0 5px rgba(8, 71, 52,.18); } }
+@keyframes btn-pulse     { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--n-tone) / 0); } 50% { box-shadow: 0 0 0 5px rgb(var(--n-tone) / .18); } }
 @keyframes dot-ping      { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.7); opacity: .4; } }
 @keyframes ripple-tap    { to { transform: translate(-50%, -50%) scale(6); opacity: 0; } }
 @keyframes tap-ring      { 0% { transform: translate(-50%, -50%) scale(.3); opacity: .7; } 100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } }
@@ -521,8 +559,8 @@ button { font-family: inherit; background: none; border: none; }
   font-weight: 700;
   letter-spacing: .14em;
   padding: 7px 16px;
-  border-color: rgba(8, 71, 52,.28);
-  background: rgba(8, 71, 52,.06);
+  border-color: rgb(var(--n-tone) / .28);
+  background: rgb(var(--n-tone) / .06);
   transform: translateX(0);
 }
 .svc-cat::before { content: '[ '; opacity: 0; transition: opacity .25s .1s; }
@@ -554,8 +592,8 @@ button { font-family: inherit; background: none; border: none; }
   font-weight: 700;
   letter-spacing: .14em;
   padding: 7px 16px;
-  border-color: rgba(8, 71, 52,.28);
-  background: rgba(8, 71, 52,.06);
+  border-color: rgb(var(--n-tone) / .28);
+  background: rgb(var(--n-tone) / .06);
   transform: translateX(0);
 }
 .svc-item.orb-active .svc-cat::before,
@@ -589,12 +627,12 @@ button { font-family: inherit; background: none; border: none; }
   transition: border-color .25s, background .25s !important;
 }
 .svc-card:hover {
-  border-color: rgba(8, 71, 52,.3) !important;
-  background: rgba(8, 71, 52,.03) !important;
+  border-color: rgb(var(--n-tone) / .3) !important;
+  background: rgb(var(--n-tone) / .03) !important;
 }
 .svc-card.selected {
   border-color: var(--accent) !important;
-  background: rgba(8, 71, 52,.07) !important;
+  background: rgb(var(--n-tone) / .07) !important;
 }
 .svc-card.selected .svc-check {
   background: var(--accent) !important;
@@ -675,8 +713,8 @@ button { font-family: inherit; background: none; border: none; }
   font-weight: 700 !important;
   letter-spacing: .14em !important;
   padding: 7px 16px !important;
-  border-color: rgba(8, 71, 52,.28) !important;
-  background: rgba(8, 71, 52,.06) !important;
+  border-color: rgb(var(--n-tone) / .28) !important;
+  background: rgb(var(--n-tone) / .06) !important;
   transform: translateX(0) !important;
 }
 .mob-acc-item.acc-open .svc-cat::before,

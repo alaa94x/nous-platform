@@ -44,6 +44,14 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
     ? requestedMotion
     : 'standard'
 
+  // Section visibility and behaviour, set from the admin. Anything not set keeps today's behaviour.
+  const shown = (id: string) => s[`section_visible_${id}`] !== 'false'
+  const isOff = (key: string) => s[key] === 'off'
+  const seconds = Math.min(30, Math.max(3, Number(s['testimonials_interval']) || 8))
+  const hiddenHashes = [
+    ['capabilities', '#capabilities'], ['works', '#works'], ['process', '#how-we-work'], ['faq', '#faq'],
+  ].filter(([id]) => !shown(id!)).map(([, hash]) => hash!)
+
   const faqItems = dictionary.faq.items.map((item, index) => ({
     q: setting(`faq_${index + 1}_question`, item.q),
     a: setting(`faq_${index + 1}_answer`, item.a),
@@ -81,11 +89,13 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
     <div className="n-page" lang={locale} dir={dictionary.direction}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
-      <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} />
+      {shown('faq') && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        />
+      )}
+      <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} hiddenHashes={hiddenHashes} />
       <main id="main-content">
         <SectionBoundary name="hero">
           <Hero
@@ -98,29 +108,41 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             locale={locale}
           />
         </SectionBoundary>
+        {shown('about') && (
         <SectionBoundary name="about">
           <WhoWeAre
             locale={locale}
             title={setting('about_title', dictionary.about.title)}
             body={setting('about_body', dictionary.about.body)}
             note={setting('about_note', dictionary.about.note)}
+            highlight={setting('about_highlight', '') || undefined}
+            facts={[1, 2, 3].map(n => ({ title: setting(`about_fact_${n}_title`, ''), text: setting(`about_fact_${n}_text`, '') }))}
+            still={isOff('about_motion')}
           />
         </SectionBoundary>
+        )}
+        {shown('capabilities') && (
         <SectionBoundary name="capabilities">
           <Capabilities
             services={services}
             locale={locale}
             title={setting('capabilities_title', dictionary.capabilities.title)}
+            subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
           />
         </SectionBoundary>
+        )}
+        {shown('works') && (
         <SectionBoundary name="works">
           <Works
             projects={projects}
             locale={locale}
             title={setting('works_title', dictionary.works.title)}
             intro={setting('works_intro', locale === 'ar' ? 'مشاريع حقيقية، ونتائج حقيقية. أدِر العجلة واكتشف.' : 'Real projects, real results. Turn the wheel to explore.')}
+            autoSpin={!isOff('works_autospin')}
           />
         </SectionBoundary>
+        )}
+        {shown('process') && (
         <SectionBoundary name="how-we-work">
           <HowWeWork
             locale={locale}
@@ -128,15 +150,32 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             subtitle={setting('process_subtitle', dictionary.process.subtitle)}
             engagementTitle={setting('process_engagement_title', dictionary.process.engagementTitle)}
             engagementIntro={setting('process_engagement_intro', locale === 'ar' ? 'نختار شكل التعاون بحسب ما يحتاجه المشروع، لا بحسب قالب جاهز.' : 'The way we work follows what the project needs, not a preset package.')}
+            steps={[1, 2, 3, 4].map(n => ({
+              label: setting(`process_step_${n}_label`, ''),
+              heading: setting(`process_step_${n}_heading`, ''),
+              body: setting(`process_step_${n}_body`, ''),
+            }))}
+            engagements={[1, 2, 3].map(n => ({
+              type: setting(`process_engagement_${n}_type`, ''),
+              description: setting(`process_engagement_${n}_description`, ''),
+            }))}
+            still={isOff('process_motion')}
           />
         </SectionBoundary>
+        )}
+        {shown('testimonials') && (
         <SectionBoundary name="testimonials">
           <Testimonials
             testimonials={testimonials}
+            projects={projects}
             locale={locale}
             title={setting('testimonials_title', dictionary.testimonials.title)}
+            autoplay={!isOff('testimonials_autoplay')}
+            seconds={seconds}
           />
         </SectionBoundary>
+        )}
+        {shown('faq') && (
         <SectionBoundary name="faq">
           <FAQ
             locale={locale}
@@ -145,6 +184,8 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             items={faqItems}
           />
         </SectionBoundary>
+        )}
+        {shown('contact') && (
         <SectionBoundary name="contact">
           <ContactCTA
             contactEmail={s['contact_email']}
@@ -156,6 +197,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             responseNote={setting('contact_response_note', locale === 'ar' ? 'نرد خلال ٢٤ ساعة' : 'We reply within 24 hours')}
           />
         </SectionBoundary>
+        )}
       </main>
       <Footer
         siteName={s['site_name']}

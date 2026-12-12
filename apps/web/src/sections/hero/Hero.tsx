@@ -74,8 +74,6 @@ export default function Hero({
         }
         .n-hero__copy { display: grid; gap: 24px; }
         /* Sized for a two-line headline in both languages. */
-        .n-hero__copy .n-h1 { font-size: clamp(38px, 4.1vw, 58px); }
-        @media (max-width: 640px) { [dir="rtl"] .n-hero__copy .n-h1 { font-size: 31px; line-height: 1.35; } }
         .n-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
         .n-hero__visual {
           position: relative;
@@ -83,7 +81,7 @@ export default function Hero({
           overflow: hidden;
           border-radius: var(--n-r-md);
           background:
-            radial-gradient(ellipse 70% 60% at 50% 50%, rgba(21, 114, 87, .45), transparent 70%),
+            radial-gradient(ellipse 70% 60% at 50% 50%, rgba(75, 63, 166, .45), transparent 70%),
             var(--n-strong);
           box-shadow: var(--n-shadow);
         }
@@ -97,10 +95,10 @@ export default function Hero({
           margin: 0;
           min-height: 1.5em;
           text-align: center;
-          font-size: 14px;
+          font-size: var(--t-small);
           line-height: 1.5;
           letter-spacing: .01em;
-          color: rgba(246, 250, 240, .8);
+          color: rgba(244, 243, 250, .8);
           pointer-events: none;
         }
         .n-hero__caption span { display: inline-block; }
@@ -128,33 +126,33 @@ export default function Hero({
           gap: 8px;
           height: 34px;
           padding: 0 14px;
-          border: 1px solid rgba(246, 250, 240, .24);
+          border: 1px solid rgba(244, 243, 250, .24);
           border-radius: 999px;
-          background: rgba(246, 250, 240, .1);
+          background: rgba(244, 243, 250, .1);
           -webkit-backdrop-filter: blur(10px);
           backdrop-filter: blur(10px);
-          color: #F6FAF0;
+          color: #F4F3FA;
           font: inherit;
-          font-size: 13px;
+          font-size: var(--t-small);
           animation: n-tilt-in .6s var(--ease-out) 1.2s both;
         }
         button.n-tilt__chip { cursor: pointer; }
-        button.n-tilt__chip:hover { background: rgba(246, 250, 240, .16); }
-        button.n-tilt__chip:focus-visible { outline: 2px solid #B8E07A; outline-offset: 2px; }
+        button.n-tilt__chip:hover { background: rgba(244, 243, 250, .16); }
+        button.n-tilt__chip:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; }
         .n-tilt__phone { transform-origin: 50% 90%; animation: n-tilt-rock 1.8s ease-in-out 1.8s infinite; }
         .n-tilt__reply {
           margin: 0;
           display: grid;
           gap: 2px;
           text-align: center;
-          font-size: 13px;
+          font-size: var(--t-small);
           line-height: 1.4;
-          color: rgba(246, 250, 240, .82);
+          color: rgba(244, 243, 250, .82);
           opacity: 0;
           transform: translateY(-4px);
           transition: opacity .5s var(--ease-out), transform .5s var(--ease-out);
         }
-        .n-tilt__reply strong { font-size: 17px; font-weight: 500; color: #F6FAF0; letter-spacing: -.01em; }
+        .n-tilt__reply strong { font-size: var(--t-lead); font-weight: 500; color: #F4F3FA; letter-spacing: -.01em; }
         .n-tilt__reply.is-active {
           opacity: 1;
           transform: none;
@@ -171,12 +169,12 @@ export default function Hero({
         @keyframes n-tilt-rock { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-18deg); } 75% { transform: rotate(18deg); } }
         @keyframes n-tilt-word { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
         @keyframes n-tilt-text {
-          0%, 100% { color: #F6FAF0; text-shadow: 0 0 0 rgba(184, 224, 122, 0); }
-          50% { color: #DDF5B8; text-shadow: 0 0 10px rgba(184, 224, 122, .85), 0 0 24px rgba(184, 224, 122, .45); }
+          0%, 100% { color: #F4F3FA; text-shadow: 0 0 0 rgba(163, 230, 53, 0); }
+          50% { color: #D9F7A8; text-shadow: 0 0 10px rgba(163, 230, 53, .85), 0 0 24px rgba(163, 230, 53, .45); }
         }
         @keyframes n-tilt-sub {
-          0%, 100% { color: rgba(246, 250, 240, .82); text-shadow: none; }
-          50% { color: #CDEB9C; text-shadow: 0 0 10px rgba(184, 224, 122, .55); }
+          0%, 100% { color: rgba(244, 243, 250, .82); text-shadow: none; }
+          50% { color: #B8EE5C; text-shadow: 0 0 10px rgba(163, 230, 53, .55); }
         }
 
         @media (prefers-reduced-motion: no-preference) {
@@ -198,7 +196,7 @@ export default function Hero({
         @media (max-width: 480px) {
           .n-hero__actions { margin-top: 4px; }
           .n-hero__actions .n-btn { flex: 1 1 0; padding-inline: 12px; }
-          .n-hero__caption { bottom: 16px; font-size: 13px; }
+          .n-hero__caption { bottom: 16px; }
         }
       `}</style>
     </section>

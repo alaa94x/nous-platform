@@ -21,9 +21,10 @@ interface WorksProps {
   locale?: Locale
   title?: string
   intro?: string
+  autoSpin?: boolean
 }
 
-export default function Works({ projects, locale = 'en', title, intro }: WorksProps) {
+export default function Works({ projects, locale = 'en', title, intro, autoSpin }: WorksProps) {
   const dictionary = getDictionary(locale)
   const isAr = locale === 'ar'
 
@@ -55,8 +56,10 @@ export default function Works({ projects, locale = 'en', title, intro }: WorksPr
           <WorkCylinder
             items={items}
             rtl={isAr}
+            autoSpin={autoSpin}
             labels={{
               region: isAr ? 'أعمالنا' : 'Selected work',
+              all: isAr ? 'كل المشاريع' : 'All projects',
               previous: isAr ? 'المشروع السابق' : 'Previous project',
               next: isAr ? 'المشروع التالي' : 'Next project',
               caseStudy: isAr ? 'اقرأ دراسة الحالة' : 'View case study',
@@ -82,7 +85,7 @@ export default function Works({ projects, locale = 'en', title, intro }: WorksPr
           outline: none;
         }
         .n-cyl__stage:active { cursor: grabbing; }
-        .n-cyl__stage:focus-visible { box-shadow: 0 0 0 3px rgba(8, 71, 52, .35); }
+        .n-cyl__stage:focus-visible { box-shadow: 0 0 0 3px rgb(var(--n-tone) / .35); }
         .n-cyl__drum { position: absolute; inset: 0; transform-style: preserve-3d; }
         .n-cyl__strip {
           position: absolute;
@@ -101,14 +104,53 @@ export default function Works({ projects, locale = 'en', title, intro }: WorksPr
         .n-cyl__shade {
           position: absolute;
           inset: 0;
-          background: #06261C;
+          background: #110F2E;
           opacity: var(--shade, 0);
           pointer-events: none;
         }
         .n-cyl__empty {
           position: absolute; inset: 0; display: grid; place-items: center;
-          font-family: var(--font-display); font-size: 24px; color: var(--n-muted);
+          font-family: var(--font-display); font-size: var(--t-h3); color: var(--n-muted);
         }
+        /* Every project at a glance; tapping one turns the drum to it. */
+        .n-cyl__rail {
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          max-width: 860px;
+          width: 100%;
+          margin-inline: auto;
+          padding: 4px 2px;
+          overflow-x: auto;
+          scroll-snap-type: x proximity;
+          scrollbar-width: none;
+        }
+        .n-cyl__rail::-webkit-scrollbar { display: none; }
+        .n-cyl__thumb {
+          display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
+          min-height: 52px; padding: 6px 14px 6px 6px;
+          border: 1px solid var(--n-line); border-radius: var(--n-r-sm);
+          background: var(--n-card);
+          color: var(--n-muted);
+          scroll-snap-align: center;
+          cursor: pointer;
+          transition: border-color .25s var(--ease-out), color .25s var(--ease-out), transform .2s var(--ease-out);
+        }
+        [dir="rtl"] .n-cyl__thumb { padding: 6px 6px 6px 14px; }
+        .n-cyl__thumb:hover { color: var(--n-ink); border-color: var(--n-line-strong); }
+        .n-cyl__thumb:active { transform: scale(.98); }
+        .n-cyl__thumb:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
+        .n-cyl__thumb[aria-pressed="true"] { color: var(--n-ink); border-color: var(--n-strong); box-shadow: inset 0 -3px 0 var(--lime-300); }
+        .n-cyl__thumb-img {
+          position: relative; flex: 0 0 auto;
+          width: 40px; height: 40px; border-radius: 6px; overflow: hidden;
+          background: var(--n-tint);
+          filter: grayscale(1); opacity: .65;
+          transition: filter .3s var(--ease-out), opacity .3s var(--ease-out);
+        }
+        .n-cyl__thumb:hover .n-cyl__thumb-img,
+        .n-cyl__thumb[aria-pressed="true"] .n-cyl__thumb-img { filter: none; opacity: 1; }
+        .n-cyl__thumb-name { font-size: var(--t-small); font-weight: 500; white-space: nowrap; }
         .n-cyl__info {
           display: grid;
           grid-template-columns: minmax(0, 1fr) auto;
@@ -144,6 +186,13 @@ export default function Works({ projects, locale = 'en', title, intro }: WorksPr
         @media (max-width: 640px) {
           .n-cyl__stage { height: clamp(320px, 92vw, 400px); perspective: 700px; }
           .n-cyl__info { grid-template-columns: 1fr; gap: 20px; }
+          .n-cyl__rail {
+            justify-content: flex-start;
+            width: auto;
+            margin-inline: calc(var(--n-gutter) * -1);
+            padding-inline: var(--n-gutter);
+            scroll-padding-inline: var(--n-gutter);
+          }
         }
       `}</style>
     </section>
