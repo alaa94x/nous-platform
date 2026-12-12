@@ -26,14 +26,17 @@ function subscribe(onChange: () => void) {
 
 function apply(next: 'light' | 'dark') {
   const root = document.documentElement
-  const swap = () => {
-    root.dataset.theme = next
-    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', PAGE[next]))
-  }
   try { localStorage.setItem(KEY, next) } catch {}
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(swap)
-  else swap()
+  // Switch the whole page in one frame. No page-wide fade (a View Transition
+  // snapshots the page and jumps on phones when the toolbar or scroll moves),
+  // and every other transition is paused for that frame so components do not
+  // each animate their colours at their own speed. The switch keeps its motion.
+  root.classList.add('n-theme-swapping')
+  root.dataset.theme = next
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', PAGE[next]))
+  void root.offsetHeight
+  // A timer, not animation frames: frames pause in background tabs and the class would stick.
+  setTimeout(() => root.classList.remove('n-theme-swapping'), 50)
 }
 
 export default function ThemeToggle({ locale, className = '' }: { locale: Locale; className?: string }) {
@@ -166,6 +169,9 @@ export default function ThemeToggle({ locale, className = '' }: { locale: Locale
         }
         .n-theme:active .n-theme__knob { scale: 1.08 .94; }
         .n-theme:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 3px; }
+        .n-theme-swapping *:not(.n-theme, .n-theme *),
+        .n-theme-swapping *:not(.n-theme, .n-theme *)::before,
+        .n-theme-swapping *:not(.n-theme, .n-theme *)::after { transition: none !important; }
         @media (prefers-reduced-motion: reduce) {
           .n-theme__knob, .n-theme__sun, .n-theme__moon, .n-theme__night, .n-theme__stars, .n-theme__clouds { transition: none; }
         }
