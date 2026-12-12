@@ -237,6 +237,11 @@ function ProjectForm({
             <p style={{ fontFamily: 'inherit', fontSize: 13, color: 'var(--muted)', opacity: .55, lineHeight: 1.6, margin: 0 }}>
               Paste a URL from an external CDN or leave empty to use the upload above.
             </p>
+            {buf.image_url?.startsWith('data:') && (
+              <p role="alert" style={{ fontFamily: 'inherit', fontSize: 13, color: '#b42318', lineHeight: 1.6, margin: 0 }}>
+                This is an embedded image, not a link. It gets copied into every page that shows the project and slows the site down. Upload the file above instead.
+              </p>
+            )}
           </div>
         </div>
       </div>

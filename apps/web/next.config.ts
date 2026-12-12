@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   // is explicitly run with Webpack because of the instrumentation dev panic.
   turbopack: {},
 
+  // English and Arabic each have their own root layout (app/(en), app/(ar))
+  // so the server HTML carries the right lang/dir; unmatched URLs then need
+  // app/global-not-found.tsx.
+  experimental: {
+    globalNotFound: true,
+  },
+
   // Localhost covers automated QA; the optional LAN host enables phone testing.
   allowedDevOrigins: [
     'localhost',
