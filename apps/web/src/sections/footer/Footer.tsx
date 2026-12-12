@@ -176,7 +176,7 @@ export default function Footer({
           <div className="n-footer__brand">
             <Link href={home} className="n-footer__logo" aria-label={isAr ? `${siteName}، الرئيسية` : `${siteName}, home`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/nous-logo.svg" alt="" width={50} height={20} />
+              <img src="/nous-logo-light.svg" alt="" width={50} height={20} />
               <span dir="ltr">{siteName}</span>
             </Link>
             <p className="n-small">
@@ -239,7 +239,7 @@ export default function Footer({
           position: relative;
           z-index: 10;
           padding: 64px 0 32px;
-          background: var(--tea-100);
+          background: var(--n-tint);
           color: var(--n-ink);
           border-top: 1px solid var(--n-line);
           font-family: var(--font-body);

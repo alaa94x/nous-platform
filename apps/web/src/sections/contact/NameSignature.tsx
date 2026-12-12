@@ -42,7 +42,7 @@ export default function NameSignature({ name, variant }: { name: string; variant
           overflow: hidden;
           border-radius: var(--n-r-sm);
           background:
-            radial-gradient(ellipse 70% 70% at 50% 50%, rgba(21, 114, 87, .45), transparent 70%),
+            radial-gradient(ellipse 70% 70% at 50% 50%, rgba(75, 63, 166, .45), transparent 70%),
             var(--n-strong);
         }
         .n-sign .n-name-morph { display: block; width: 100%; height: 100%; touch-action: pan-y; }

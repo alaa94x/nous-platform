@@ -171,11 +171,11 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
 
         .n-bento__cell--tint { background: var(--n-tint); border-color: transparent; }
         .n-bento__cell--tint .n-bento__icon { background: var(--n-card); }
-        .n-bento__cell--tint .n-chip { background: rgba(246, 250, 240, .7); }
+        .n-bento__cell--tint .n-chip { background: rgba(244, 243, 250, .7); }
 
         .n-bento__cell--strong {
           background:
-            radial-gradient(ellipse 80% 90% at 100% 0%, rgba(21, 114, 87, .55), transparent 65%),
+            radial-gradient(ellipse 80% 90% at 100% 0%, rgba(75, 63, 166, .55), transparent 65%),
             var(--n-strong);
           border-color: transparent;
           color: var(--paper-100);
@@ -183,8 +183,8 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
         .n-bento__cell--strong .n-h3 { color: var(--paper-100); }
         .n-bento__cell--strong .n-body { color: rgba(242, 245, 236, .78); }
         .n-bento__cell--strong .n-small { color: rgba(242, 245, 236, .66); }
-        .n-bento__cell--strong .n-bento__icon { background: rgba(206, 241, 123, .14); color: var(--lime-300); }
-        .n-bento__cell--strong .n-chip { background: rgba(206, 241, 123, .14); color: var(--tea-100); }
+        .n-bento__cell--strong .n-bento__icon { background: rgba(163, 230, 53, .14); color: var(--lime-300); }
+        .n-bento__cell--strong .n-chip { background: rgba(163, 230, 53, .14); color: var(--paper-100); }
         .n-bento__cell--strong .n-bento__arrow { color: var(--lime-300); }
 
         @media (hover: hover) and (pointer: fine) {

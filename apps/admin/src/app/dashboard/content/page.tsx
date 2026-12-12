@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowSquareOut, FloppyDisk } from '@phosphor-icons/react'
 import { supabase } from '@/lib/supabase'
-import { Badge, Button, Field, Page, SITE_URL, Skeleton, useUI } from '@/components/ui'
+import { Badge, Button, Field, Page, SITE_URL, Skeleton, Switch, useUI } from '@/components/ui'
 import './content.css'
 
 /* Only keys the live homepage reads (apps/web/src/sections/home/HomeExperience.tsx).
    Each pair is stored as <key>_en and <key>_ar. Empty means the site uses its built-in text. */
 type Pair = { key: string; label: string; help?: string; max: number; multiline?: boolean; rows?: number; en?: string; ar?: string }
-type Section = { id: string; title: string; anchor: string; pairs: Pair[] }
+/* Behaviour switches are stored as 'on' / 'off'; a number is stored as its digits. Unset means the default. */
+type Control = { key: string; label: string; help: string; kind: 'switch' | 'seconds'; min?: number; max?: number; fallback?: number }
+/* visible: the section's show/hide switch, stored as section_visible_<id> = 'true' | 'false'. */
+type Section = { id: string; title: string; anchor: string; visible?: string; controls?: Control[]; pairs: Pair[] }
 
 const SECTIONS: Section[] = [
   { id: 'hero', title: 'Top of the homepage', anchor: '', pairs: [
@@ -18,28 +21,63 @@ const SECTIONS: Section[] = [
     { key: 'hero_cta_primary', label: 'Main button', max: 36, en: 'Start a project', ar: 'ابدأ مشروعك' },
     { key: 'hero_cta_secondary', label: 'WhatsApp button', max: 20, en: 'WhatsApp', ar: 'واتساب' },
   ] },
-  { id: 'about', title: 'Why Nous', anchor: '#about', pairs: [
-    { key: 'about_title', label: 'Title', max: 40, en: 'Why Nous', ar: 'لماذا نوس' },
-    { key: 'about_body', label: 'Main paragraph', max: 380, multiline: true, rows: 4 },
-    { key: 'about_note', label: 'Second paragraph', max: 300, multiline: true, rows: 3 },
+  { id: 'about', title: 'Why Nous', anchor: '#about', visible: 'about', controls: [
+    { key: 'about_motion', kind: 'switch', label: 'Animate the statement on scroll', help: 'Words light up one by one and the lime stroke draws as visitors scroll. Off shows it complete.' },
+  ], pairs: [
+    { key: 'about_title', label: 'Section name', help: 'Not shown on the page. Search engines and screen readers use it.', max: 40, en: 'Why Nous', ar: 'لماذا نوس' },
+    { key: 'about_body', label: 'Main statement', help: 'The large line that opens the section.', max: 380, multiline: true, rows: 4 },
+    { key: 'about_highlight', label: 'Words with the lime stroke', help: 'Copy them exactly as they appear in the statement above.', max: 40, en: 'gets used', ar: 'يُستخدم فعلاً' },
+    { key: 'about_note', label: 'Line under the statement', max: 300, multiline: true, rows: 3 },
+    { key: 'about_fact_1_title', label: 'Point 1, title', max: 40, en: "Built to be used", ar: "مصمم ليُستخدم" },
+    { key: 'about_fact_1_text', label: 'Point 1, line', max: 70, en: "Adoption is the goal, not delivery", ar: "الهدف أن يُستخدم، لا أن يُسلَّم" },
+    { key: 'about_fact_2_title', label: 'Point 2, title', max: 40, en: "One table", ar: "طاولة واحدة" },
+    { key: 'about_fact_2_text', label: 'Point 2, line', max: 70, en: "The people who plan it build it", ar: "من يخطط هو من يبني" },
+    { key: 'about_fact_3_title', label: 'Point 3, title', max: 40, en: "Proof, not reports", ar: "نتائج لا تقارير" },
+    { key: 'about_fact_3_text', label: 'Point 3, line', max: 70, en: "Live previews you can click", ar: "نسخ حية تجربها بنفسك" },
   ] },
-  { id: 'capabilities', title: 'What we build', anchor: '#capabilities', pairs: [
+  { id: 'capabilities', title: 'What we build', anchor: '#capabilities', visible: 'capabilities', pairs: [
     { key: 'capabilities_title', label: 'Title', help: 'The services themselves are edited under Services.', max: 54, en: 'What we build', ar: 'ما نبنيه' },
+    { key: 'capabilities_subtitle', label: 'Line under the title', max: 160, multiline: true, rows: 2, en: 'Six crafts, one team. Pick the one you need, or let them work together.', ar: 'ست حِرَف، وفريق واحد. اختر ما تحتاجه، أو دعها تعمل معاً.' },
   ] },
-  { id: 'works', title: 'Selected work', anchor: '#works', pairs: [
+  { id: 'works', title: 'Selected work', anchor: '#works', visible: 'works', controls: [
+    { key: 'works_autospin', kind: 'switch', label: 'Turn the wheel by itself', help: 'The wheel moves to the next project every few seconds while nobody touches it.' },
+  ], pairs: [
     { key: 'works_title', label: 'Title', max: 54, en: 'Selected work', ar: 'أعمال مختارة' },
     { key: 'works_intro', label: 'Introduction', help: 'Projects are edited under Work.', max: 240, multiline: true, rows: 2 },
   ] },
-  { id: 'process', title: 'How we work', anchor: '#process', pairs: [
+  { id: 'process', title: 'How we work', anchor: '#how-we-work', visible: 'process', controls: [
+    { key: 'process_motion', kind: 'switch', label: 'Fill the path on scroll', help: 'The lime line fills between the steps as visitors scroll. Off shows it complete.' },
+  ], pairs: [
     { key: 'process_title', label: 'Title', max: 62 },
     { key: 'process_subtitle', label: 'Introduction', max: 240, multiline: true, rows: 3 },
     { key: 'process_engagement_title', label: 'Ways of working, title', max: 48 },
     { key: 'process_engagement_intro', label: 'Ways of working, introduction', max: 220, multiline: true, rows: 2 },
+    { key: 'process_step_1_label', label: 'Step 1, tag', max: 20, en: "Brief", ar: "الفكرة" },
+    { key: 'process_step_1_heading', label: 'Step 1, title', max: 48, en: "Tell us what you are building", ar: "أخبرنا عمّا تريد بناءه" },
+    { key: 'process_step_1_body', label: 'Step 1, text', max: 200, multiline: true, rows: 2, en: "Submit a project brief or reach us on WhatsApp. We ask the right questions upfront so there are no surprises later.", ar: "أرسل موجز مشروعك أو تواصل معنا عبر واتساب. نطرح الأسئلة الصحيحة منذ البداية." },
+    { key: 'process_step_2_label', label: 'Step 2, tag', max: 20, en: "Scope", ar: "النطاق" },
+    { key: 'process_step_2_heading', label: 'Step 2, title', max: 48, en: "We scope it together", ar: "نحدّد النطاق معاً" },
+    { key: 'process_step_2_body', label: 'Step 2, text', max: 200, multiline: true, rows: 2, en: "Within 24 hours we send a clear proposal covering deliverables, timeline, and a fixed or milestone-based fee.", ar: "خلال 24 ساعة نرسل عرضاً واضحاً يشمل المخرجات والجدول الزمني والتكلفة." },
+    { key: 'process_step_3_label', label: 'Step 3, tag', max: 20, en: "Build", ar: "البناء" },
+    { key: 'process_step_3_heading', label: 'Step 3, title', max: 48, en: "We design and engineer", ar: "نصمم ونطوّر" },
+    { key: 'process_step_3_body', label: 'Step 3, text', max: 200, multiline: true, rows: 2, en: "Our senior team works in focused sprints with live staging previews. You see real progress, not status updates.", ar: "يعمل فريقنا الخبير ضمن مراحل مركّزة مع نسخ تجريبية حية تُظهر التقدم الحقيقي." },
+    { key: 'process_step_4_label', label: 'Step 4, tag', max: 20, en: "Launch", ar: "الإطلاق" },
+    { key: 'process_step_4_heading', label: 'Step 4, title', max: 48, en: "We ship and support", ar: "نطلق وندعم" },
+    { key: 'process_step_4_body', label: 'Step 4, text', max: 200, multiline: true, rows: 2, en: "We handle deployment, performance checks, and post-launch support so the product stays dependable.", ar: "نتولى النشر واختبارات الأداء ودعم ما بعد الإطلاق ليبقى المنتج موثوقاً." },
+    { key: 'process_engagement_1_type', label: 'Way of working 1, title', max: 40, en: "Fixed-scope project", ar: "مشروع محدد النطاق" },
+    { key: 'process_engagement_1_description', label: 'Way of working 1, text', max: 180, multiline: true, rows: 2, en: "Clear brief, agreed price, defined deliverables. Best for new products and redesigns.", ar: "موجز واضح، تكلفة متفق عليها، ومخرجات محددة. مناسب للمنتجات الجديدة وإعادة التصميم." },
+    { key: 'process_engagement_2_type', label: 'Way of working 2, title', max: 40, en: "Ongoing retainer", ar: "تعاون مستمر" },
+    { key: 'process_engagement_2_description', label: 'Way of working 2, text', max: 180, multiline: true, rows: 2, en: "A dedicated monthly allocation for continuous development, design, and maintenance.", ar: "ساعات شهرية مخصصة للتطوير والتصميم والصيانة المستمرة." },
+    { key: 'process_engagement_3_type', label: 'Way of working 3, title', max: 40, en: "AI consultation", ar: "استشارة ذكاء اصطناعي" },
+    { key: 'process_engagement_3_description', label: 'Way of working 3, text', max: 180, multiline: true, rows: 2, en: "A focused engagement to assess AI readiness and architect a solution before build.", ar: "تقييم مركز للجاهزية وبناء معمارية الحل قبل بدء التطوير." },
   ] },
-  { id: 'testimonials', title: 'Testimonials', anchor: '#testimonials', pairs: [
+  { id: 'testimonials', title: 'Testimonials', anchor: '#testimonials', visible: 'testimonials', controls: [
+    { key: 'testimonials_autoplay', kind: 'switch', label: 'Move to the next client by itself', help: 'Pauses while the visitor points at it, and stops once they pick a client.' },
+    { key: 'testimonials_interval', kind: 'seconds', label: 'Seconds per client', help: 'Between 3 and 30.', min: 3, max: 30, fallback: 8 },
+  ], pairs: [
     { key: 'testimonials_title', label: 'Title', help: 'The quotes are edited under Testimonials.', max: 58 },
   ] },
-  { id: 'faq', title: 'Questions and answers', anchor: '#faq', pairs: [
+  { id: 'faq', title: 'Questions and answers', anchor: '#faq', visible: 'faq', pairs: [
     { key: 'faq_title', label: 'Title', max: 54 },
     { key: 'faq_intro', label: 'Introduction', max: 180, multiline: true, rows: 2 },
     ...[1, 2, 3, 4, 5].flatMap(n => [
@@ -47,14 +85,18 @@ const SECTIONS: Section[] = [
       { key: `faq_${n}_answer`, label: `Answer ${n}`, max: 420, multiline: true, rows: 3 },
     ]),
   ] },
-  { id: 'contact', title: 'Contact invitation', anchor: '#contact', pairs: [
+  { id: 'contact', title: 'Contact invitation', anchor: '#contact', visible: 'contact', pairs: [
     { key: 'contact_title', label: 'Title', max: 72 },
     { key: 'contact_support', label: 'Supporting text', max: 260, multiline: true, rows: 3 },
     { key: 'contact_response_note', label: 'Reply time note', max: 48, en: 'We reply within 24 hours', ar: 'نرد خلال ٢٤ ساعة' },
   ] },
 ]
 
-const KEYS = SECTIONS.flatMap(s => s.pairs.flatMap(p => [`${p.key}_en`, `${p.key}_ar`]))
+const visKey = (id: string) => `section_visible_${id}`
+const KEYS = [
+  ...SECTIONS.flatMap(s => s.pairs.flatMap(p => [`${p.key}_en`, `${p.key}_ar`])),
+  ...SECTIONS.flatMap(s => [...(s.visible ? [visKey(s.visible)] : []), ...(s.controls ?? []).map(c => c.key)]),
+]
 
 export default function ContentPage() {
   const { toast } = useUI()
@@ -104,11 +146,12 @@ export default function ContentPage() {
   }
 
   const set = (k: string) => (v: string) => setValues(prev => ({ ...prev, [k]: v }))
+  const isShown = (s: Section) => !s.visible || values[visKey(s.visible)] !== 'false'
 
   return (
     <Page
       title="Page text"
-      subtitle="The words on the nous.qa homepage, in the order visitors see them. Leave a box empty to keep the site's built-in text."
+      subtitle="The words on the nous.qa homepage, in the order visitors see them, with a switch to show or hide each section and its motion settings. Leave a box empty to keep the site's built-in text."
       actions={<a className="ui-btn ui-btn--secondary ui-btn--sm" href={SITE_URL} target="_blank" rel="noreferrer"><ArrowSquareOut size={16} /> Open homepage</a>}
     >
       <div className="content">
@@ -118,6 +161,7 @@ export default function ContentPage() {
             return (
               <a key={s.id} href={`#sec-${s.id}`} aria-current={active === s.id ? 'true' : undefined}>
                 <span>{s.title}</span>
+                {!isShown(s) && <span className="content__hidden">Hidden</span>}
                 {miss > 0 && <span className="content__miss" title={`${miss} Arabic text missing`}>AR {miss}</span>}
               </a>
             )
@@ -127,14 +171,41 @@ export default function ContentPage() {
         <div className="content__body">
           {loading ? [0, 1, 2].map(i => <div key={i} className="ui-card content__sec"><Skeleton h={22} w={200} /><Skeleton h={44} /><Skeleton h={44} /></div>) :
             SECTIONS.map(s => (
-              <section key={s.id} id={`sec-${s.id}`} className="ui-card content__sec">
+              <section key={s.id} id={`sec-${s.id}`} className="ui-card content__sec" data-hidden={!isShown(s) || undefined}>
                 <header className="content__head">
                   <h2 className="ui-card__title">{s.title}</h2>
                   <div className="ui-row">
+                    {s.visible && (
+                      <span className="content__show">
+                        <span>{isShown(s) ? 'Shown on site' : 'Hidden from site'}</span>
+                        <Switch label={`Show ${s.title} on the homepage`} checked={isShown(s)} onChange={on => set(visKey(s.visible!))(on ? 'true' : 'false')} />
+                      </span>
+                    )}
                     {missingAr(s) > 0 && <Badge tone="warn">Arabic missing</Badge>}
                     <a className="content__view" href={`${SITE_URL}/${s.anchor}`} target="_blank" rel="noreferrer">View on site <ArrowSquareOut size={14} /></a>
                   </div>
                 </header>
+                {s.controls && (
+                  <div className="content__controls">
+                    {s.controls.map(c => (
+                      <div key={c.key} className="content__control">
+                        <div><p className="content__control-label">{c.label}</p><p className="content__control-help">{c.help}</p></div>
+                        {c.kind === 'switch' ? (
+                          <Switch label={c.label} checked={values[c.key] !== 'off'} onChange={on => set(c.key)(on ? 'on' : 'off')} />
+                        ) : (
+                          <input
+                            className="content__seconds"
+                            type="number" inputMode="numeric" min={c.min} max={c.max}
+                            aria-label={c.label}
+                            value={values[c.key] ?? ''}
+                            placeholder={String(c.fallback ?? '')}
+                            onChange={e => set(c.key)(e.target.value.replace(/[^0-9]/g, ''))}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="content__cols" aria-hidden="true"><span>English</span><span>Arabic</span></div>
                 {s.pairs.map(p => (
                   <div key={p.key} className="content__pair">

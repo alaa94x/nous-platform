@@ -43,10 +43,10 @@ interface Particle {
 type Point = [number, number]
 
 const TARGET_PARTICLES = 2200
-const COLOR_SOFT = 'rgba(184, 224, 122, 0.55)'
+const COLOR_SOFT = 'rgba(163, 230, 53, 0.55)'
 const COLOR_BRIGHT = 'rgba(214, 240, 170, 0.95)'
 /** Back layer while tilted, and three steps of the moving light. */
-const COLOR_DIM = 'rgba(184, 224, 122, 0.28)'
+const COLOR_DIM = 'rgba(124, 108, 222, 0.4)'
 const LIGHT_STEPS: [string, number][] = [
   ['rgba(205, 236, 160, 0.85)', 1.8],
   ['rgba(226, 246, 190, 0.95)', 2.1],
@@ -178,8 +178,8 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       const radius = 3 + gather * 22 + (time > burstAt ? (time - burstAt) * 0.12 : 0)
       const glow = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, radius)
       glow.addColorStop(0, `rgba(236, 250, 210, ${0.95 * fade})`)
-      glow.addColorStop(0.25, `rgba(184, 224, 122, ${0.55 * fade})`)
-      glow.addColorStop(1, 'rgba(184, 224, 122, 0)')
+      glow.addColorStop(0.25, `rgba(163, 230, 53, ${0.55 * fade})`)
+      glow.addColorStop(1, 'rgba(163, 230, 53, 0)')
       ctx.fillStyle = glow
       ctx.beginPath()
       ctx.arc(width / 2, height / 2, radius, 0, Math.PI * 2)

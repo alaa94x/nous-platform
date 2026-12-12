@@ -441,12 +441,12 @@ function FormStyles() {
       .n-help { margin: 0; font-size: 14px; line-height: 1.5; color: var(--n-muted); }
       .n-input {
         width: 100%; min-height: 52px; padding: 0 16px; border-radius: var(--n-r-sm);
-        border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink);
+        border: 1px solid var(--n-line-strong); background: var(--n-field); color: var(--n-ink);
         font: inherit; font-size: 16px; outline: none;
         transition: border-color var(--motion-ui) ease, box-shadow var(--motion-ui) ease;
       }
-      .n-input::placeholder { color: #6E8A7C; }
-      .n-input:focus { border-color: var(--n-accent); box-shadow: 0 0 0 3px rgba(8, 71, 52, .14); }
+      .n-input::placeholder { color: #6B7190; }
+      .n-input:focus { border-color: var(--n-accent); box-shadow: 0 0 0 3px rgb(var(--n-tone) / .14); }
       .n-input[aria-invalid="true"] { border-color: #B42318; }
       .n-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(180, 35, 24, .14); }
       .n-textarea { min-height: 132px; padding: 14px 16px; line-height: 1.6; resize: none; }
@@ -458,21 +458,21 @@ function FormStyles() {
       .n-cc { position: relative; }
       .n-cc__btn {
         display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 12px;
-        border-radius: var(--n-r-sm); border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink); font-size: 15px; cursor: pointer;
+        border-radius: var(--n-r-sm); border: 1px solid var(--n-line-strong); background: var(--n-field); color: var(--n-ink); font-size: 15px; cursor: pointer;
       }
       .n-cc__btn[aria-expanded="true"] { border-color: var(--n-accent); }
       .n-cc__pop {
         position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 280px;
-        background: #FFFFFF; border: 1px solid var(--n-line); border-radius: var(--n-r-md); box-shadow: var(--n-shadow); overflow: hidden;
+        background: var(--n-field); border: 1px solid var(--n-line); border-radius: var(--n-r-md); box-shadow: var(--n-shadow); overflow: hidden;
       }
       .n-cc__search { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--n-line); color: var(--n-muted); }
-      .n-cc__search:focus-within { background: rgba(8, 71, 52, .04); }
+      .n-cc__search:focus-within { background: rgb(var(--n-tone) / .04); }
       .n-cc__search input:focus-visible { outline: none; }
       .n-cc__search input { flex: 1; height: 46px; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: var(--n-ink); }
       .n-cc__list { list-style: none; margin: 0; padding: 6px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
       .n-cc__list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: var(--n-r-sm); color: var(--n-ink); font-size: 14px; text-align: left; cursor: pointer; }
-      .n-cc__list button:hover, .n-cc__list button:focus-visible { background: rgba(8, 71, 52, .07); }
-      .n-cc__list [aria-selected="true"] button { background: rgba(8, 71, 52, .1); font-weight: 500; }
+      .n-cc__list button:hover, .n-cc__list button:focus-visible { background: rgb(var(--n-tone) / .07); }
+      .n-cc__list [aria-selected="true"] button { background: rgb(var(--n-tone) / .1); font-weight: 500; }
       .n-cc__name { flex: 1; }
       .n-cc__code { color: var(--n-muted); }
       .n-cc__empty { padding: 12px; font-size: 14px; color: var(--n-muted); }
@@ -481,7 +481,7 @@ function FormStyles() {
       .n-svc-pick__item {
         display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
         min-height: 60px; padding: 12px 14px; border-radius: var(--n-r-sm);
-        border: 1px solid var(--n-line-strong); background: #FFFFFF; color: var(--n-ink);
+        border: 1px solid var(--n-line-strong); background: var(--n-field); color: var(--n-ink);
         font-size: 15px; font-weight: 500; line-height: 1.3; text-align: start; cursor: pointer;
         transition: border-color var(--motion-ui) ease, background-color var(--motion-ui) ease, transform var(--motion-fast) var(--ease-out);
       }
@@ -490,7 +490,7 @@ function FormStyles() {
       .n-svc-pick__item small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--n-muted); }
       .n-svc-pick__item--wide { grid-column: 1 / -1; }
       .n-svc-pick__tick { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--n-line-strong); display: grid; place-items: center; color: var(--n-on-accent); }
-      .n-svc-pick__item[aria-pressed="true"] { border-color: var(--n-accent); background: var(--tea-100); }
+      .n-svc-pick__item[aria-pressed="true"] { border-color: var(--n-accent); background: var(--n-tint); }
       .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { background: var(--n-accent); border-color: var(--n-accent); }
       @media (hover: hover) and (pointer: fine) { .n-svc-pick__item:hover { border-color: var(--n-accent); } }
 
@@ -515,7 +515,7 @@ function FormStyles() {
       .n-brief__row { display: grid; gap: 4px; }
       .n-brief dt { font-size: 13px; color: var(--n-muted); }
       .n-brief dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--n-ink); overflow-wrap: anywhere; white-space: pre-line; }
-      .n-brief__empty { color: #7C9488; }
+      .n-brief__empty { color: #6B7190; }
       .n-brief__wa { padding-top: 16px; border-top: 1px solid var(--n-line); }
 
       .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 56px 32px; text-align: center; }
@@ -541,7 +541,7 @@ function FormStyles() {
         .n-form-bar {
           display: flex; align-items: center; justify-content: space-between; gap: 12px;
           position: fixed; inset-inline: 0; bottom: 0; z-index: 30; padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
-          background: rgba(246, 250, 240, .96); border-top: 1px solid var(--n-line); backdrop-filter: blur(12px);
+          background: rgba(244, 243, 250, .96); border-top: 1px solid var(--n-line); backdrop-filter: blur(12px);
         }
         .n-form-bar .n-form__send { flex: 0 0 auto; }
       }

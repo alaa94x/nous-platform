@@ -20,6 +20,8 @@ export interface CylinderItem {
 
 export interface CylinderLabels {
   region: string
+  /** Label for the row of project thumbnails under the drum. */
+  all: string
   previous: string
   next: string
   caseStudy: string
@@ -30,6 +32,8 @@ interface WorkCylinderProps {
   items: CylinderItem[]
   labels: CylinderLabels
   rtl?: boolean
+  /** Turn the drum by itself when nobody is touching it (admin setting). */
+  autoSpin?: boolean
 }
 
 /** The drum always has at least this many strips; projects repeat to fill it. */
@@ -44,11 +48,12 @@ const IDLE_MS = 7000
  * swipe to spin, click a side strip to bring it forward, click the front one
  * to open it. Arrow keys and the buttons below do the same.
  */
-export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinderProps) {
+export default function WorkCylinder({ items, labels, rtl = false, autoSpin = true }: WorkCylinderProps) {
   const reduceMotion = useReducedMotion()
   const router = useRouter()
   const stageRef = useRef<HTMLDivElement>(null)
   const stripRefs = useRef<(HTMLDivElement | null)[]>([])
+  const railRef = useRef<HTMLDivElement>(null)
   const [front, setFront] = useState(0)
 
   const slots = useMemo(() => {
@@ -58,7 +63,7 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
   }, [items])
 
   // Imperative controls the buttons and keys call into the animation loop.
-  const api = useRef<{ step: (dir: number) => void; bringForward: (slot: number) => void }>({ step: () => {}, bringForward: () => {} })
+  const api = useRef<{ step: (dir: number) => void; bringForward: (slot: number) => void; goTo: (item: number) => void }>({ step: () => {}, bringForward: () => {}, goTo: () => {} })
 
   useEffect(() => {
     const stage = stageRef.current
@@ -126,7 +131,7 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (!reduceMotion && !hovered && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
+      if (autoSpin && !reduceMotion && !hovered && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
         lastAuto = now
         target -= side * stepDeg
       }
@@ -189,6 +194,15 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
         lastTouch = performance.now()
         start()
       },
+      // Turn the shortest way to the nearest strip showing this project.
+      goTo: (item: number) => {
+        let best = -1
+        for (let i = 0; i < count; i++) {
+          if (slots[i] !== item) continue
+          if (best < 0 || Math.abs(angleOf(i)) < Math.abs(angleOf(best))) best = i
+        }
+        if (best >= 0) api.current.bringForward(best)
+      },
     }
 
     const onEnter = () => { hovered = true }
@@ -229,7 +243,7 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
       stage.removeEventListener('pointerenter', onEnter)
       stage.removeEventListener('pointerleave', onLeave)
     }
-  }, [slots, rtl, reduceMotion])
+  }, [slots, rtl, reduceMotion, autoSpin])
 
   const open = (item: CylinderItem) => {
     if (!item.href) return
@@ -252,6 +266,17 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
     else return
     e.preventDefault()
   }
+
+  // Keep the active thumbnail in view on narrow screens without moving the page.
+  useEffect(() => {
+    const rail = railRef.current
+    const thumb = rail?.children[front] as HTMLElement | undefined
+    if (!rail || !thumb || rail.scrollWidth <= rail.clientWidth) return
+    // Measured from the screen, so it centres the same way in RTL and LTR.
+    const r = rail.getBoundingClientRect()
+    const t = thumb.getBoundingClientRect()
+    rail.scrollBy({ left: (t.left + t.width / 2) - (r.left + r.width / 2), behavior: reduceMotion ? 'auto' : 'smooth' })
+  }, [front, reduceMotion])
 
   const current = items[front]
   if (!current) return null
@@ -295,6 +320,25 @@ export default function WorkCylinder({ items, labels, rtl = false }: WorkCylinde
           })}
         </div>
       </div>
+
+      {items.length > 1 && (
+        <div ref={railRef} className="n-cyl__rail" role="group" aria-label={labels.all}>
+          {items.map((item, i) => (
+            <button
+              key={item.id}
+              type="button"
+              className="n-cyl__thumb"
+              aria-pressed={i === front}
+              onClick={() => api.current.goTo(i)}
+            >
+              <span className="n-cyl__thumb-img">
+                {item.image && <Image src={item.image} alt="" fill sizes="96px" style={{ objectFit: 'cover' }} />}
+              </span>
+              <span className="n-cyl__thumb-name">{item.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="n-cyl__info">
         <div className="n-cyl__copy" key={current.id} aria-live="polite">

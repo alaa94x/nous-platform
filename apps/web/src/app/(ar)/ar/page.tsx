@@ -6,7 +6,7 @@ import { buildMetadata } from '@/lib/seo'
 export const revalidate = 60
 
 // The homepage is light; match the browser chrome to the page.
-export const viewport: Viewport = { themeColor: '#E4F5D4' }
+export const viewport: Viewport = { themeColor: '#F5F3FF' }
 
 export const metadata: Metadata = buildMetadata({
   locale: 'ar',
