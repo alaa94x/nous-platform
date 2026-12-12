@@ -33,7 +33,7 @@ const ICONS = { ai: Brain, 'full-stack': Browsers, mobile: DeviceMobile, ecommer
 const COPY = {
   en: {
     title: 'Start a project.', lead: 'Four short questions. We reply within 24 hours.',
-    q1: "What's your name?", namePh: 'Your full name', signLabel: 'Your name, written the Nous way',
+    q1: "What's your name?", namePh: 'Your full name',
     q2: 'How can we reach you?', email: 'Email', phone: 'Phone', optional: 'Optional',
     phoneHelp: 'The same number works for WhatsApp.',
     q3: 'What do you need?', q3Help: 'Pick everything that applies.', notSure: 'Not sure yet', notSureHelp: "Tell us the goal and we'll suggest the path.",
@@ -51,7 +51,7 @@ const COPY = {
   },
   ar: {
     title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة قصيرة، ونرد عليك خلال 24 ساعة.',
-    q1: 'ما اسمك؟', namePh: 'اسمك الكامل', signLabel: 'اسمك، مكتوب بأسلوب نوس',
+    q1: 'ما اسمك؟', namePh: 'اسمك الكامل',
     q2: 'كيف نتواصل معك؟', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', optional: 'اختياري',
     phoneHelp: 'الرقم نفسه يصلح للتواصل عبر واتساب.',
     q3: 'بماذا نساعدك؟', q3Help: 'اختر كل ما ينطبق.', notSure: 'لست متأكداً بعد', notSureHelp: 'أخبرنا بهدفك ونقترح عليك الطريق.',
@@ -280,7 +280,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
             <input id="cp-name" className="n-input" value={name} onChange={e => setName(e.target.value)} onBlur={blur('name')}
               placeholder={copy.namePh} autoComplete="name" required aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'cp-name-err' : undefined} />
             <FieldError id="cp-name-err" text={errors.name} />
-            {!wide && <NameSignature name={name} label={copy.signLabel} />}
+            {!wide && <NameSignature name={name} variant="strip" />}
           </Step>
 
           <Step n={2} done={hasEmail && hasPhone} title={copy.q2}>
@@ -356,9 +356,18 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
         <aside className="n-card n-brief" aria-label={copy.summary}>
           <h2 className="n-h3">{copy.summary}</h2>
-          {wide && <NameSignature name={name} label={copy.signLabel} />}
           <dl>
-            <Row label={copy.sName} value={name.trim()} empty={copy.empty} />
+            {wide ? (
+              <div className="n-brief__row">
+                <dt>{copy.sName}</dt>
+                <dd>
+                  <span className="n-sr">{name.trim() || copy.empty}</span>
+                  <NameSignature name={name} variant="panel" />
+                </dd>
+              </div>
+            ) : (
+              <Row label={copy.sName} value={name.trim()} empty={copy.empty} />
+            )}
             <Row label={copy.sReply} value={hasEmail ? email.trim() : ''} empty={copy.empty} ltr />
             {phoneDigits && <Row label={copy.sPhone} value={`${countryCode} ${phone.trim()}`} empty={copy.empty} ltr />}
             <div className="n-brief__row">
