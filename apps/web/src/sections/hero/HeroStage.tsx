@@ -1,15 +1,14 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, ArrowRight, DeviceMobile, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Cursor, DeviceMobile } from '@phosphor-icons/react'
 import { useReducedMotion } from 'motion/react'
 import NameMorph, { type FieldMotionMode, type TiltVector } from './NameMorph'
 
 export interface HeroStageLabels {
-  nameLabel: string
-  namePlaceholder: string
-  nameClear: string
-  nameSubmit: string
+  /** What the stage spells, in order, with a short line under each word. */
+  words: { word: string; caption: string }[]
+  pointerHint: string
   tiltHint: string
   /** Shown once, the first time the visitor actually tilts. */
   tiltTitle: string
@@ -19,14 +18,13 @@ export interface HeroStageLabels {
 interface HeroStageProps {
   mode: FieldMotionMode
   labels: HeroStageLabels
-  /** Right-to-left page: flips the submit arrow. */
-  rtl?: boolean
 }
 
 /** What this device can do: no tilt, tilt after a tap (iOS), or tilt straight away. */
 type TiltSupport = 'none' | 'permission' | 'direct'
 
-const MAX_NAME = 20
+/** Seconds each word holds on the stage. */
+const HOLD_SECONDS = 3.4
 /** Degrees of tilt that count as "fully tilted". */
 const TILT_RANGE = 32
 
@@ -45,8 +43,6 @@ function splitWords(text: string, offset: number) {
   ))
 }
 
-const NAME_KEY = 'nous-hero-name'
-
 const subscribeNever = () => () => {}
 function readTiltSupport(): TiltSupport {
   if (!('DeviceOrientationEvent' in window)) return 'none'
@@ -54,52 +50,29 @@ function readTiltSupport(): TiltSupport {
   const request = (DeviceOrientationEvent as unknown as OrientationEventWithPermission).requestPermission
   return typeof request === 'function' ? 'permission' : 'direct'
 }
+const readFinePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 /**
- * The interactive half of the hero: the particle stage, a field that writes
- * the visitor's name into it, and phone tilt that slides the particles like
- * sand. Tilt follows a slowly drifting baseline, so however the phone is
- * held, that pose becomes "level" and the word settles back.
+ * The visual half of the hero: a particle stage that spells what Nous builds,
+ * one short word at a time with a line under it, reacts to the pointer, and
+ * slides like sand when the phone tilts. Tilt follows a slowly drifting
+ * baseline, so however the phone is held, that pose becomes "level".
  */
-export default function HeroStage({ mode, labels, rtl = false }: HeroStageProps) {
-  const inputId = useId()
+export default function HeroStage({ mode, labels }: HeroStageProps) {
   const reduceMotion = useReducedMotion()
-  const [value, setValue] = useState('')
-  const [name, setName] = useState('')
+  const [wordIndex, setWordIndex] = useState(0)
+  const [pointed, setPointed] = useState(false)
   const [permission, setPermission] = useState<'unasked' | 'granted' | 'denied'>('unasked')
   const tiltRef = useRef<TiltVector>({ x: 0, y: 0 })
-  const inputRef = useRef<HTMLInputElement>(null)
   // Tilt reply: shown once the visitor really tilts, kept while they keep at it.
   const [tiltSpoke, setTiltSpoke] = useState(false)
   const [tiltActive, setTiltActive] = useState(false)
   const [replyRun, setReplyRun] = useState(0)
-  const Arrow = rtl ? ArrowLeft : ArrowRight
 
-  // Bring back a name written earlier in this visit (other page, language switch).
-  useEffect(() => {
-    let saved = ''
-    try {
-      saved = sessionStorage.getItem(NAME_KEY) ?? ''
-    } catch {}
-    if (saved) queueMicrotask(() => setValue(saved))
-  }, [])
-
-  // Write the name into the stage once the visitor pauses typing,
-  // and keep it for the rest of the visit.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = value.trim()
-      setName(next)
-      try {
-        if (next) sessionStorage.setItem(NAME_KEY, next)
-        else sessionStorage.removeItem(NAME_KEY)
-      } catch {}
-    }, 320)
-    return () => window.clearTimeout(timer)
-  }, [value])
-
-  // A written name stays on stage; with no name, Nous alternates its two names.
-  const words = useMemo(() => (name ? [name] : ['نوس', 'NOUS']), [name])
+  const wordsKey = labels.words.map((item) => item.word).join('|')
+  const words = useMemo(() => wordsKey.split('|'), [wordsKey])
+  const caption = labels.words[wordIndex]?.caption ?? ''
+  const onWordChange = useCallback((index: number) => setWordIndex(index), [])
 
   const motionAllowed = mode !== 'off' && reduceMotion !== true
 
@@ -108,6 +81,9 @@ export default function HeroStage({ mode, labels, rtl = false }: HeroStageProps)
   const tiltOn = motionAllowed && (support === 'direct' || (support === 'permission' && permission === 'granted'))
   const tiltAvailable = motionAllowed && support !== 'none' && permission !== 'denied'
   const needsTap = support === 'permission' && permission === 'unasked'
+  // Mouse users get their own invitation, until they take it up.
+  const finePointer = useSyncExternalStore(subscribeNever, readFinePointer, () => false)
+  const pointerHint = motionAllowed && finePointer && support === 'none' && !pointed
 
   // Listen to the device while tilt is on.
   useEffect(() => {
@@ -178,17 +154,23 @@ export default function HeroStage({ mode, labels, rtl = false }: HeroStageProps)
     }
   }
 
-  const writeNow = () => {
-    setName(value.trim())
-    inputRef.current?.blur()
-  }
-
   return (
     <div className="n-hero__visual">
-      {/* A tap anywhere on the stage starts typing; the field below is the real control. */}
-      <div className="n-hero__canvas" aria-hidden="true" onClick={() => inputRef.current?.focus()}>
-        <NameMorph mode={mode} words={words} tiltRef={tiltRef} />
+      <div className="n-hero__canvas" aria-hidden="true" onPointerMove={() => { if (!pointed) setPointed(true) }}>
+        <NameMorph mode={mode} words={words} tiltRef={tiltRef} hold={HOLD_SECONDS} onWordChange={onWordChange} />
       </div>
+      <p className="n-hero__caption" aria-hidden="true">
+        <span key={wordIndex}>{caption}</span>
+      </p>
+
+      {pointerHint && (
+        <div className="n-tilt" aria-hidden="true">
+          <span className="n-tilt__chip">
+            <Cursor size={16} weight="regular" aria-hidden="true" />
+            {labels.pointerHint}
+          </span>
+        </div>
+      )}
 
       {tiltAvailable && (
         <div className="n-tilt">
@@ -212,43 +194,6 @@ export default function HeroStage({ mode, labels, rtl = false }: HeroStageProps)
           )}
         </div>
       )}
-
-      <form
-        className="n-hero__prompt"
-        onSubmit={(event) => {
-          event.preventDefault()
-          writeNow()
-        }}
-      >
-        <label htmlFor={inputId} className="n-hero__prompt-label">
-          {labels.nameLabel}
-        </label>
-        <div className="n-hero__bar">
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="text"
-            value={value}
-            maxLength={MAX_NAME}
-            // Empty: follow the page, so the placeholder sits on the right in Arabic.
-            // Typing: follow the name itself, Arabic or Latin.
-            dir={value ? 'auto' : rtl ? 'rtl' : 'ltr'}
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="done"
-            placeholder={labels.namePlaceholder}
-            onChange={(event) => setValue(event.target.value.replace(/[\u0000-\u001f]/g, ''))}
-          />
-          {value && (
-            <button type="button" className="n-hero__icon" aria-label={labels.nameClear} onClick={() => setValue('')}>
-              <X size={16} weight="regular" aria-hidden="true" />
-            </button>
-          )}
-          <button type="submit" className="n-hero__send" aria-label={labels.nameSubmit}>
-            <Arrow size={16} weight="bold" aria-hidden="true" />
-          </button>
-        </div>
-      </form>
     </div>
   )
 }

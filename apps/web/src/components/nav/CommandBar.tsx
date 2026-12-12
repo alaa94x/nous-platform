@@ -10,6 +10,7 @@ import LanguageSwitch from '@/components/language/LanguageSwitch'
 import NousLogo from '@/components/nav/NousLogo'
 import { heroField } from '@/sections/hero/heroField'
 import { getDictionary } from '@/i18n/dictionaries'
+import { contactChannel, track } from '@/lib/analytics'
 import { brandName } from '@/lib/brand'
 import type { Locale } from '@/i18n/config'
 
@@ -39,11 +40,12 @@ interface Item {
 }
 
 const DRAFT_KEY = 'nous-contact-draft'
-const HERO_NAME_KEY = 'nous-hero-name'
 /** Upper bound on grains drawn in flight, so slow phones keep up. */
 const MAX_GRAINS = 1400
-/** Scroll distance, in viewport heights, over which the bar forms. */
+/** Scroll distance, in viewport heights, over which the bar forms (before the stage is measured). */
 const RUNWAY = 0.9
+/** The flight starts once the stage's top climbs above this share of the viewport. */
+const LIFT_AT = 0.15
 /** Inner pages: scroll distance, in px, over which the lockup stretches into the bar. */
 const LOGO_RUNWAY = 240
 
@@ -149,7 +151,10 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
     const t = progress.current
     const stage = heroField.canvas
     const lifted = t > 0.004
-    if (stage) stage.style.opacity = lifted ? '0' : ''
+    if (stage) {
+      stage.style.opacity = lifted ? '0' : ''
+      stage.closest('.n-hero__visual')?.toggleAttribute('data-lifting', lifted)
+    }
     const alpha = 1 - clamp01((t - 0.86) / 0.14)
     if (!stage || !lifted || alpha <= 0) return
 
@@ -224,7 +229,24 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
   }, [dictionary.direction, reduceMotion])
 
   const apply = useCallback((y: number) => {
-    const t = withHero ? clamp01(y / (window.innerHeight * RUNWAY)) : clamp01(y / LOGO_RUNWAY)
+    let t = clamp01(y / LOGO_RUNWAY)
+    if (withHero) {
+      // The grains leave only once the stage starts to leave the screen, and
+      // the bar is whole by the time the stage has scrolled away, so the word
+      // stays readable for as long as the visitor can see it.
+      const stage = heroField.canvas?.closest('.n-hero__visual') ?? heroField.canvas
+      if (stage) {
+        const r = stage.getBoundingClientRect()
+        const top = r.top + y
+        const start = Math.max(0, top - window.innerHeight * LIFT_AT)
+        const end = Math.max(start + 1, top + r.height - 64)
+        t = clamp01((y - start) / (end - start))
+      } else {
+        t = clamp01(y / (window.innerHeight * RUNWAY))
+      }
+      // Hold the stage's word while its grains are in flight.
+      heroField.frozen = t > 0
+    }
     progress.current = t
 
     const top = topRef.current
@@ -272,7 +294,11 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
       window.removeEventListener('resize', onResize)
       cancelAnimationFrame(frame.current)
       frame.current = 0
-      if (heroField.canvas) heroField.canvas.style.opacity = ''
+      heroField.frozen = false
+      if (heroField.canvas) {
+        heroField.canvas.style.opacity = ''
+        heroField.canvas.closest('.n-hero__visual')?.removeAttribute('data-lifting')
+      }
     }
   }, [apply])
 
@@ -316,15 +342,15 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, w
       return
     }
     if (item.href) {
+      const channel = contactChannel(item.href)
+      if (channel) track('contact_click', { channel, location: 'command_bar' })
       window.open(item.href, '_blank', 'noopener,noreferrer')
       return
     }
     if (item.brief !== undefined) {
       // Carry the idea into the contact form as the start of the brief.
       try {
-        const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null') ?? {
-          name: sessionStorage.getItem(HERO_NAME_KEY) ?? '',
-        }
+        const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null') ?? {}
         if (!draft.message) draft.message = item.brief
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
       } catch { /* storage blocked: the form simply starts empty */ }

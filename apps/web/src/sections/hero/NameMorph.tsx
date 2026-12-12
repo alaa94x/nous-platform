@@ -18,6 +18,15 @@ interface NameMorphProps {
   words?: string[]
   /** Live device tilt; reveals the word's depth and sweeps a light across it. */
   tiltRef?: RefObject<TiltVector>
+  /** Seconds each word holds before the next one forms. */
+  hold?: number
+  /** Called with the index of the word now forming. */
+  onWordChange?: (index: number) => void
+  /**
+   * Hand the grains to the command bar (the homepage hero). Off for other
+   * stages, which also skip the spark intro.
+   */
+  shared?: boolean
 }
 
 interface Particle {
@@ -117,13 +126,15 @@ function newParticle(x: number, y: number): Particle {
 
 /**
  * The hero's signature moment: a particle field that writes the studio's
- * name in Arabic, then reforms it in English. It opens with a spark burst
- * (once per visit), can write the visitor's own name, and shows its depth
+ * name in Arabic, then reforms it through a list of words. It opens with a spark
+ * burst (once per visit, on the homepage), and shows its depth
  * and a sweeping light when the phone tilts. The pointer pushes particles aside. Pauses offscreen, and draws one
  * still frame under reduced motion.
  */
-export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, tiltRef }: NameMorphProps) {
+export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, tiltRef, hold, onWordChange, shared = true }: NameMorphProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const onWordRef = useRef(onWordChange)
+  useEffect(() => { onWordRef.current = onWordChange }, [onWordChange])
   const reduceMotion = useReducedMotion()
   const wordsKey = words.join('|')
   const wordsRef = useRef<string[]>(words)
@@ -135,7 +146,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     if (!canvas || !ctx) return
 
     const isStatic = mode === 'off' || reduceMotion === true
-    const holdSeconds = mode === 'calm' ? 6.5 : 4.2
+    const holdSeconds = hold ?? (mode === 'calm' ? 6.5 : 4.2)
     const spring = mode === 'calm' ? 0.008 : 0.012
 
     let list = wordsRef.current
@@ -161,7 +172,8 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       'system-ui, sans-serif'
 
     const drawSpark = (time: number) => {
-      const gather = Math.min(1, 1 - (burstAt - time) / SPARK_MS)
+      // A frame stamped a little before the spark was set can land early: clamp at 0.
+      const gather = Math.max(0, Math.min(1, 1 - (burstAt - time) / SPARK_MS))
       const fade = time > burstAt ? Math.max(0, 1 - (time - burstAt) / 260) : 1
       const radius = 3 + gather * 22 + (time > burstAt ? (time - burstAt) * 0.12 : 0)
       const glow = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, radius)
@@ -176,8 +188,10 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
 
     const draw = (time: number) => {
       // Share the live grains with the command bar, which lifts them out on scroll.
-      heroField.canvas = canvas
-      heroField.particles = particles
+      if (shared) {
+        heroField.canvas = canvas
+        heroField.particles = particles
+      }
       ctx.clearRect(0, 0, width, height)
       if (burstAt && time < burstAt + 260) drawSpark(time)
       if (burstAt && time < burstAt) return
@@ -228,9 +242,13 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     }
 
     const step = (time: number) => {
+      // While the command bar carries the grains away, hold the current word,
+      // so they leave from a still, readable shape.
+      if (shared && heroField.frozen) lastSwap = time
       if (targets.length > 1 && time - lastSwap > holdSeconds * 1000) {
         wordIndex = (wordIndex + 1) % targets.length
         lastSwap = time
+        onWordRef.current?.(wordIndex)
       }
       const goal = targets[wordIndex]
       if (!goal?.length) return
@@ -332,7 +350,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       const now = performance.now()
       if (!built) {
         built = true
-        const playIntro = !introAlreadyPlayed()
+        const playIntro = shared && !introAlreadyPlayed()
         if (playIntro) {
           burstAt = now + SPARK_MS
           markIntroPlayed()
@@ -358,6 +376,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       }
       wordIndex = 0
       lastSwap = Math.max(now, burstAt)
+      onWordRef.current?.(0)
     }
 
     // Lets the component swap words (a typed name) without restarting.
@@ -373,6 +392,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       fillParticles()
       wordIndex = 0
       lastSwap = performance.now()
+      onWordRef.current?.(0)
     }
 
     const toLocal = (event: PointerEvent) => {
@@ -418,6 +438,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       if (heroField.canvas === canvas) {
         heroField.canvas = null
         heroField.particles = []
+        heroField.frozen = false
       }
       stop()
       window.clearTimeout(resizeTimer)
@@ -429,7 +450,7 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
       canvas.removeEventListener('pointerup', leave)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [mode, reduceMotion, tiltRef])
+  }, [mode, reduceMotion, tiltRef, hold, shared])
 
   // Words change (the visitor typed a name): morph to them in place.
   useEffect(() => {

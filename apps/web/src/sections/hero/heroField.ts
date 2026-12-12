@@ -12,4 +12,6 @@ export interface HeroFieldParticle {
 export const heroField: {
   canvas: HTMLCanvasElement | null
   particles: HeroFieldParticle[]
-} = { canvas: null, particles: [] }
+  /** Set by the command bar while the grains are in flight: the stage holds its current word. */
+  frozen: boolean
+} = { canvas: null, particles: [], frozen: false }
