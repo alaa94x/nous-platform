@@ -13,10 +13,19 @@ export const OG_SIZE = { width: 1200, height: 630 }
 
 let fonts: Promise<Array<{ name: string; data: Buffer; weight: 400 | 700; style: 'normal' }>> | null = null
 
+// The server may start Next from apps/web or from the repo root, so look in both.
+async function readFont(file: string) {
+  const dirs = [join(process.cwd(), 'assets/og'), join(process.cwd(), 'apps/web/assets/og')]
+  for (const dir of dirs) {
+    try { return await readFile(join(dir, file)) } catch { /* try the next location */ }
+  }
+  throw new Error(`OG font ${file} not found in ${dirs.join(' or ')}`)
+}
+
 function loadFonts() {
   fonts ??= Promise.all([
-    readFile(join(process.cwd(), 'assets/og/IBMPlexSansArabic-Regular.ttf')),
-    readFile(join(process.cwd(), 'assets/og/IBMPlexSansArabic-Bold.ttf')),
+    readFont('IBMPlexSansArabic-Regular.ttf'),
+    readFont('IBMPlexSansArabic-Bold.ttf'),
   ]).then(([regular, bold]) => [
     { name: 'Plex', data: regular, weight: 400 as const, style: 'normal' as const },
     { name: 'Plex', data: bold, weight: 700 as const, style: 'normal' as const },
