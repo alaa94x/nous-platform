@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nous · حقل الاسم وشريط الأوامر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{
+  --bg:#EEF4E8; --ink:#0B1F18; --muted:#4A5A52; --line:rgba(11,51,40,.14);
+  --deep:#0B3328; --green:#157257; --lime:#B8E07A; --card:#F7FAF3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:1120px;margin:0 auto;padding:56px 24px 96px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.25;margin:0 0 12px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:24px;margin:0 0 8px;font-weight:600}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch;font-size:17px}
+section{display:grid;grid-template-columns:300px minmax(0,1fr);gap:48px;align-items:start;padding:56px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.tag{display:inline-block;font-size:13px;padding:2px 12px;border-radius:999px;background:var(--deep);color:var(--lime);margin-bottom:10px}
+.tag.lean{background:var(--lime);color:var(--deep)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px}
+.cols h3{font-size:15px;margin:0 0 6px;font-weight:600;display:flex;gap:6px;align-items:center}
+.cols ul{margin:0;padding:0 18px 0 0;color:var(--muted);font-size:15px}
+.cols li{margin-bottom:4px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.meta span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 12px;color:var(--muted)}
+.what{margin-top:16px;font-size:15px;color:var(--muted)}
+.what b{color:var(--ink);font-weight:500}
+
+/* phone */
+.phone{width:300px;border-radius:40px;background:#0B1F18;padding:10px;position:sticky;top:24px}
+.screen{position:relative;width:280px;height:560px;border-radius:32px;overflow:hidden;background:#E9F2E1}
+.page{position:absolute;inset:0 0 auto 0;transition:transform .9s cubic-bezier(.65,0,.35,1)}
+.logo{position:absolute;top:22px;right:20px;font-weight:600;letter-spacing:.06em;font-size:14px;transition:opacity .4s}
+.lang{position:absolute;top:16px;left:16px;border:1px solid var(--line);border-radius:999px;font-size:11px;padding:4px 10px;transition:opacity .4s}
+.copy{position:absolute;top:70px;right:20px;left:20px;display:grid;gap:10px}
+.copy i.ln{display:block;height:14px;border-radius:7px;background:#0B3328}
+.copy i.ln.s{height:8px;background:rgba(11,51,40,.28)}
+.btn{height:34px;border-radius:999px;background:#0B3328}
+.btn.o{background:transparent;border:1px solid rgba(11,51,40,.35)}
+.stage{position:absolute;right:16px;left:16px;border-radius:18px;background:radial-gradient(ellipse 70% 60% at 50% 45%,rgba(21,114,87,.55),transparent 70%),#0B3328;transition:top .5s,height .5s}
+.field{position:absolute;right:10px;left:10px;bottom:10px;display:grid;gap:4px;transition:opacity .4s}
+.field small{color:rgba(246,250,240,.8);font-size:10.5px}
+.input{height:34px;border-radius:999px;border:1px solid rgba(246,250,240,.25);background:rgba(246,250,240,.08);display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 12px;color:#F6FAF0;font-size:12px}
+.input .ph{color:rgba(246,250,240,.55)}
+.input .go{width:26px;height:26px;border-radius:50%;background:var(--lime);display:grid;place-items:center;color:var(--deep);font-size:13px}
+.input.focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,224,122,.25)}
+.chip{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:#F6FAF0;border:1px solid rgba(246,250,240,.3);background:rgba(246,250,240,.1);border-radius:999px;padding:4px 10px;transition:opacity .4s;display:flex;gap:5px;align-items:center}
+.chip.big{top:auto;bottom:14px;font-size:12.5px;padding:7px 14px;border-color:var(--lime);color:var(--lime)}
+.form{position:absolute;right:16px;left:16px;display:grid;gap:10px;transition:opacity .4s}
+.form .f{height:36px;border-radius:10px;border:1px solid rgba(11,51,40,.25);background:#F7FAF3;font-size:12px;display:flex;align-items:center;padding:0 12px;color:var(--ink)}
+.form .f.e{color:rgba(11,31,24,.45)}
+.form .f.t{height:70px;align-items:flex-start;padding-top:8px}
+.bar{position:absolute;top:12px;right:12px;left:12px;height:42px;border-radius:999px;background:#F7FAF3;border:1px solid rgba(11,51,40,.2);box-shadow:0 10px 24px -12px rgba(11,31,24,.5);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:12px;color:var(--muted);opacity:0;transition:opacity .5s;z-index:3}
+.bar b{color:var(--ink);font-weight:500}
+.kbd{position:absolute;bottom:0;left:0;right:0;height:150px;background:#D6DDD2;transform:translateY(100%);transition:transform .45s;z-index:4;display:grid;grid-template-columns:repeat(10,1fr);gap:5px;padding:12px 6px}
+.kbd i{background:#fff;border-radius:5px;height:30px}
+.kbd.on{transform:none}
+canvas.dots{position:absolute;inset:0;width:280px;height:560px;pointer-events:none;z-index:2}
+.ctrl{display:flex;align-items:center;gap:8px;margin-top:14px;justify-content:center;color:#F6FAF0}
+.ctrl button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(246,250,240,.25);background:transparent;color:#F6FAF0;cursor:pointer;display:grid;place-items:center;font-size:16px}
+.ctrl button:active{transform:scale(.94)}
+.ctrl .n{font-size:12px;min-width:44px;text-align:center;color:rgba(246,250,240,.75)}
+.cap{margin-top:12px;color:#F6FAF0;font-size:13.5px;line-height:1.6;min-height:66px;padding:0 6px 8px;text-align:center}
+
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:15px;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{padding:12px 14px;text-align:right}
+th{font-weight:600;background:var(--deep);color:#F6FAF0;font-size:14px}
+tr+tr td{border-top:1px solid var(--line)}
+td.y{color:var(--green);font-weight:500}
+td.n{color:#9A3B2B}
+.rec{margin-top:24px;padding:20px 24px;border-radius:16px;background:var(--deep);color:#F6FAF0;font-size:17px}
+.rec b{color:var(--lime);font-weight:500}
+
+@media (max-width:860px){
+  section{grid-template-columns:1fr;gap:28px}
+  .phone{position:static;margin:0 auto}
+  .cols{grid-template-columns:1fr}
+  table{font-size:13px} th,td{padding:10px 8px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>حقل الاسم وشريط الأوامر: شو المشكلة، وشو الخيارات</h1>
+  <p class="lead">كل خيار تحت إله جوال بيمثّل اللي بيصير خطوة بخطوة. اضغط ▶ أو تنقّل بالأسهم. الجزيئات هون تقريبية، بس الترتيب والتوقيت نفس اللي رح يصير بالموقع.</p>
+
+  <div id="sections"></div>
+
+  <section style="display:block">
+    <h2>المقارنة</h2>
+    <table>
+      <tr><th>الخيار</th><th>الزائر بيفهم الحقل؟</th><th>تضارب مع الشريط</th><th>على الموبايل</th><th>الشغل</th></tr>
+      <tr><td>الوضع الحالي</td><td class="n">لا</td><td class="n">كبير</td><td class="n">الحقل مقصوص</td><td>-</td></tr>
+      <tr><td>الاسم بيصير الشريط</td><td class="y">نعم</td><td class="y">ما في، صاروا قصة وحدة</td><td class="y">ممتاز</td><td>متوسط</td></tr>
+      <tr><td>إصلاح التوقيت بس</td><td class="y">نعم</td><td class="y">ما في</td><td class="y">ممتاز</td><td>قليل</td></tr>
+      <tr><td>دعوة بزر</td><td class="y">نعم</td><td>قليل</td><td>جيد</td><td>متوسط</td></tr>
+      <tr><td>الاسم بصفحة التواصل</td><td>بصفحة التواصل بس</td><td class="y">ما في</td><td class="y">ممتاز</td><td>متوسط</td></tr>
+      <tr><td>بدون اسم</td><td>ما في حقل</td><td class="y">ما في</td><td class="y">ممتاز</td><td>قليل جداً</td></tr>
+    </table>
+    <div class="rec"><b>ترشيحي:</b> ابدأ بـ «إصلاح التوقيت بس» لأنه بيحل المشكلة بأقل تغيير. وإذا عجبتك النتيجة، بنزيد عليه ترحيب الشريط بالاسم (الخيار الأول) كخطوة تانية صغيرة.</div>
+  </section>
+</div>
+
+<script>
+const OPTIONS = [
+  {
+    id:'now', tag:'الوضع الحالي', title:'ليش في مشكلة؟',
+    what:'<b>هلأ:</b> الحقل بيطلع مقصوص بأسفل أول شاشة. أول ما الزائر يعمل سكرول ليوصله، الجزيئات بتطير لتشكّل الشريط، فبيوصل لحقل فاضي فوقه مربع فاضي.',
+    pros:['الحركة نفسها حلوة ولافتة'], cons:['الحقل ما بينشاف بأول شاشة','الاسم بيختفي قبل ما الزائر يفهم الفكرة','حقلين كتابة عم يتنافسوا على انتباه الزائر'],
+    meta:['المشكلة أوضح على الموبايل'],
+    layout:'cut',
+    steps:[
+      {scroll:0, word:'نوس', field:'', cap:'أول شاشة: المربع بيبيّن «نوس»، والحقل مقصوص تحت.'},
+      {scroll:70, word:'نوس', bar:.45, field:'', cap:'سكرول صغير ليوصل للحقل، والجزيئات بتبلّش تطير لفوق.'},
+      {scroll:110, word:null, bar:1, barText:'شو بدك تبني؟', field:'', cap:'الحقل صار ظاهر، بس المربع فاضي. الزائر ما بيعرف شو الغاية منه.'},
+    ]
+  },
+  {
+    id:'bar', tag:'الخيار 1', title:'الاسم بيصير الشريط',
+    what:'<b>الفكرة:</b> نفس إصلاح التوقيت، ونزيد عليه إنه لما الشريط يتشكّل من جزيئات الاسم، بيرحّب بالزائر باسمه. الميزتين بيصيروا قصة وحدة بدل ما يتضاربوا.',
+    pros:['الحقل إله معنى: اسمك بيرافقك بالموقع','الشريط بيصير شخصي وبيشجّع الكتابة فيه','بيحل التضارب من أساسه'], cons:['بدّه نصوص ترحيب بالعربي والإنجليزي','إذا الاسم طويل، الترحيب بيطول'],
+    meta:['الشغل: متوسط','الملفات: CommandBar وHeroStage والقاموس'],
+    layout:'fit',
+    steps:[
+      {scroll:0, word:'سارة', field:'', label:'اكتب اسمك وشوفه يتشكّل', cap:'أول شاشة: الحقل ظاهر كامل، والمربع بيكتب «سارة» لحاله كمثال.'},
+      {scroll:0, word:'أحمد', field:'أحمد', focus:true, label:'اكتب اسمك وشوفه يتشكّل', cap:'الزائر بيكتب اسمه، وبيتشكّل بالجزيئات.'},
+      {scroll:120, word:'أحمد', field:'أحمد', label:'اكتب اسمك وشوفه يتشكّل', cap:'سكرول خفيف: الاسم بيضل مكانه طول ما المربع ظاهر.'},
+      {scroll:430, word:'أحمد', bar:1, barText:'<b>أهلاً أحمد،</b> شو بدك تبني؟', field:'أحمد', cap:'لما المربع يطلع من الشاشة، الاسم بيطير وبيصير الشريط، والشريط بيرحّب فيه.'},
+    ]
+  },
+  {
+    id:'fix', tag:'الخيار 2', lean:true, title:'إصلاح التوقيت بس',
+    what:'<b>الفكرة:</b> منخلّي كل شي متل ما هو، بس الجزيئات ما بتتحرك إلا لما المربع يطلع من الشاشة. ومنصغّر المربع شوي على الموبايل عشان الحقل يبيّن كامل، ومنزيد مثال تلقائي ونص أوضح.',
+    pros:['أقل تغيير، وأسرع تنفيذ','الحقل مفهوم من أول نظرة','الحركة اللي بنيناها بتضل متل ما هي'], cons:['الاسم والشريط بيضلوا ميزتين منفصلتين'],
+    meta:['الشغل: قليل','الملفات: CommandBar وHeroStage وHero والقاموس'],
+    layout:'fit',
+    steps:[
+      {scroll:0, word:'سارة', field:'', label:'اكتب اسمك وشوفه يتشكّل', cap:'أول شاشة: الحقل ظاهر كامل، والمربع بيكتب «سارة» لحاله مرة وحدة.'},
+      {scroll:0, word:'نوس', field:'', label:'اكتب اسمك وشوفه يتشكّل', cap:'بعد ثانيتين بيرجع لـ «نوس»، والنص فوق الحقل بيشرح شو بيصير.'},
+      {scroll:120, word:'أحمد', field:'أحمد', label:'اكتب اسمك وشوفه يتشكّل', cap:'سكرول خفيف أو كتابة: ولا جزيء بيتحرك من مكانه.'},
+      {scroll:430, word:'أحمد', bar:1, barText:'شو بدك تبني؟', field:'أحمد', cap:'لما المربع يطلع من الشاشة، الجزيئات بتطير وبتشكّل الشريط متل هلأ.'},
+    ]
+  },
+  {
+    id:'chip', tag:'الخيار 3', title:'دعوة بزر',
+    what:'<b>الفكرة:</b> ما في حقل ظاهر دايماً. بالمربع زر واضح «اكتب اسمك»، بينفتح منه الحقل والكيبورد. وطول ما الزائر عم يكتب، تشكيل الشريط بيوقف.',
+    pros:['المربع أنظف، والزر بيشرح حاله','ما في حقلين كتابة بنفس الشاشة'], cons:['خطوة زيادة قبل ما يكتب','بيتضارب شوي مع زر «أمل جوالك» (منحتاج نختار واحد فيهم)'],
+    meta:['الشغل: متوسط','الملفات: HeroStage وCommandBar'],
+    layout:'chip',
+    steps:[
+      {scroll:0, word:'نوس', chipBig:true, cap:'أول شاشة: «نوس» وتحتها زر واحد واضح «اكتب اسمك».'},
+      {scroll:0, word:'أحمد', field:'أحمد', focus:true, kbd:true, cap:'الزر بيفتح الحقل والكيبورد، والاسم بيتشكّل. الشريط ما بيتحرك طول ما في كتابة.'},
+      {scroll:430, word:'أحمد', bar:1, barText:'شو بدك تبني؟', cap:'بعد ما يخلص ويعمل سكرول، الشريط بيتشكّل عادي.'},
+    ]
+  },
+  {
+    id:'contact', tag:'الخيار 4', title:'الاسم بصفحة التواصل',
+    what:'<b>الفكرة:</b> الرئيسية للعلامة بس (نوس/NOUS والإمالة) بدون حقل. الاسم منطلبه بفورم التواصل، وين الزائر أصلاً بيكتبه، وهناك بيتشكّل بالجزيئات كتوقيع جنب الفورم.',
+    pros:['ما في أي تضارب بالرئيسية','الاسم بينطلب بمكانه الطبيعي','لحظة حلوة بآخر الرحلة'], cons:['أغلب الزوار ما بيوصلوا لصفحة التواصل','بنخسر لعبة الاسم بالرئيسية'],
+    meta:['الشغل: متوسط','الملفات: HeroStage وContactPage'],
+    layout:'clean',
+    steps:[
+      {scroll:0, word:'نوس', cap:'الرئيسية: المربع فيه «نوس» والإمالة بس.'},
+      {scroll:430, word:'نوس', bar:1, barText:'شو بدك تبني؟', cap:'السكرول بيشكّل الشريط بدون أي تضارب.'},
+      {page:'contact', word:'أحمد', cap:'بصفحة التواصل: الاسم اللي بيكتبه بالفورم بيتشكّل فوقه كتوقيع.'},
+    ]
+  },
+  {
+    id:'none', tag:'الخيار 5', title:'بدون اسم',
+    what:'<b>الفكرة:</b> المربع بيصير بصري بس: نوس/NOUS بيتبدّلوا، والإمالة واللمس بيحرّكوا الجزيئات. حقل الكتابة الوحيد بالصفحة هو الشريط.',
+    pros:['أبسط حل وأوضح صفحة','حقل كتابة واحد بس'], cons:['بنخسر لمسة شخصية مميزة'],
+    meta:['الشغل: قليل جداً','الملفات: HeroStage'],
+    layout:'clean',
+    steps:[
+      {scroll:0, word:'نوس', tilt:true, cap:'المربع بيعرض «نوس»، وزر «أمل جوالك».'},
+      {scroll:0, word:'NOUS', tilt:true, cap:'بيتبدّل لـ NOUS، والإمالة بتحرّك الجزيئات.'},
+      {scroll:430, word:'NOUS', bar:1, barText:'شو بدك تبني؟', cap:'السكرول بيشكّل الشريط متل هلأ.'},
+    ]
+  },
+]
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const W = 280, H = 560, N = 520
+const FONT = '600 {s}px "IBM Plex Sans Arabic", system-ui, sans-serif'
+const cache = {}
+
+/* Sample a word into dot positions inside a w×h box. */
+function sample(word, w, h){
+  const key = word + w + 'x' + h
+  if (cache[key]) return cache[key]
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const x = c.getContext('2d')
+  let s = Math.min(h * .62, 90)
+  x.font = FONT.replace('{s}', s)
+  while (x.measureText(word).width > w * .8 && s > 20) { s -= 2; x.font = FONT.replace('{s}', s) }
+  x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle'
+  x.direction = /[؀-ۿ]/.test(word) ? 'rtl' : 'ltr'
+  x.fillText(word, w / 2, h / 2)
+  const d = x.getImageData(0, 0, w, h).data, pts = []
+  for (let y = 0; y < h; y += 2) for (let i = 0; i < w; i += 2) if (d[(y * w + i) * 4 + 3] > 128) pts.push([i, y])
+  for (let i = pts.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pts[i], pts[j]] = [pts[j], pts[i]] }
+  return (cache[key] = pts)
+}
+
+function pill(u){
+  const L = 12, T = 12, Wd = W - 24, Hh = 42, r = Hh / 2, st = Wd - Hh
+  let s = u * (2 * st + Math.PI * Hh)
+  if (s < st) return [L + r + s, T]
+  s -= st
+  if (s < Math.PI * r) { const a = -Math.PI / 2 + s / r; return [L + r + st + Math.cos(a) * r, T + r + Math.sin(a) * r] }
+  s -= Math.PI * r
+  if (s < st) return [L + r + st - s, T + Hh]
+  s -= st
+  const a = Math.PI / 2 + s / r
+  return [L + r + Math.cos(a) * r, T + r + Math.sin(a) * r]
+}
+
+function phoneHTML(o){
+  return `
+  <div class="phone">
+    <div class="screen">
+      <div class="page">
+        <div class="logo">NOUS</div><div class="lang">EN</div>
+        <div class="copy home">
+          <i class="ln"></i><i class="ln" style="width:70%"></i>
+          <i class="ln s" style="margin-top:6px"></i><i class="ln s"></i><i class="ln s" style="width:60%"></i>
+          <div class="btn" style="margin-top:10px"></div><div class="btn o"></div>
+        </div>
+        <div class="copy contact" style="opacity:0"><i class="ln" style="width:55%"></i><i class="ln s"></i></div>
+        <div class="stage">
+          <div class="chip tilt"><i class="ph ph-device-mobile"></i> أمل جوالك</div>
+          <div class="chip big write"><i class="ph ph-pencil-simple"></i> اكتب اسمك</div>
+          <div class="field"><small class="lbl">اسمك، بأسلوب نوس</small><div class="input"><span class="val"></span><span class="go"><i class="ph-bold ph-arrow-left"></i></span></div></div>
+        </div>
+        <div class="copy home more" style="top:590px"><i class="ln" style="width:50%"></i><i class="ln s"></i><i class="ln s"></i><i class="ln s" style="width:70%"></i><div class="btn o" style="height:120px;border-radius:16px;margin-top:10px"></div><div class="btn o" style="height:120px;border-radius:16px"></div></div>
+        <div class="form" style="opacity:0"><div class="f">أحمد</div><div class="f e">رقم الجوال</div><div class="f t e">شو بدك تبني؟</div></div>
+      </div>
+      <canvas class="dots" width="${W * 2}" height="${H * 2}"></canvas>
+      <div class="bar"><i class="ph ph-magnifying-glass"></i><span class="bt"></span></div>
+      <div class="kbd">${'<i></i>'.repeat(30)}</div>
+    </div>
+    <div class="ctrl">
+      <button class="pv" aria-label="السابق"><i class="ph ph-arrow-right"></i></button>
+      <button class="pl" aria-label="تشغيل"><i class="ph ph-pause"></i></button>
+      <button class="nx" aria-label="التالي"><i class="ph ph-arrow-left"></i></button>
+      <span class="n"></span>
+    </div>
+    <p class="cap"></p>
+  </div>`
+}
+
+function build(o){
+  const sec = document.createElement('section')
+  sec.innerHTML = phoneHTML(o) + `
+    <div>
+      <span class="tag ${o.lean ? 'lean' : ''}">${o.tag}${o.lean ? ' · اختيارك الحالي' : ''}</span>
+      <h2>${o.title}</h2>
+      <p class="what">${o.what}</p>
+      <div class="cols">
+        <div><h3><i class="ph ph-check-circle"></i> المميزات</h3><ul>${o.pros.map(x => `<li>${x}</li>`).join('')}</ul></div>
+        <div><h3><i class="ph ph-warning-circle"></i> العيوب</h3><ul>${o.cons.map(x => `<li>${x}</li>`).join('')}</ul></div>
+      </div>
+      <div class="meta">${o.meta.map(x => `<span>${x}</span>`).join('')}</div>
+    </div>`
+  document.getElementById('sections').appendChild(sec)
+  run(sec, o)
+}
+
+function run(sec, o){
+  const q = s => sec.querySelector(s)
+  const page = q('.page'), stage = q('.stage'), field = q('.field'), input = q('.input'), val = q('.val')
+  const bar = q('.bar'), bt = q('.bt'), kbd = q('.kbd'), cap = q('.cap'), n = q('.n'), lbl = q('.lbl')
+  const tilt = q('.tilt'), write = q('.write'), form = q('.form'), homes = sec.querySelectorAll('.home'), contact = q('.contact')
+  const logo = q('.logo'), lang = q('.lang'), plBtn = q('.pl')
+  const ctx = q('canvas').getContext('2d'); ctx.scale(2, 2)
+
+  // Stage geometry per layout: "cut" leaves the field below the fold, like the live site today.
+  const geo = { cut:{top:300,h:300}, fit:{top:270,h:270}, chip:{top:270,h:270}, clean:{top:270,h:270} }[o.layout]
+  stage.style.top = geo.top + 'px'; stage.style.height = geo.h + 'px'
+
+  const dots = Array.from({length:N}, () => ({x:Math.random() * W, y:Math.random() * H, a:0}))
+  let i = 0, playing = !reduce, timer = 0, cur = o.steps[0], barK = 0, scroll = 0
+
+  function show(k){
+    i = (k + o.steps.length) % o.steps.length
+    cur = o.steps[i]
+    const contactPage = cur.page === 'contact'
+    scroll = contactPage ? 0 : (cur.scroll || 0)
+    page.style.transform = `translateY(${-scroll}px)`
+    homes.forEach(h => h.style.opacity = contactPage ? 0 : 1)
+    contact.style.opacity = contactPage ? 1 : 0
+    form.style.opacity = contactPage ? 1 : 0
+    form.style.top = '330px'
+    stage.style.top = (contactPage ? 120 : geo.top) + 'px'
+    stage.style.height = (contactPage ? 190 : geo.h) + 'px'
+    const hasField = !contactPage && o.layout !== 'clean' && (o.layout !== 'chip' || cur.field !== undefined)
+    field.style.opacity = hasField ? 1 : 0
+    val.textContent = cur.field || ''
+    val.className = cur.field ? 'val' : 'val ph'
+    if (!cur.field) val.textContent = 'ابدأ الكتابة'
+    lbl.textContent = cur.label || 'اسمك، بأسلوب نوس'
+    input.classList.toggle('focus', !!cur.focus)
+    kbd.classList.toggle('on', !!cur.kbd)
+    tilt.style.opacity = (o.layout === 'cut' || cur.tilt) && !contactPage ? 1 : 0
+    write.style.opacity = cur.chipBig ? 1 : 0
+    const fade = scroll > 40 ? 0 : 1
+    logo.style.opacity = fade; lang.style.opacity = fade
+    bar.style.opacity = (cur.bar || 0) >= 1 ? 1 : 0
+    bt.innerHTML = cur.barText || ''
+    cap.textContent = cur.cap
+    n.textContent = (i + 1) + ' / ' + o.steps.length
+  }
+
+  function frame(){
+    const target = cur.bar || 0
+    barK += reduce ? target - barK : (target - barK) * .06
+    const sr = { left:16, top:(cur.page === 'contact' ? 120 : geo.top) - scroll, w:W - 32, h:(cur.page === 'contact' ? 190 : geo.h) }
+    const fieldSpace = field.style.opacity === '1' ? 66 : (cur.chipBig ? 40 : 0)
+    const wordH = sr.h - fieldSpace
+    const pts = cur.word ? sample(cur.word, sr.w, wordH) : []
+    ctx.clearRect(0, 0, W, H)
+    ctx.fillStyle = 'rgba(184,224,122,.85)'
+    const pathDark = new Path2D(), pathLight = new Path2D()
+    for (let d = 0; d < N; d++){
+      const p = dots[d]
+      const delay = ((d * .7548776) % 1) * .3
+      const k = Math.max(0, Math.min(1, (barK - delay) / .7))
+      let tx, ty, ta
+      if (pts.length){ const w = pts[d % pts.length]; tx = sr.left + w[0]; ty = sr.top + w[1]; ta = 1 }
+      else { tx = p.x; ty = p.y; ta = 0 }
+      if (k > 0){ const [bx, by] = pill((d * .6180339) % 1); tx += (bx - tx) * k; ty += (by - ty) * k; ta = 1 - Math.max(0, (barK - .86) / .14) }
+      const e = reduce ? 1 : .09
+      p.x += (tx - p.x) * e; p.y += (ty - p.y) * e; p.a += (ta - p.a) * (reduce ? 1 : .08)
+      if (p.a < .5) continue
+      const inStage = p.x >= sr.left && p.x <= sr.left + sr.w && p.y >= sr.top && p.y <= sr.top + sr.h
+      ;(inStage ? pathDark : pathLight).rect(p.x, p.y, 1.6, 1.6)
+    }
+    ctx.fillStyle = 'rgba(184,224,122,.9)'; ctx.fill(pathDark)
+    ctx.fillStyle = 'rgba(8,71,52,.8)'; ctx.fill(pathLight)
+    requestAnimationFrame(frame)
+  }
+
+  function schedule(){ clearTimeout(timer); if (playing) timer = setTimeout(() => { show(i + 1); schedule() }, 3200) }
+  function setPlay(v){ playing = v; plBtn.innerHTML = `<i class="ph ph-${v ? 'pause' : 'play'}"></i>`; plBtn.setAttribute('aria-label', v ? 'إيقاف' : 'تشغيل'); schedule() }
+  q('.nx').onclick = () => { show(i + 1); setPlay(false) }
+  q('.pv').onclick = () => { show(i - 1); setPlay(false) }
+  plBtn.onclick = () => setPlay(!playing)
+
+  show(0); setPlay(playing); requestAnimationFrame(frame)
+}
+
+document.fonts.ready.then(() => OPTIONS.forEach(build))
+</script>
+</body>
+</html>

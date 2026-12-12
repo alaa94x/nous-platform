@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nous · خيارات تحسين مربع نوس</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Alexandria:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF4E8;--ink:#0B1F18;--muted:#4A5A52;--line:rgba(11,51,40,.14);--deep:#0B3328;--green:#157257;--lime:#B8E07A;--card:#F7FAF3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:56px 24px 96px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.25;margin:0 0 12px;font-weight:600}
+h2{font-size:24px;margin:0 0 6px;font-weight:600}
+p{margin:0}
+.lead{color:var(--muted);max-width:64ch;font-size:17px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.tag{display:inline-block;font-size:13px;padding:2px 12px;border-radius:999px;background:var(--deep);color:var(--lime);margin-bottom:8px}
+.tag.rec{background:var(--lime);color:var(--deep)}
+.what{color:var(--muted);font-size:15.5px;max-width:72ch;margin-top:4px}
+.what b{color:var(--ink);font-weight:500}
+.frames{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;margin-top:24px;align-items:start}
+.lbl{font-size:13px;color:var(--muted);margin-bottom:8px}
+.desk{border-radius:16px;background:#E9F2E1;border:1px solid var(--line);aspect-ratio:16/10;position:relative;overflow:hidden;container-type:inline-size}
+.mob{width:260px;height:540px;border-radius:36px;background:#0B1F18;padding:9px}
+.mob .scr{position:relative;width:100%;height:100%;border-radius:28px;background:#E9F2E1;overflow:hidden;container-type:inline-size}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;max-width:760px}
+.cols h3{font-size:15px;margin:0 0 4px;font-weight:600}
+.cols ul{margin:0;padding:0 18px 0 0;color:var(--muted);font-size:15px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.meta span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 12px;color:var(--muted)}
+/* mock page parts */
+.ln{display:block;height:var(--h,12px);border-radius:99px;background:var(--deep)}
+.ln.s{--h:7px;background:rgba(11,51,40,.28)}
+.btn{height:var(--bh,28px);border-radius:999px;background:var(--deep)}
+.btn.o{background:transparent;border:1px solid rgba(11,51,40,.35)}
+.abs{position:absolute}
+.copy{display:grid;gap:8px}
+.stage{position:absolute;overflow:hidden}
+.stage.card{border-radius:16px;background:radial-gradient(ellipse 70% 60% at 50% 48%,rgba(21,114,87,.5),transparent 70%),#0B3328}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.chip{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;white-space:nowrap;font-size:11px;color:#F6FAF0;border:1px solid rgba(246,250,240,.28);background:rgba(246,250,240,.1);border-radius:999px;padding:3px 10px}
+.chip.dark{color:var(--deep);border-color:rgba(11,51,40,.25);background:rgba(11,51,40,.05)}
+.svc{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:11.5px;color:rgba(246,250,240,.8);transition:opacity .4s}
+.logo{position:absolute;top:4%;right:4%;font-weight:600;letter-spacing:.06em;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:15px;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{padding:12px 14px;text-align:right}
+th{font-weight:600;background:var(--deep);color:#F6FAF0;font-size:14px}
+tr+tr td{border-top:1px solid var(--line)}
+.recbox{margin-top:24px;padding:20px 24px;border-radius:16px;background:var(--deep);color:#F6FAF0;font-size:17px}
+.recbox b{color:var(--lime);font-weight:500}
+@media (max-width:860px){.frames{grid-template-columns:1fr}.mob{margin:0 auto}.cols{grid-template-columns:1fr}table{font-size:13px}th,td{padding:10px 8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مربع «نوس» بدون حقل الاسم: خيارات التحسين</h1>
+  <p class="lead">حقل الاسم رح ينتقل لصفحة التواصل، فمربع الرئيسية صار بصري بس. هون خمس اتجاهات، كل واحد معروض على الكمبيوتر والموبايل. الجزيئات حقيقية: حرّك الماوس فوقها أو المسها.</p>
+  <div id="list"></div>
+
+  <section>
+    <h2>المقارنة</h2>
+    <table>
+      <tr><th>الخيار</th><th>الكمبيوتر</th><th>الموبايل</th><th>بيشرح شو بتعمل نوس؟</th><th>الشغل</th></tr>
+      <tr><td>نظيف ومتوازن</td><td>ممتاز</td><td>ممتاز</td><td>لا</td><td>قليل</td></tr>
+      <tr><td>الكلمات بتحكي الخدمات</td><td>ممتاز</td><td>ممتاز</td><td>نعم</td><td>قليل</td></tr>
+      <tr><td>بدون صندوق</td><td>ممتاز</td><td>جيد</td><td>لا</td><td>متوسط</td></tr>
+      <tr><td>شريط عريض</td><td>ممتاز</td><td>جيد</td><td>لا</td><td>متوسط</td></tr>
+      <tr><td>ضو بيلحق الإيد</td><td>جيد</td><td>ممتاز</td><td>لا</td><td>قليل</td></tr>
+    </table>
+    <div class="recbox"><b>ترشيحي:</b> «نظيف ومتوازن» مع «الكلمات بتحكي الخدمات». المربع بيصير أوضح وأكبر على الموبايل، وبيشرح بثواني شو بتعمل نوس، وبدون أي تعارض مع شريط الأوامر. و«ضو بيلحق الإيد» إضافة صغيرة بتنضاف لأي خيار.</div>
+  </section>
+</div>
+
+<script>
+const AR = ['نوس','NOUS']
+const SVC = [['نوس',''],['ذكاء','الذكاء الاصطناعي'],['تطبيقات','تطبيقات الجوال'],['منصات','منصات ويب مخصصة'],['متاجر','التجارة الإلكترونية'],['NOUS','']]
+
+const OPTIONS = [
+  { tag:'الخيار 1', rec:true, title:'نظيف ومتوازن',
+    what:'<b>الفكرة:</b> منشيل الحقل، والكلمة بتصير بنص المربع تماماً وأكبر. على الموبايل المربع بيصير مربّع (1:1) وبيبين كامل بأول شاشة، وتحت الكلمة تلميح صغير واحد: «أمِل جوالك» على الجوال، و«حرّك الماوس» على الكمبيوتر.',
+    pros:['أبسط تغيير وأنظف شكل','المربع بيبين كامل بأول شاشة على الموبايل','بيضل منسجم مع شريط الأوامر'], cons:['المربع ما بيقول شي عن الخدمات'],
+    meta:['الشغل: قليل','Hero وHeroStage'],
+    style:'card', words:AR, hint:true },
+  { tag:'الخيار 2', rec:true, title:'الكلمات بتحكي الخدمات',
+    what:'<b>الفكرة:</b> نفس الخيار الأول، بس الجزيئات بتتنقّل بين كلمات قصيرة: نوس، ذكاء، تطبيقات، منصات، متاجر، NOUS. وتحت كل كلمة سطر صغير بيشرحها. الزائر بيفهم شو بتعمل نوس وهو عم يتفرج.',
+    pros:['المربع بيصير بيشرح مش بس بيزيّن','بيربط الهيرو بقسم الخدمات','نفس المحرك، بس كلمات أكتر'], cons:['لازم الكلمات تضل قصيرة عشان تبين حلوة','بدّه نسخة إنجليزية للكلمات'],
+    meta:['الشغل: قليل','HeroStage والقاموس'],
+    style:'card', words:SVC, hint:false },
+  { tag:'الخيار 3', title:'بدون صندوق',
+    what:'<b>الفكرة:</b> منشيل الصندوق الأخضر، والجزيئات بتطلع على خلفية الصفحة نفسها بلون أخضر غامق. الهيرو بيصير قطعة وحدة، والكلمة بتبين كأنها جزء من الصفحة.',
+    pros:['شكل أهدى وأكثر فخامة','الهيرو بيصير قطعة وحدة'], cons:['الجزيئات الغامقة على الفاتح أخف حضوراً','بدّه ضبط لحركة الطيران للشريط'],
+    meta:['الشغل: متوسط','Hero وNameMorph وCommandBar'],
+    style:'bare', words:AR, hint:true },
+  { tag:'الخيار 4', title:'شريط عريض',
+    what:'<b>الفكرة:</b> على الكمبيوتر، المربع بينزل تحت العنوان بعرض الصفحة كله (شريط سينمائي)، والكلمة بتصير ضخمة. على الموبايل بيضل مربّع تحت الأزرار.',
+    pros:['حضور قوي جداً على الكمبيوتر','العنوان بياخد مساحته كاملة'], cons:['على الكمبيوتر بيدفع المحتوى لتحت','الموبايل بيضل متل الخيار الأول تقريباً'],
+    meta:['الشغل: متوسط','Hero'],
+    style:'wide', words:AR, hint:true },
+  { tag:'الخيار 5', title:'ضو بيلحق الإيد',
+    what:'<b>الفكرة:</b> إضافة لأي خيار: لما تحرّك الماوس أو تلمس المربع، في ضو ناعم بيلحق إصبعك والجزيئات بتتفرّق حواليه. بيعطي سبب للمس بدل ما يكون المربع صورة بس.',
+    pros:['بيدعو للتفاعل بدون كلام','ممتاز على الموبايل باللمس'], cons:['على الكمبيوتر ما بينشاف إلا إذا حرّك الماوس'],
+    meta:['الشغل: قليل','NameMorph'],
+    style:'card', words:AR, hint:false, glow:true },
+]
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const engines = []
+
+function sample(word, w, h){
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const x = c.getContext('2d')
+  let s = Math.min(h * .55, w * .3)
+  const font = v => `600 ${v}px Alexandria, "IBM Plex Sans Arabic", sans-serif`
+  x.font = font(s)
+  while (x.measureText(word).width > w * .78 && s > 14) { s -= 2; x.font = font(s) }
+  x.textAlign = 'center'; x.textBaseline = 'middle'
+  x.direction = /[؀-ۿ]/.test(word) ? 'rtl' : 'ltr'
+  x.fillText(word, w / 2, h / 2)
+  const d = x.getImageData(0, 0, w, h).data, pts = []
+  const step = Math.max(2, Math.round(Math.sqrt(w * h / 9000)))
+  for (let y = 0; y < h; y += step) for (let i = 0; i < w; i += step) if (d[(y * w + i) * 4 + 3] > 128) pts.push([i, y])
+  for (let i = pts.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pts[i], pts[j]] = [pts[j], pts[i]] }
+  return pts
+}
+
+/* One particle field inside an element. */
+function engine(stage, o, dark){
+  const canvas = document.createElement('canvas'); stage.appendChild(canvas)
+  const ctx = canvas.getContext('2d')
+  const cap = stage.querySelector('.svc')
+  let w = 0, h = 0, dots = [], targets = [], wi = 0, last = performance.now()
+  const ptr = { x:-999, y:-999, on:false }
+  const list = o.words.map(x => Array.isArray(x) ? x : [x, ''])
+  function size(){
+    const r = stage.getBoundingClientRect(); w = Math.round(r.width); h = Math.round(r.height)
+    const dpr = Math.min(devicePixelRatio || 1, 2)
+    canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const n = Math.min(1600, Math.round(w * h / 90))
+    while (dots.length < n) dots.push({ x:Math.random() * w, y:Math.random() * h, vx:0, vy:0, b:Math.random() < .25, t:Math.random() * 6 })
+    dots.length = n
+    retarget()
+  }
+  function retarget(){
+    const room = o.style === 'card' && (o.hint || cap) ? 26 : 0
+    targets = sample(list[wi][0], w, h - room)
+    if (cap) { cap.style.opacity = 0; setTimeout(() => { cap.textContent = list[wi][1]; cap.style.opacity = list[wi][1] ? 1 : 0 }, 350) }
+  }
+  stage.addEventListener('pointermove', e => { const r = stage.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.on = true })
+  stage.addEventListener('pointerdown', e => { const r = stage.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.on = true })
+  stage.addEventListener('pointerleave', () => { ptr.on = false })
+  stage.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') ptr.on = false })
+  function frame(now){
+    if (now - last > (o.words === SVC ? 2600 : 4200)) { last = now; wi = (wi + 1) % list.length; retarget() }
+    ctx.clearRect(0, 0, w, h)
+    if (o.glow && ptr.on){
+      const g = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 90)
+      g.addColorStop(0, 'rgba(184,224,122,.28)'); g.addColorStop(1, 'rgba(184,224,122,0)')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+    }
+    const a = new Path2D(), b = new Path2D()
+    for (let i = 0; i < dots.length; i++){
+      const p = dots[i], t = targets.length ? targets[i % targets.length] : [p.x, p.y]
+      if (reduce){ p.x = t[0]; p.y = t[1] }
+      else {
+        p.vx += (t[0] - p.x) * .012; p.vy += (t[1] - p.y) * .012
+        if (ptr.on){ const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy, R = o.glow ? 70 : 46; if (d2 < R * R){ const f = (1 - Math.sqrt(d2) / R) * 2.4; const d = Math.sqrt(d2) || 1; p.vx += dx / d * f; p.vy += dy / d * f } }
+        p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy
+      }
+      p.t += .04
+      const s = p.b ? 1.7 : 1.3
+      ;((p.b && Math.sin(p.t) > .2) ? a : b).rect(p.x, p.y, s, s)
+    }
+    ctx.fillStyle = dark ? '#DDF5B8' : 'rgba(11,51,40,.95)'; ctx.fill(a)
+    ctx.fillStyle = dark ? 'rgba(184,224,122,.72)' : 'rgba(21,114,87,.75)'; ctx.fill(b)
+    if (!reduce) requestAnimationFrame(frame)
+  }
+  size(); requestAnimationFrame(frame)
+  if (reduce){ setTimeout(() => frame(performance.now()), 50) }
+  new ResizeObserver(size).observe(stage)
+}
+
+function deskHTML(o){
+  if (o.style === 'wide') return `
+    <span class="logo">NOUS</span>
+    <div class="copy abs" style="top:13%;right:6%;width:52%"><i class="ln" style="--h:14px"></i><i class="ln" style="--h:14px;width:70%"></i><i class="ln s" style="margin-top:4px;width:85%"></i></div>
+    <div class="abs" style="top:15%;left:6%;width:28%;display:grid;gap:8px"><div class="btn"></div><div class="btn o"></div></div>
+    <div class="stage card" style="top:38%;right:4%;left:4%;bottom:5%"><span class="chip">حرّك الماوس</span></div>`
+  const cls = o.style === 'bare' ? 'stage' : 'stage card'
+  return `
+    <span class="logo">NOUS</span>
+    <div class="copy abs" style="top:30%;right:6%;width:40%"><i class="ln" style="--h:14px"></i><i class="ln" style="--h:14px;width:72%"></i><i class="ln s" style="margin-top:6px"></i><i class="ln s" style="width:80%"></i>
+      <div style="display:flex;gap:8px;margin-top:10px"><div class="btn" style="flex:1"></div><div class="btn o" style="flex:1"></div></div></div>
+    <div class="${cls}" style="top:16%;left:5%;width:44%;bottom:12%">${o.hint ? `<span class="chip ${o.style === 'bare' ? 'dark' : ''}">حرّك الماوس</span>` : ''}${o.words === SVC ? '<span class="svc"></span>' : ''}</div>`
+}
+
+function mobHTML(o){
+  const cls = o.style === 'bare' ? 'stage' : 'stage card'
+  const stageTop = o.style === 'bare' ? 52 : 56
+  return `
+    <span class="logo" style="top:20px;right:18px">NOUS</span>
+    <div class="copy abs" style="top:58px;right:16px;left:16px"><i class="ln"></i><i class="ln" style="width:70%"></i><i class="ln s" style="margin-top:4px"></i><i class="ln s" style="width:80%"></i>
+      <div class="btn" style="margin-top:8px;--bh:30px"></div><div class="btn o" style="--bh:30px"></div></div>
+    <div class="${cls}" style="top:${o.style === 'bare' ? 250 : 262}px;right:14px;left:14px;aspect-ratio:1">${o.hint ? `<span class="chip ${o.style === 'bare' ? 'dark' : ''}">أمِل جوالك</span>` : ''}${o.words === SVC ? '<span class="svc"></span>' : ''}</div>`
+}
+
+function build(o){
+  const s = document.createElement('section')
+  s.innerHTML = `
+    <span class="tag ${o.rec ? 'rec' : ''}">${o.tag}${o.rec ? ' · ترشيحي' : ''}</span>
+    <h2>${o.title}</h2>
+    <p class="what">${o.what}</p>
+    <div class="frames">
+      <div><div class="lbl">الكمبيوتر</div><div class="desk">${deskHTML(o)}</div></div>
+      <div><div class="lbl">الموبايل (أول شاشة)</div><div class="mob"><div class="scr">${mobHTML(o)}</div></div></div>
+    </div>
+    <div class="cols">
+      <div><h3>المميزات</h3><ul>${o.pros.map(x => `<li>${x}</li>`).join('')}</ul></div>
+      <div><h3>العيوب</h3><ul>${o.cons.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    </div>
+    <div class="meta">${o.meta.map(x => `<span>${x}</span>`).join('')}</div>`
+  document.getElementById('list').appendChild(s)
+  s.querySelectorAll('.stage').forEach(st => engine(st, o, o.style !== 'bare'))
+}
+
+document.fonts.load('600 40px Alexandria', 'نوسNOUS').catch(() => {}).finally(() => OPTIONS.forEach(build))
+</script>
+</body>
+</html>
