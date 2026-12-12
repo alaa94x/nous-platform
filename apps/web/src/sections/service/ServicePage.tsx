@@ -8,6 +8,8 @@ import type { Locale } from '@/i18n/config'
 import { FAQ } from '@/sections/about/About'
 import { getCaseStudies } from '@/lib/case-studies'
 import { serviceSlug } from '@/lib/service-slugs'
+import { SERVICE_SEO } from '@/lib/service-seo'
+import { BRAND, ORG_ID, absolute, arPath, breadcrumbJsonLd, faqJsonLd, jsonLdScript } from '@/lib/seo'
 
 export interface ServicePageData {
   name: string
@@ -61,8 +63,35 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
     .slice(0, 2)
   const heroImage = related.find(({ project }) => project.imageUrl)?.project
 
+  // Service + breadcrumb + FAQ (the FAQ is rendered below), in the page's language.
+  const path = `/services/${service.slug}`
+  const pageUrl = absolute(isAr ? arPath(path) : path)
+  const seo = SERVICE_SEO[service.slug]
+  const jsonLd = jsonLdScript([
+    {
+      '@type': 'Service',
+      '@id': `${pageUrl}#service`,
+      name,
+      serviceType: seo?.serviceType[locale] ?? name,
+      description: seo?.description[locale] ?? service.description,
+      url: pageUrl,
+      inLanguage: locale,
+      provider: { '@id': ORG_ID },
+      areaServed: [{ '@type': 'Country', name: 'Qatar' }, { '@type': 'Place', name: 'GCC' }],
+      ...(related.length > 0 && {
+        subjectOf: related.map(({ slug }) => ({ '@id': `${absolute(isAr ? arPath(`/work/${slug}`) : `/work/${slug}`)}#work` })),
+      }),
+    },
+    breadcrumbJsonLd([
+      { name: BRAND[locale], path: isAr ? '/ar' : '/' },
+      { name, path: isAr ? arPath(path) : path },
+    ]),
+    ...(service.faq.length > 0 ? [faqJsonLd(service.faq, locale)] : []),
+  ])
+
   return (
     <article className="n-svc" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <header className="n-container n-svc__hero">
         <div className="n-svc__copy" data-reveal="copy">
           <Link href={`${prefix}/#capabilities`} className="n-back pressable"><Back size={16} weight="regular" aria-hidden="true" />{copy.back}</Link>

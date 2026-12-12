@@ -4,15 +4,17 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react/dist/
 import { serviceSlug } from '@/lib/service-slugs'
 import { getCaseStudies, type CaseStudyProject } from '@/lib/case-studies'
 import type { Locale } from '@/i18n/config'
+import { BRAND, ORG_ID, absolute, arPath, breadcrumbJsonLd, jsonLdScript } from '@/lib/seo'
+import { caseStudyDescription, caseStudyImageAlt, caseStudyTitle } from '@/lib/case-study-seo'
 
 const COPY = {
   en: {
-    back: 'Back to selected work', visit: 'Visit live site', results: 'The results',
+    back: 'Back to selected work', visit: 'Visit', results: 'The results',
     overview: 'The context', challenge: 'The challenge', solution: 'What we built',
     services: 'Services used', tech: 'Built with', next: 'Next project',
   },
   ar: {
-    back: 'العودة إلى الأعمال', visit: 'زيارة الموقع', results: 'النتائج',
+    back: 'العودة إلى الأعمال', visit: 'زيارة', results: 'النتائج',
     overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه',
     services: 'الخدمات المستخدمة', tech: 'نبنيه باستخدام', next: 'المشروع التالي',
   },
@@ -42,8 +44,45 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
   const position = all.findIndex(item => item.slug === slug)
   const next = all.length > 1 && position !== -1 ? all[(position + 1) % all.length] : null
 
+  const imageAlt = caseStudyImageAlt(slug ?? '', project, locale)
+  const liveHost = project.externalUrl ? hostOf(project.externalUrl) : null
+
+  // CreativeWork about the client's brand, made by Nous, so a search for the
+  // client (or "who built <client>") can connect the brand, its live site and
+  // this page. Plus a breadcrumb trail for the search result.
+  const path = `/work/${slug ?? ''}`
+  const pageUrl = absolute(isAr ? arPath(path) : path)
+  const jsonLd = jsonLdScript([
+    {
+      '@type': 'CreativeWork',
+      '@id': `${pageUrl}#work`,
+      name: caseStudyTitle(slug ?? '', project, locale),
+      headline: caseStudyTitle(slug ?? '', project, locale),
+      description: caseStudyDescription(project, locale),
+      url: pageUrl,
+      inLanguage: locale,
+      ...(project.year && { dateCreated: project.year }),
+      ...(project.imageUrl && !project.imageUrl.startsWith('data:') && { image: project.imageUrl }),
+      thumbnailUrl: absolute(`/og/work/${locale}/${slug ?? ''}`),
+      keywords: Array.from(new Set([...project.tags, ...project.tech])).join(', '),
+      creator: { '@id': ORG_ID },
+      publisher: { '@id': ORG_ID },
+      about: {
+        '@type': 'Brand',
+        name: project.name,
+        ...(project.nameAr && { alternateName: project.nameAr }),
+        ...(project.externalUrl && { url: project.externalUrl, sameAs: [project.externalUrl] }),
+      },
+    },
+    breadcrumbJsonLd([
+      { name: BRAND[locale], path: isAr ? '/ar' : '/' },
+      { name, path: isAr ? arPath(path) : path },
+    ]),
+  ])
+
   return (
     <article className="n-case" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <header className="n-container n-case__hero" data-reveal="copy">
         <Link href={`${prefix}/#works`} className="n-back pressable"><Back size={16} weight="regular" aria-hidden="true" />{copy.back}</Link>
         <div className="n-chips">{project.tags.map(tag => <span className="n-chip" key={tag}>{tag}</span>)}<span className="n-chip">{project.year}</span></div>
@@ -51,7 +90,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
         <p className="n-lead">{isAr ? project.taglineAr : project.tagline}</p>
         {project.externalUrl && (
           <a href={project.externalUrl} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--secondary">
-            {copy.visit}<ArrowUpRight size={18} weight="regular" aria-hidden="true" />
+            {copy.visit} {liveHost}<ArrowUpRight size={18} weight="regular" aria-hidden="true" />
           </a>
         )}
       </header>
@@ -59,7 +98,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       <div className="n-container">
         <figure className="n-case__media" data-reveal="media">
           {project.imageUrl
-            ? <Image src={project.imageUrl} alt={name} fill priority sizes="(max-width: 1248px) 100vw, 1200px" />
+            ? <Image src={project.imageUrl} alt={imageAlt} fill priority sizes="(max-width: 1248px) 100vw, 1200px" />
             : <b aria-hidden="true">{name.charAt(0)}</b>}
         </figure>
       </div>
@@ -125,7 +164,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
                 <span className="n-body">{isAr ? next.project.taglineAr : next.project.tagline}</span>
               </span>
               <span className="n-case__next-img">
-                {next.project.imageUrl ? <Image src={next.project.imageUrl} alt="" fill sizes="(max-width: 900px) 100vw, 40vw" /> : <Forward size={40} weight="regular" aria-hidden="true" />}
+                {next.project.imageUrl ? <Image src={next.project.imageUrl} alt={caseStudyImageAlt(next.slug, next.project, locale)} fill sizes="(max-width: 900px) 100vw, 40vw" /> : <Forward size={40} weight="regular" aria-hidden="true" />}
               </span>
             </Link>
           </div>
@@ -178,4 +217,8 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       `}</style>
     </article>
   )
+}
+
+function hostOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
 }

@@ -8,6 +8,12 @@
       "port": 3002
     },
     {
+      "name": "web-prod",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@nous/web", "exec", "next", "start", "--port", "3012"],
+      "port": 3012
+    },
+    {
       "name": "admin",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@nous/admin", "dev"],
