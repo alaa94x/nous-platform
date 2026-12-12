@@ -231,6 +231,12 @@ body {
   --n-on-action: var(--indigo-800);
   --n-violet: var(--violet-soft);
   --n-field: #FDFDFF;
+  --n-bar: var(--indigo-800);
+  --n-bar-shadow: 0 14px 34px -10px rgb(var(--n-tone) / .45);
+  --n-mark: #7C3AED;
+  --n-error: #B42318;
+  --n-error-bg: #FDECEA;
+  --n-error-ink: #8A1C12;
   --n-r-sm: 8px;
   --n-r-md: 16px;
   --n-shadow: 0 1px 2px rgb(var(--n-tone) / .05), 0 12px 32px -18px rgb(var(--n-tone) / .28);
@@ -246,6 +252,41 @@ body {
 }
 [dir="rtl"].n-page, .n-page [dir="rtl"] { font-family: var(--font-arabic); }
 body:has(.n-page) { background: #F5F3FF; }
+
+/* Dark mode. The theme is set on <html data-theme> before first paint by
+   the script in RootDocument: the visitor's saved choice, else the device
+   setting. Only token values change here; components read the tokens.
+   --n-tone turns light so every rgb(var(--n-tone) / x) tint becomes a soft
+   light overlay, and shadows get their own near-black values. */
+:root[data-theme="dark"] { color-scheme: dark; background: #0B0819; }
+[data-theme="dark"] .n-page, [data-theme="dark"] .n-chrome {
+  --n-tone: 196 190 240;
+  --n-page: #0B0819;
+  --n-card: #16112C;
+  --n-tint: #1A1435;
+  --n-strong: #1E1846;
+  --n-ink: #F4F3F8;
+  --n-body: #A3A0B8;
+  --n-muted: #8B87A3;
+  --n-line: #2A2350;
+  --n-line-strong: #3A3268;
+  --n-accent: #F4F3F8;
+  --n-accent-hover: #E4E2F0;
+  --n-on-accent: #0B0819;
+  --n-violet: #A78BFA;
+  --n-field: #120E26;
+  --n-bar: #1E1846;
+  --n-bar-shadow: inset 0 0 0 1px #3A3268, 0 14px 34px -10px rgb(3 2 10 / .7);
+  --n-mark: var(--lime-300);
+  --n-error: #F97066;
+  --n-error-bg: #2A1220;
+  --n-error-ink: #FDA29B;
+  --n-shadow: 0 1px 2px rgb(3 2 10 / .5), 0 16px 36px -18px rgb(3 2 10 / .85);
+}
+[data-theme="dark"] .n-page { color-scheme: dark; }
+[data-theme="dark"] body:has(.n-page) { background: #0B0819; }
+/* Indigo feature panels sit lighter than the dark page; a hairline keeps their edge. */
+[data-theme="dark"] .n-page :where(.n-bento__cell--strong, .n-hero__stage, .n-name__stage) { box-shadow: inset 0 0 0 1px var(--n-line); }
 
 .n-container {
   width: 100%;
@@ -336,7 +377,7 @@ body:has(.n-page) { background: #F5F3FF; }
 .n-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Loader: appears after 200ms so fast pages never flash it. */
-.n-loader { min-height: 100dvh; display: grid; place-items: center; }
+.n-loader { min-height: 100dvh; display: grid; place-items: center; color: var(--n-ink); }
 .n-loader__mark { opacity: 0; animation: n-loader-in .4s var(--ease-out) .2s forwards, n-loader-breathe 2.4s ease-in-out .6s infinite; }
 .n-loader__bar {
   position: fixed; top: 0; inset-inline: 0; height: 2px; background: var(--n-accent);

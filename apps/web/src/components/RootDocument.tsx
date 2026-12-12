@@ -129,6 +129,10 @@ const SERVICE_WORKER_SCRIPT = process.env.NODE_ENV === 'production' ? `
   }
 `
 
+// Runs before first paint so the page never flashes the wrong theme.
+// Saved choice wins; otherwise follow the device. Kept tiny and inline.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('nous-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}`
+
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
   const isAr = locale === 'ar'
   return (
@@ -136,9 +140,11 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
       lang={locale}
       dir={isAr ? 'rtl' : 'ltr'}
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={`${instrumentSans.variable} ${alexandria.variable} ${spaceMono.variable} ${ibmPlexArabic.variable}`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c') }}

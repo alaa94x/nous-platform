@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
 import LanguageSwitch from '@/components/language/LanguageSwitch'
 import NousLogo from '@/components/nav/NousLogo'
+import ThemeToggle from '@/components/nav/ThemeToggle'
 import { heroField } from '@/sections/hero/heroField'
 import { getDictionary } from '@/i18n/dictionaries'
 import { contactChannel, track } from '@/lib/analytics'
@@ -183,7 +184,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     ctx.globalAlpha = alpha
     ctx.fillStyle = 'rgba(163, 230, 53, .8)'
     ctx.fill(onDark)
-    ctx.fillStyle = 'rgba(30, 27, 75, .78)'
+    ctx.fillStyle = document.documentElement.dataset.theme === 'dark' ? 'rgba(244, 243, 248, .7)' : 'rgba(30, 27, 75, .78)'
     ctx.fill(onLight)
     ctx.globalAlpha = 1
 
@@ -384,11 +385,13 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       <header ref={topRef} className="n-cmdtop" dir={dictionary.direction} lang={locale}>
         <div className="n-container n-cmdtop__row">
           <Link ref={brandRef} href={home} className="n-cmdtop__brand" aria-hidden={lockupInBar ? true : undefined} tabIndex={lockupInBar ? -1 : undefined} aria-label={isAr ? `${name}، الرئيسية` : `${name}, home`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/nous-logo-light.svg" alt="" width={50} height={20} />
+            <NousLogo width={50} height={20} mint="var(--n-mark)" dark="currentColor" />
             <span dir="ltr">{name}</span>
           </Link>
-          <LanguageSwitch locale={locale} label={dictionary.nav.switchLabel} className="n-cmdtop__lang" />
+          <div className="n-cmdtop__tools">
+            <ThemeToggle locale={locale} />
+            <LanguageSwitch locale={locale} label={dictionary.nav.switchLabel} className="n-cmdtop__lang" />
+          </div>
         </div>
       </header>
 
@@ -497,13 +500,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         }
         .n-cmdtop__row { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         .n-cmdtop__brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--n-ink); }
-        .n-cmdtop__brand img { width: 50px; height: 20px; object-fit: contain; }
+        .n-cmdtop__brand svg { width: 50px; height: 20px; flex: none; }
+        .n-cmdtop__tools { display: flex; align-items: center; gap: 8px; }
         .n-cmdtop__brand span { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
         .n-cmdtop__lang {
           display: inline-flex; align-items: center; justify-content: center;
           min-width: 56px; min-height: 40px; padding: 0 16px; border-radius: 999px;
           border: 1px solid var(--n-line-strong);
-          background: rgba(253, 253, 255, .72);
+          background: color-mix(in srgb, var(--n-card) 72%, transparent);
           -webkit-backdrop-filter: blur(10px);
           backdrop-filter: blur(10px);
           font-size: 14px; font-weight: 500; color: var(--n-ink);
@@ -548,8 +552,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           inset: 0;
           z-index: -1;
           border-radius: inherit;
-          background: var(--n-ink);
-          box-shadow: 0 14px 34px -10px rgb(var(--n-tone) / .45);
+          background: var(--n-bar);
+          box-shadow: var(--n-bar-shadow);
           opacity: var(--b, 1);
         }
         /* Inner pages: the bar starts as the NOUS lockup (placed from script) and stretches out. */
@@ -558,7 +562,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         .n-cmd[data-mode="logo"]:not([data-field="on"]) .n-cmd__form { display: none; }
         .n-cmd[data-mode="logo"] .n-cmd__logo { display: inline-flex; align-items: center; width: auto; gap: 10px; padding-inline: 4px; color: inherit; }
         /* The mark is violet on the light page and turns lime as the indigo bar fills in behind it. */
-        .n-cmd__logo svg [fill="#A3E635"] { fill: color-mix(in srgb, #A3E635 calc(var(--b, 1) * 100%), #7C3AED); }
+        .n-cmd__logo svg [fill="#A3E635"] { fill: color-mix(in srgb, #A3E635 calc(var(--b, 1) * 100%), var(--n-mark)); }
         .n-cmd__word { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; opacity: var(--wm, 0); }
         .n-cmd[data-word="off"] .n-cmd__word { display: none; }
         .n-cmdtop__brand[aria-hidden="true"] { visibility: hidden; }

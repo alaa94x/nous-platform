@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#F5F3FF',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#F5F3FF' }, { media: '(prefers-color-scheme: dark)', color: '#0B0819' }],
 }
 
 export default function ArabicRootLayout({ children }: { children: React.ReactNode }) {

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import NousLogo from '@/components/nav/NousLogo'
 import {
   EnvelopeSimple, WhatsappLogo, Phone, InstagramLogo, LinkedinLogo,
   XLogo, TiktokLogo, YoutubeLogo, GithubLogo, BehanceLogo, DribbbleLogo,
@@ -175,8 +176,7 @@ export default function Footer({
         <div className="n-footer__top">
           <div className="n-footer__brand">
             <Link href={home} className="n-footer__logo" aria-label={isAr ? `${siteName}، الرئيسية` : `${siteName}, home`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/nous-logo-light.svg" alt="" width={50} height={20} />
+              <NousLogo width={50} height={20} mint="var(--n-mark)" dark="currentColor" />
               <span dir="ltr">{siteName}</span>
             </Link>
             <p className="n-small">
@@ -250,7 +250,7 @@ export default function Footer({
         .n-footer__brand { display: grid; align-content: start; gap: 16px; max-width: 340px; }
         .n-footer__brand .n-small { margin: 0; }
         .n-footer__logo { display: inline-flex; align-items: center; gap: 8px; color: var(--n-ink); }
-        .n-footer__logo img { width: 50px; height: 20px; object-fit: contain; }
+        .n-footer__logo svg { width: 50px; height: 20px; flex: none; }
         .n-footer__logo span { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
         .n-footer__contact { display: grid; gap: 4px; }
         .n-footer__contact a { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--n-body); }

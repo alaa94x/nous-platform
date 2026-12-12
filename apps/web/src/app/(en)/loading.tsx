@@ -5,7 +5,7 @@ export default function Loading() {
     <div className="n-page n-loader" role="status" aria-live="polite">
       <span className="n-loader__bar" aria-hidden="true" />
       <span className="n-loader__mark">
-        <NousLogo width={140} height={56} mint="#7C3AED" dark="#1E1B4B" />
+        <NousLogo width={140} height={56} mint="var(--n-mark)" dark="currentColor" />
       </span>
       <span className="n-sr">Loading. جارٍ التحميل.</span>
     </div>
