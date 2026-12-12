@@ -60,8 +60,6 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
             labels={{
               region: isAr ? 'أعمالنا' : 'Selected work',
               all: isAr ? 'كل المشاريع' : 'All projects',
-              previous: isAr ? 'المشروع السابق' : 'Previous project',
-              next: isAr ? 'المشروع التالي' : 'Next project',
               caseStudy: isAr ? 'اقرأ دراسة الحالة' : 'View case study',
               visit: isAr ? 'زر الموقع' : 'Visit site',
             }}
@@ -153,9 +151,6 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
         .n-cyl__thumb-name { font-size: var(--t-small); font-weight: 500; white-space: nowrap; }
         .n-cyl__info {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          align-items: end;
-          gap: 24px;
           max-width: 860px;
           margin-inline: auto;
           width: 100%;
@@ -164,28 +159,12 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
         .n-cyl__title { display: flex; align-items: baseline; gap: 12px; }
         .n-cyl__title .n-h3 { margin: 0; }
         .n-cyl__copy .n-body { margin: 0; max-width: 56ch; }
-        .n-cyl__controls { display: flex; gap: 8px; }
-        .n-cyl__btn {
-          display: grid;
-          place-items: center;
-          width: 44px;
-          height: 44px;
-          border: 1px solid var(--n-line);
-          border-radius: 999px;
-          background: transparent;
-          color: var(--n-ink);
-          cursor: pointer;
-          transition: background-color .2s var(--ease-out), transform .2s var(--ease-out);
-        }
-        .n-cyl__btn:hover { background: var(--n-tint); }
-        .n-cyl__btn:active { transform: scale(.96); }
         @media (prefers-reduced-motion: no-preference) {
           .n-cyl__copy { animation: n-cyl-in .5s var(--ease-out) both; }
         }
         @keyframes n-cyl-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         @media (max-width: 640px) {
           .n-cyl__stage { height: clamp(320px, 92vw, 400px); perspective: 700px; }
-          .n-cyl__info { grid-template-columns: 1fr; gap: 20px; }
           .n-cyl__rail {
             justify-content: flex-start;
             width: auto;

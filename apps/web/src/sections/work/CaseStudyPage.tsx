@@ -83,7 +83,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
   return (
     <article className="n-case" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <header className="n-container n-case__hero" data-reveal="copy">
+      <header className="n-container n-page-hero n-case__hero" data-reveal="copy">
         <Link href={`${prefix}/#works`} className="n-back pressable"><Back size={16} weight="regular" aria-hidden="true" />{copy.back}</Link>
         <div className="n-chips">{project.tags.map(tag => <span className="n-chip" key={tag}>{tag}</span>)}<span className="n-chip">{project.year}</span></div>
         <h1 className="n-h1">{name}</h1>
@@ -109,7 +109,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
             <h2 id="case-results" className="n-h2 n-case__label" data-reveal="copy">{copy.results}</h2>
             <div className="n-case__results">
               {results.map((result, index) => (
-                <div key={`${result.metric}-${index}`} className="n-card" data-reveal="grid" style={{ ['--reveal-delay' as string]: `${index * 70}ms` }}>
+                <div key={`${result.metric}-${index}`} className="n-card" data-kind={/\d/.test(result.value) ? undefined : 'text'} data-reveal="grid" style={{ ['--reveal-delay' as string]: `${index * 70}ms` }}>
                   <strong>{result.value}</strong>
                   <span className="n-h3">{result.metric}</span>
                   {result.note && <span className="n-small">{result.note}</span>}
@@ -172,7 +172,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       )}
 
       <style>{`
-        .n-case__hero { display: grid; gap: 20px; justify-items: start; padding-top: 128px; padding-bottom: 48px; }
+        .n-case__hero { display: grid; gap: 20px; justify-items: start; padding-bottom: 48px; }
         .n-case__hero .n-h1 { max-width: 16ch; }
         .n-case__media {
           position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden;
@@ -186,9 +186,10 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
         .n-case__results > div { display: grid; gap: 8px; align-content: end; min-height: 180px; padding: 24px; }
         .n-case__results strong { font-family: var(--font-display); font-size: clamp(40px, 4.4vw, 60px); font-weight: 500; line-height: 1; letter-spacing: -.04em; color: var(--n-accent); }
         [dir="rtl"] .n-case__results strong { font-family: var(--font-display-ar); letter-spacing: 0; }
+        /* A word ("Custom") would shout at number size; it sits a step smaller. */
+        .n-case__results [data-kind="text"] strong { font-size: clamp(30px, 3vw, 40px); letter-spacing: -.03em; }
         .n-case__story { display: grid; gap: 72px; max-width: calc(760px + var(--n-gutter) * 2); }
         .n-case__story section { display: grid; gap: 16px; }
-        .n-case__story .n-h2 { font-size: clamp(28px, 2.8vw, 40px); }
         .n-case__story .n-lead { max-width: 65ch; white-space: pre-line; }
         .n-case__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }
         .n-case__meta .n-h3 { margin-bottom: 16px; }
@@ -206,13 +207,22 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
           .n-case__next:hover { transform: translateY(-3px); box-shadow: var(--n-shadow); }
         }
         @media (max-width: 900px) {
-          .n-case__hero { padding-top: 104px; padding-bottom: 32px; }
+          .n-case__hero { padding-bottom: 32px; }
           .n-case__media { aspect-ratio: 4 / 3; }
           .n-case__story { gap: 48px; }
           .n-case__meta, .n-case__next { grid-template-columns: 1fr; gap: 40px; }
           .n-case__next { gap: 0; }
           .n-case__next-copy { padding: 28px 24px; }
           .n-case__next-img { min-height: 200px; }
+        }
+        @media (max-width: 640px) {
+          .n-case__label { margin-bottom: 20px; }
+          .n-case__results { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+          .n-case__results > div { min-height: 0; padding: 18px; gap: 6px; align-content: start; }
+          .n-case__results > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+          .n-case__results strong { font-size: clamp(28px, 8vw, 40px); }
+          .n-case__results [data-kind="text"] strong { font-size: 24px; }
+          .n-case__results .n-h3 { font-size: 16px; }
         }
       `}</style>
     </article>

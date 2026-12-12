@@ -22,8 +22,6 @@ export interface CylinderLabels {
   region: string
   /** Label for the row of project thumbnails under the drum. */
   all: string
-  previous: string
-  next: string
   caseStudy: string
   visit: string
 }
@@ -46,7 +44,7 @@ const IDLE_MS = 7000
  * Selected Work as a strip cylinder: projects stand as thin strips around a
  * slowly turning drum, and the strip facing the visitor opens wide. Drag or
  * swipe to spin, click a side strip to bring it forward, click the front one
- * to open it. Arrow keys and the buttons below do the same.
+ * to open it. Arrow keys and the thumbnails below do the same.
  */
 export default function WorkCylinder({ items, labels, rtl = false, autoSpin = true }: WorkCylinderProps) {
   const reduceMotion = useReducedMotion()
@@ -281,7 +279,6 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
   const current = items[front]
   if (!current) return null
   const Next = rtl ? ArrowLeft : ArrowRight
-  const Prev = rtl ? ArrowRight : ArrowLeft
   const LinkArrow = current.internal ? Next : ArrowUpRight
 
   return (
@@ -360,16 +357,6 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
             </a>
           ))}
         </div>
-        {items.length > 1 && (
-          <div className="n-cyl__controls">
-            <button type="button" className="n-cyl__btn" aria-label={labels.previous} onClick={() => api.current.step(-1)}>
-              <Prev size={18} weight="regular" aria-hidden="true" />
-            </button>
-            <button type="button" className="n-cyl__btn" aria-label={labels.next} onClick={() => api.current.step(1)}>
-              <Next size={18} weight="regular" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
     </div>
   )

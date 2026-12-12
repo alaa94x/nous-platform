@@ -236,7 +236,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
   if (status === 'done') {
     return (
-      <section className="n-container n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+      <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
         <div className="n-card n-form-done" role="status">
           <CheckCircle className="n-form-done__icon" size={64} weight="light" aria-hidden="true" />
           <h1 ref={doneRef} tabIndex={-1} className="n-h2">{copy.doneTitle(firstName)}</h1>
@@ -267,7 +267,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   }
 
   return (
-    <section className="n-container n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
+    <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
       <header className="n-form-head">
         <h1 className="n-h1">{copy.title}</h1>
         <p className="n-lead">{copy.lead}</p>
@@ -415,9 +415,8 @@ function Row({ label, value, empty, ltr }: { label: string; value: string; empty
 function FormStyles() {
   return (
     <style>{`
-      .n-form-page { padding-top: 128px; padding-bottom: var(--n-section); }
+      .n-form-page { padding-bottom: var(--n-section); }
       .n-form-head { display: grid; gap: 14px; margin-bottom: 40px; }
-      .n-form-head .n-h1 { font-size: clamp(40px, 4.6vw, 64px); }
       .n-form-progress { height: 4px; margin-top: 12px; border-radius: 999px; background: var(--n-line); overflow: hidden; max-width: 420px; }
       .n-form-progress span { display: block; height: 100%; background: var(--n-accent); transform-origin: left center; transition: transform var(--motion-ui) var(--ease-out); }
       [dir="rtl"] .n-form-progress span { transform-origin: right center; }
@@ -525,7 +524,6 @@ function FormStyles() {
       @keyframes n-done-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
       @media (max-width: 900px) {
-        .n-form-page { padding-top: 104px; }
         .n-form-grid { grid-template-columns: 1fr; }
         .n-brief { position: static; order: -1; display: none; }
         .n-form { padding: 4px 20px 24px; }

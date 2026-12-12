@@ -200,7 +200,12 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
         @media (max-width: 640px) {
           .n-bento { grid-template-columns: 1fr; gap: 12px; }
           .n-bento__cell:nth-child(1), .n-bento__cell:nth-child(6) { grid-column: auto; }
-          .n-bento__cell { min-height: 0; padding: 24px; gap: 16px; }
+          /* On a phone the corner glow reads as a smudge: flat panels with a
+             lime top edge keep the six cards even down the scroll. */
+          .n-bento__cell { min-height: 0; padding: 22px; gap: 14px; border-top: 2px solid var(--lime-300); }
+          .n-bento__cell--strong { background: var(--n-strong); border-color: transparent; border-top-color: var(--lime-300); }
+          .n-bento__cell--tint { border-top-color: var(--lime-300); }
+          .n-bento__icon { width: 40px; height: 40px; }
         }
       `}</style>
     </section>
