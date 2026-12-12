@@ -171,7 +171,7 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
 
         .n-bento__cell--tint { background: var(--n-tint); border-color: transparent; }
         .n-bento__cell--tint .n-bento__icon { background: var(--n-card); }
-        .n-bento__cell--tint .n-chip { background: rgba(244, 243, 250, .7); }
+        .n-bento__cell--tint .n-chip { background: color-mix(in srgb, var(--n-card) 70%, transparent); }
 
         .n-bento__cell--strong {
           background:

@@ -71,7 +71,7 @@ export default function ContactCTA({ contactEmail = 'we@nous.qa', phone = '+9747
           text-align: center;
           border-radius: var(--n-r-md);
           background:
-            radial-gradient(ellipse 60% 80% at 50% 0%, rgba(244, 243, 250, .7), transparent 70%),
+            radial-gradient(ellipse 60% 80% at 50% 0%, color-mix(in srgb, var(--n-card) 70%, transparent), transparent 70%),
             var(--n-tint);
         }
         .n-cta__panel .n-h2 { max-width: 16ch; }
@@ -92,7 +92,7 @@ export default function ContactCTA({ contactEmail = 'we@nous.qa', phone = '+9747
           border: 1px solid var(--n-line); border-radius: 999px; color: var(--n-ink);
           transition: background-color .2s var(--ease-out), transform .2s var(--ease-out);
         }
-        .n-cta__wa:hover { background: rgba(244, 243, 250, .8); }
+        .n-cta__wa:hover { background: color-mix(in srgb, var(--n-card) 80%, transparent); }
         .n-cta__wa:active { transform: scale(.96); }
         .n-cta__phone .n-small { flex-basis: 100%; }
         @media (max-width: 480px) {
