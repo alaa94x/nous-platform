@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/config'
 
 // Light / dark switch. The theme lives on <html data-theme>, set before first
-// paint by the script in RootDocument. The choice is saved on this device;
-// with no saved choice the site keeps following the device setting.
+// paint by the script in RootDocument. The site is dark by default; a choice
+// made here is saved on this device and wins on later visits.
 const KEY = 'nous-theme'
 const PAGE = { light: '#F5F3FF', dark: '#0B0819' }
 
@@ -14,14 +14,7 @@ const isDark = () => document.documentElement.dataset.theme === 'dark'
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange)
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  const media = matchMedia('(prefers-color-scheme: dark)')
-  const follow = () => {
-    let saved: string | null = null
-    try { saved = localStorage.getItem(KEY) } catch {}
-    if (!saved) document.documentElement.dataset.theme = media.matches ? 'dark' : 'light'
-  }
-  media.addEventListener('change', follow)
-  return () => { observer.disconnect(); media.removeEventListener('change', follow) }
+  return () => observer.disconnect()
 }
 
 function apply(next: 'light' | 'dark') {
@@ -40,7 +33,7 @@ function apply(next: 'light' | 'dark') {
 }
 
 export default function ThemeToggle({ locale, className = '' }: { locale: Locale; className?: string }) {
-  const dark = useSyncExternalStore(subscribe, isDark, () => false)
+  const dark = useSyncExternalStore(subscribe, isDark, () => true)
   const label = locale === 'ar' ? 'الوضع الداكن' : 'Dark mode'
   return (
     <button

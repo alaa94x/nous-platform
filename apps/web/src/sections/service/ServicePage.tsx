@@ -92,7 +92,7 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
   return (
     <article className="n-svc" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <header className="n-container n-svc__hero">
+      <header className="n-container n-page-hero n-svc__hero">
         <div className="n-svc__copy" data-reveal="copy">
           <Link href={`${prefix}/#capabilities`} className="n-back pressable"><Back size={16} weight="regular" aria-hidden="true" />{copy.back}</Link>
           <h1 className="n-h1">{name}</h1>
@@ -178,10 +178,9 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
       <style>{`
         .n-svc__hero {
           display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-          gap: 64px; align-items: center; padding-top: 128px;
+          gap: 64px; align-items: center;
         }
         .n-svc__copy { display: grid; gap: 20px; justify-items: start; }
-        .n-svc__copy .n-h1 { font-size: clamp(40px, 4.6vw, 64px); }
         .n-svc__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
         .n-svc__visual {
           position: relative; margin: 0; aspect-ratio: 4 / 3.4; overflow: hidden;
@@ -224,7 +223,7 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
         }
 
         @media (max-width: 900px) {
-          .n-svc__hero { grid-template-columns: 1fr; gap: 40px; padding-top: 104px; }
+          .n-svc__hero { grid-template-columns: 1fr; gap: 40px; }
           .n-svc__deliver, .n-svc__related { grid-template-columns: 1fr; }
           .n-svc__work:only-child { grid-template-columns: 1fr; }
           .n-svc__work:only-child .n-svc__work-img { min-height: 220px; }
@@ -233,6 +232,12 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
           .n-svc__uses[data-count="3"] .n-svc__use--strong { grid-row: auto; }
           .n-svc__use { min-height: 0; padding: 24px; }
           .n-svc__use--strong { min-height: 240px; }
+        }
+        @media (max-width: 640px) {
+          .n-svc__use { padding: 20px; }
+          .n-svc__use--strong { min-height: 0; }
+          .n-svc__use--strong .n-h3 { font-size: 22px; }
+          .n-svc__deliver li { padding: 16px 18px; }
         }
       `}</style>
     </article>

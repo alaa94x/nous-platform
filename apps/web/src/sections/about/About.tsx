@@ -84,19 +84,13 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
           transition: opacity .5s var(--ease-out), transform .6s var(--ease-out), filter .5s var(--ease-out);
           transition-delay: calc(var(--i) * 45ms);
         }
-        /* The lime stroke. As one unbroken inline it draws across the first
-           line and carries on into the next when the phrase wraps. */
-        .n-mf__mark {
-          color: inherit;
-          padding: 0 .06em;
-          margin: 0 -.06em;
-          background: linear-gradient(90deg, var(--lime-300), var(--lime-400)) no-repeat left 90% / 100% .3em;
-        }
-        [dir="rtl"] .n-mf__mark { background-image: linear-gradient(270deg, var(--lime-300), var(--lime-400)); background-position: right 90%; }
-        /* Fallback: draw once, after the words are in. */
-        .n-mf[data-armed] .n-mf__mark { transition: background-size .9s var(--ease-out) var(--mark-delay); }
-        .n-mf[data-armed]:not([data-in]) .n-mf__mark { background-size: 0% .3em; }
-        /* Where supported, the stroke follows the scroll: it starts once the
+        /* The key phrase takes the logo-mark colour (lime in dark, violet in
+           light), no underline. */
+        .n-mf__mark { color: var(--n-mark); background: none; }
+        /* Fallback: the colour comes in once, after the words are in. */
+        .n-mf[data-armed] .n-mf__mark { transition: color .9s var(--ease-out) var(--mark-delay); }
+        .n-mf[data-armed]:not([data-in]) .n-mf__mark { color: inherit; }
+        /* Where supported, the colour follows the scroll: it starts once the
            line is fully on screen and is complete as it reaches mid-screen. */
         @supports (animation-timeline: view()) {
           .n-mf { view-timeline: --n-mf block; }
@@ -109,10 +103,10 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
               cover calc(14% + var(--i) / var(--n) * 26%)
               cover calc(20% + var(--i) / var(--n) * 26%);
           }
-          /* Then the stroke draws under the key phrase. */
+          /* Then the key phrase takes its colour. */
           .n-mf .n-mf__mark, .n-mf[data-armed] .n-mf__mark {
             transition: none;
-            animation: n-mf-draw linear both;
+            animation: n-mf-ink linear both;
             animation-timeline: --n-mf;
             animation-range: cover 40% cover 56%;
           }
@@ -121,10 +115,12 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
           from { opacity: .16; transform: translateY(.3em); }
           to { opacity: 1; transform: none; }
         }
-        @keyframes n-mf-draw { from { background-size: 0% .3em; } to { background-size: 100% .3em; } }
-        .n-about[data-still] .n-mf__w, .n-about[data-still] .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; background-size: 100% .3em !important; }
+        @keyframes n-mf-ink { from { color: var(--n-ink); } to { color: var(--n-mark); } }
+        .n-about[data-still] .n-mf__mark { color: var(--n-mark) !important; }
+        .n-about[data-still] .n-mf__w, .n-about[data-still] .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
         @media (prefers-reduced-motion: reduce) {
-          .n-mf__w, .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; background-size: 100% .3em !important; }
+          .n-mf__mark { color: var(--n-mark) !important; }
+          .n-mf__w, .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
         }
 
         .n-about__note { margin-top: 28px; }

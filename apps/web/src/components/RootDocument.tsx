@@ -130,8 +130,8 @@ const SERVICE_WORKER_SCRIPT = process.env.NODE_ENV === 'production' ? `
 `
 
 // Runs before first paint so the page never flashes the wrong theme.
-// Saved choice wins; otherwise follow the device. Kept tiny and inline.
-const THEME_SCRIPT = `try{var t=localStorage.getItem('nous-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}`
+// Dark unless the visitor picked light with the header switch. Kept tiny and inline.
+const THEME_SCRIPT = `try{if(localStorage.getItem('nous-theme')==='light'){document.documentElement.dataset.theme='light';document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content','#F5F3FF')})})}}catch(e){}`
 
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
   const isAr = locale === 'ar'
@@ -139,6 +139,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
     <html
       lang={locale}
       dir={isAr ? 'rtl' : 'ltr'}
+      data-theme="dark"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${instrumentSans.variable} ${alexandria.variable} ${spaceMono.variable} ${ibmPlexArabic.variable}`}

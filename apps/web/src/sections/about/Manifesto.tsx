@@ -4,16 +4,16 @@ import { useEffect, useRef } from 'react'
 
 interface ManifestoProps {
   text: string
-  /** A phrase inside the text to underline with a lime marker once the words are in. */
+  /** A phrase inside the text to colour with the logo-mark tint once the words are in. */
   highlight?: string
 }
 
 /**
  * The Why Nous line. It is fully readable as soon as it shows: the words
- * rise in quickly in reading order, then a lime marker sweeps under the key
- * phrase to hold the eye. Words are animated whole, never letter by letter,
+ * rise in quickly in reading order, then the key phrase takes the
+ * logo-mark colour to hold the eye. Words are animated whole, never letter by letter,
  * so Arabic keeps its joining. Without JS or with reduced motion the line
- * is simply there, marker included.
+ * is simply there, colour included.
  */
 export default function Manifesto({ text, highlight }: ManifestoProps) {
   const ref = useRef<HTMLParagraphElement>(null)
