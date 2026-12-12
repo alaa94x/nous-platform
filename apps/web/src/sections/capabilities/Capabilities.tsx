@@ -202,9 +202,13 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
           .n-bento__cell:nth-child(1), .n-bento__cell:nth-child(6) { grid-column: auto; }
           /* On a phone the corner glow reads as a smudge: flat panels with a
              lime top edge keep the six cards even down the scroll. */
-          .n-bento__cell { min-height: 0; padding: 22px; gap: 14px; border-top: 2px solid var(--lime-300); }
+          /* Lime is lost on white, so the light theme takes the brand indigo
+             for the edge; the dark lead card keeps lime in both themes. */
+          .n-bento__cell { --edge: var(--n-accent); min-height: 0; padding: 22px; gap: 14px; border-top: 2px solid var(--edge); box-shadow: var(--n-shadow); }
+          [data-theme="dark"] .n-bento__cell { --edge: var(--lime-300); }
+          [data-theme="dark"] .n-bento__cell:not(.n-bento__cell--strong) { box-shadow: none; }
           .n-bento__cell--strong { background: var(--n-strong); border-color: transparent; border-top-color: var(--lime-300); }
-          .n-bento__cell--tint { border-top-color: var(--lime-300); }
+          .n-bento__cell--tint { border-top-color: var(--edge); }
           .n-bento__icon { width: 40px; height: 40px; }
         }
       `}</style>
