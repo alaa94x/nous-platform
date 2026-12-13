@@ -60,7 +60,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
             labels={{
               region: isAr ? 'أعمالنا' : 'Selected work',
               all: isAr ? 'كل المشاريع' : 'All projects',
-              caseStudy: isAr ? 'اقرأ دراسة الحالة' : 'View case study',
+              caseStudy: isAr ? 'أعجبك؟ اقرأ المزيد' : 'Interested? Explore more',
               visit: isAr ? 'زر الموقع' : 'Visit site',
             }}
           />

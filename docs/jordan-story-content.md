@@ -40,8 +40,8 @@
 - AR: **حسابات لقطع المفاعلات النووية. لا هامش للخطأ.** أنظمة لإنشاء الوثائق الهندسية ومراجعتها وتوقيعها، ولحساب القطع.
 
 **الدوحة، 2026**
-- EN: **Then we brought the same standard home to the Gulf.** We opened Nous in Doha to build for clients in Qatar with the precision we learned in Europe.
-- AR: **ثم جئنا بالمعيار نفسه إلى الخليج.** افتتحنا نوس في الدوحة لنبني لعملائنا في قطر بالدقة التي تعلّمناها في أوروبا.
+- EN: **Based in Doha. Building for the world.** We opened Nous in Doha to build for clients in Qatar and far beyond it, with the precision we learned in Europe.
+- AR: **من الدوحة، نبني للعالم.** افتتحنا نوس في الدوحة لنبني لعملائنا في قطر وخارجها، بالدقة التي تعلّمناها في أوروبا.
 
 **التالي** (محطة باهتة بخط منقط)
 - EN: **Next: the rest of the region.**

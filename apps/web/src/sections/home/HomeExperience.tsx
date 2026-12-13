@@ -134,7 +134,13 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
         )}
         {shown('story') && (
         <SectionBoundary name="story">
-          <Story locale={locale} />
+          <Story
+            locale={locale}
+            contactLabel={ctaLabel}
+            setting={setting}
+            autoplay={!isOff('story_autoplay')}
+            seconds={Math.min(30, Math.max(3, Number(s['story_interval']) || 7))}
+          />
         </SectionBoundary>
         )}
         {shown('works') && (
