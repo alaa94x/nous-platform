@@ -37,14 +37,14 @@ const COPY = {
     back: 'All services', start: 'Start a project', seeWork: 'See related work',
     deliver: 'What you get', deliverIntro: 'Everything we hand over when the work is done.',
     useCases: 'Where it makes a difference', tech: 'Built with',
-    related: 'Work in this field', readCase: 'Read the case study',
+    related: 'Work in this field', readCase: 'Interested? Explore more',
     faq: 'Questions before we start', faqIntro: 'Straight answers to what people ask most.',
   },
   ar: {
     back: 'كل الخدمات', start: 'ابدأ مشروعك', seeWork: 'شاهد أعمالاً مشابهة',
     deliver: 'ما الذي تحصل عليه', deliverIntro: 'كل ما نسلّمه لك عند اكتمال العمل.',
     useCases: 'أين يصنع الفرق', tech: 'نبنيه باستخدام',
-    related: 'أعمال في هذا المجال', readCase: 'اقرأ دراسة الحالة',
+    related: 'أعمال في هذا المجال', readCase: 'أعجبك؟ اقرأ المزيد',
     faq: 'أسئلة قبل أن نبدأ', faqIntro: 'إجابات مباشرة على أكثر ما يُسأل عنه.',
   },
 } as const

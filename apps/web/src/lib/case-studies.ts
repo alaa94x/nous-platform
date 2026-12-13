@@ -18,6 +18,9 @@ export interface CaseStudyProject {
   year:        string
   tags:        string[]
   externalUrl: string | null
+  /** Where the work was delivered from, for work done before the Doha office. */
+  location?:   string | null
+  locationAr?: string | null
   services:    string[]
   servicesAr:  string[]
   overview:    string
@@ -131,6 +134,143 @@ const SEED: Record<string, CaseStudyProject> = {
     tech: ['Shopify', 'Liquid', 'Figma'],
     imageUrl: null,
   },
+  // ── Work our team delivered from Amman, before the Doha office (2026) ──
+  'stepler': {
+    name: 'Stepler',
+    nameAr: 'ستيبلر',
+    tagline: 'A walking app that turns steps into rewards.',
+    taglineAr: 'تطبيق يحوّل خطوات المشي إلى مكافآت.',
+    year: '2020',
+    tags: ['Health', 'Mobile App', 'Rewards'],
+    externalUrl: 'https://www.steplerapp.com',
+    location: 'Built from Amman for a client in Norway',
+    locationAr: 'نُفّذ من عمّان لعميل في النرويج',
+    services: ['Mobile Development', 'Full-Stack Engineering'],
+    servicesAr: ['تطوير تطبيقات الجوال', 'هندسة البرمجيات المتكاملة'],
+    overview:
+      'Stepler turns everyday walking into rewards. Steps become points and diamonds that users spend on brand offers, gift cards and cash-out, and millions of people across several countries walk with it. Our team in Amman worked on the product engineering behind it.',
+    overviewAr: 'ستيبلر تطبيق يحوّل المشي اليومي إلى مكافآت. تتحول الخطوات إلى نقاط وألماس يستبدلها المستخدم بعروض من العلامات التجارية وبطاقات هدايا ومبالغ نقدية، ويمشي معه ملايين الناس في عدة دول. عمل فريقنا في عمّان على الهندسة البرمجية للمنتج.',
+    challenge:
+      'A rewards app only works if people trust it. Step data has to sync cleanly from the phone\'s health platform, rewards have to feel fair, and the shop has to convert, for a large audience in several markets.',
+    challengeAr: 'تطبيق المكافآت لا ينجح إلا إذا وثق به الناس. يجب أن تُنقل بيانات الخطوات بدقة من منصة الصحة في الهاتف، وأن تبدو المكافآت عادلة، وأن يبيع المتجر فعلاً، لجمهور كبير في عدة أسواق.',
+    solution:
+      'We worked across the full loop, from step tracking to rewards: reliable health-data integrations, engagement features such as challenges, leaderboards and reports, and the polish expected from a well-rated app on the App Store and Google Play.',
+    solutionAr: 'عملنا على الدورة كاملة، من تتبّع الخطوات إلى المكافآت: ربط موثوق ببيانات الصحة، وميزات تفاعل مثل التحديات ولوحات المتصدرين والتقارير، والإتقان الذي يتوقعه المستخدم من تطبيق عالي التقييم على App Store وGoogle Play.',
+    results: [
+      { metric: 'Users', value: 'Millions', note: 'walkers in several countries' },
+      { metric: 'The loop', value: 'Steps to rewards', note: 'points, offers and cash-out' },
+      { metric: 'Engagement', value: 'Built in', note: 'challenges, leaderboards, reports' },
+    ],
+    resultsAr: [
+      { metric: 'المستخدمون', value: 'الملايين', note: 'في عدة دول' },
+      { metric: 'الدورة', value: 'من الخطوة إلى المكافأة', note: 'نقاط وعروض ومبالغ نقدية' },
+      { metric: 'التفاعل', value: 'مدمج', note: 'تحديات ولوحات متصدرين وتقارير' },
+    ],
+    tech: [],
+    imageUrl: '/work/stepler.jpg',
+  },
+  'curecurve': {
+    name: 'CureCurve Medical AI',
+    nameAr: 'كيوركيرف',
+    tagline: 'Software for AI-driven, personalised medical care.',
+    taglineAr: 'برمجيات لرعاية طبية شخصية يقودها الذكاء الاصطناعي.',
+    year: '2021',
+    tags: ['Health', 'AI', 'Medical'],
+    externalUrl: 'https://curecurve.de',
+    location: 'Built from Amman for a client in Germany',
+    locationAr: 'نُفّذ من عمّان لعميل في ألمانيا',
+    services: ['Artificial Intelligence', 'Full-Stack Engineering'],
+    servicesAr: ['الذكاء الاصطناعي', 'هندسة البرمجيات المتكاملة'],
+    overview:
+      'CureCurve is a German medical AI company that connects technology with clinical know-how for patients, doctors and life-science partners. Our team in Amman contributed engineering to its digital health products, including personalised care pathways such as eLina for cardiac patients.',
+    overviewAr: 'كيوركيرف شركة ألمانية للذكاء الاصطناعي الطبي، تجمع التقنية مع الخبرة السريرية لخدمة المرضى والأطباء وشركاء علوم الحياة. ساهم فريقنا في عمّان في هندسة منتجاتها الصحية الرقمية، ومنها مسارات رعاية شخصية مثل eLina لمرضى القلب.',
+    challenge:
+      'Medical software has to be clear and trustworthy. Ambitious AI only matters if doctors and patients can actually use the tools every day.',
+    challengeAr: 'البرمجيات الطبية يجب أن تكون واضحة وموثوقة. ولا قيمة لطموح الذكاء الاصطناعي إذا لم يستطع الأطباء والمرضى استخدام الأدوات كل يوم.',
+    solution:
+      'We worked on the product screens that make personalised care pathways approachable, for patients, for medical professionals and for institutional partners, turning research ambition into interfaces people can use.',
+    solutionAr: 'عملنا على واجهات المنتج التي تجعل مسارات الرعاية الشخصية سهلة الفهم، للمرضى وللكوادر الطبية وللمؤسسات الشريكة، فتحوّل طموح البحث إلى أدوات يستخدمها الناس فعلاً.',
+    results: [
+      { metric: 'Users', value: '2 sides', note: 'patients and clinicians' },
+      { metric: 'Care', value: 'Personalised', note: 'AI and data-driven pathways' },
+      { metric: 'Focus', value: 'Cardiac', note: 'pathways such as eLina' },
+    ],
+    resultsAr: [
+      { metric: 'المستخدمون', value: 'طرفان', note: 'المرضى والأطباء' },
+      { metric: 'الرعاية', value: 'شخصية', note: 'مسارات يقودها الذكاء الاصطناعي والبيانات' },
+      { metric: 'التركيز', value: 'القلب', note: 'مسارات مثل eLina' },
+    ],
+    tech: [],
+    imageUrl: '/work/curecurve.jpg',
+  },
+  'fibbl': {
+    name: 'Fibbl',
+    nameAr: 'فيبل',
+    tagline: '3D product views and virtual try-on for online stores.',
+    taglineAr: 'عرض المنتجات ثلاثي الأبعاد والتجربة الافتراضية للمتاجر الإلكترونية.',
+    year: '2022',
+    tags: ['3D', 'AR', 'E-Commerce'],
+    externalUrl: 'https://fibbl.com',
+    location: 'Built from Amman for a client in Sweden',
+    locationAr: 'نُفّذ من عمّان لعميل في السويد',
+    services: ['Full-Stack Engineering', 'E-Commerce Solutions'],
+    servicesAr: ['هندسة البرمجيات المتكاملة', 'حلول التجارة الإلكترونية'],
+    overview:
+      'Fibbl gives footwear and accessory brands lifelike 3D versions of their products: viewers, virtual try-on, AR, packshots and product ads, all from a single 3D scan. Our team in Amman worked on the full-stack engineering behind it.',
+    overviewAr: 'تقدّم فيبل لعلامات الأحذية والإكسسوارات نسخاً ثلاثية الأبعاد واقعية من منتجاتها: عارض ثلاثي الأبعاد، وتجربة افتراضية، وواقع معزز، وصور منتجات، وإعلانات، كلها من مسح ثلاثي الأبعاد واحد. عمل فريقنا في عمّان على الهندسة البرمجية المتكاملة خلفها.',
+    challenge:
+      'Shoppers need to feel a product before they buy it online. 3D and AR only pay off when they load fast, track steadily and plug into real stores and ad campaigns, not when they stay as demos.',
+    challengeAr: 'يحتاج المتسوق أن يشعر بالمنتج قبل أن يشتريه أونلاين. ولا يحقق العرض ثلاثي الأبعاد والواقع المعزز نتيجة إلا إذا كان سريعاً وثابتاً ومرتبطاً بالمتاجر والحملات الإعلانية الحقيقية، لا مجرد عرض تجريبي.',
+    solution:
+      'We worked on the distribution layer, so that one true-to-life 3D model powers product pages, try-on, marketing content and dynamic ads. Brands can roll out 3D across markets without rebuilding each channel.',
+    solutionAr: 'عملنا على طبقة التوزيع، ليغذّي نموذج ثلاثي الأبعاد واحد صفحات المنتجات والتجربة الافتراضية والمحتوى التسويقي والإعلانات. وهكذا تطلق العلامات العرض ثلاثي الأبعاد في أسواق متعددة دون إعادة بناء كل قناة.',
+    results: [
+      { metric: 'One asset', value: 'Many uses', note: 'pages, try-on, ads' },
+      { metric: 'Try-on', value: 'AR', note: 'less doubt before buying' },
+      { metric: 'Reach', value: 'Multi-market', note: 'brands selling across countries' },
+    ],
+    resultsAr: [
+      { metric: 'نموذج واحد', value: 'استخدامات متعددة', note: 'صفحات وتجربة وإعلانات' },
+      { metric: 'التجربة', value: 'واقع معزز', note: 'تردد أقل قبل الشراء' },
+      { metric: 'الانتشار', value: 'عدة أسواق', note: 'علامات تبيع في عدة دول' },
+    ],
+    tech: [],
+    imageUrl: '/work/fibbl.jpg',
+  },
+  'technetics': {
+    name: 'Technetics Group',
+    nameAr: 'تكنيتكس',
+    tagline: 'Engineering document and calculation systems for the nuclear industry.',
+    taglineAr: 'أنظمة للوثائق الهندسية والحسابات في قطاع الطاقة النووية.',
+    year: '2024-2026',
+    tags: ['Nuclear', 'Engineering', 'Automation'],
+    externalUrl: 'https://technetics.com',
+    location: 'Built from Amman for a client in France',
+    locationAr: 'نُفّذ من عمّان لعميل في فرنسا',
+    services: ['Full-Stack Engineering'],
+    servicesAr: ['هندسة البرمجيات المتكاملة'],
+    overview:
+      'Technetics Group, an Enpro company, designs high-performance seals and critical components for extreme environments, including nuclear, aerospace and semiconductors. For its operations in France, our team in Amman built software for engineering documents and for the calculations behind parts used in nuclear reactors.',
+    overviewAr: 'تكنيتكس، إحدى شركات Enpro، تصمم موانع تسرب ومكونات حساسة عالية الأداء لأقسى البيئات، منها الطاقة النووية والطيران وأشباه الموصلات. بنى فريقنا في عمّان لعملياتها في فرنسا برمجيات للوثائق الهندسية ولحسابات القطع المستخدمة في المفاعلات النووية.',
+    challenge:
+      'In nuclear engineering every document is checked, reviewed and signed, and every calculation has to be exact. The software had to make that process faster without loosening any of it.',
+    challengeAr: 'في الهندسة النووية تُفحص كل وثيقة وتُراجع وتُوقَّع، ويجب أن يكون كل حساب دقيقاً. كان على البرمجيات أن تسرّع هذه العملية دون أن تتساهل في أي خطوة منها.',
+    solution:
+      'We built a system that generates engineering documents and routes them through review and signature, and tools for calculating reactor parts, so engineers spend less time on paperwork and more on the work itself.',
+    solutionAr: 'بنينا نظاماً يُنشئ الوثائق الهندسية ويمرّرها عبر المراجعة والتوقيع، وأدوات لحساب قطع المفاعلات، ليقضي المهندسون وقتاً أقل في الأوراق ووقتاً أكثر في العمل نفسه.',
+    results: [
+      { metric: 'Documents', value: 'Generated', note: 'with review and signature built in' },
+      { metric: 'Calculations', value: 'Reactor parts', note: 'where precision is required' },
+      { metric: 'Sector', value: 'Nuclear', note: 'France' },
+    ],
+    resultsAr: [
+      { metric: 'الوثائق', value: 'تُنشأ تلقائياً', note: 'مع المراجعة والتوقيع' },
+      { metric: 'الحسابات', value: 'قطع المفاعلات', note: 'حيث الدقة شرط' },
+      { metric: 'القطاع', value: 'الطاقة النووية', note: 'فرنسا' },
+    ],
+    tech: [],
+    imageUrl: '/work/technetics.jpg',
+  },
 }
 
 const SEED_SLUGS = Object.keys(SEED)
@@ -145,6 +285,8 @@ interface ProjectRow {
   year:          string | null
   tags:          string[] | null
   external_url:  string | null
+  location:      string | null
+  location_ar:   string | null
   services:      string[] | null
   services_ar:   string[] | null
   overview:      string | null
@@ -162,7 +304,7 @@ interface ProjectRow {
 }
 
 const PROJECT_COLUMNS =
-  'name, name_ar, tagline, tagline_ar, year, tags, external_url, services, services_ar, overview, overview_ar, challenge, challenge_ar, solution, solution_ar, results, results_ar, tech, image_url, slug, is_case_study'
+  'name, name_ar, tagline, tagline_ar, year, tags, external_url, location, location_ar, services, services_ar, overview, overview_ar, challenge, challenge_ar, solution, solution_ar, results, results_ar, tech, image_url, slug, is_case_study'
 
 // Missing Arabic fields fall back to the seed's Arabic copy for the same
 // slug before falling back to English.
@@ -176,6 +318,8 @@ function mapRow(row: ProjectRow): CaseStudyProject {
     year:        row.year ?? '',
     tags:        row.tags ?? [],
     externalUrl: row.external_url ?? null,
+    location:    row.location ?? seed?.location ?? null,
+    locationAr:  row.location_ar ?? seed?.locationAr ?? row.location ?? null,
     services:    row.services ?? [],
     servicesAr:  row.services_ar?.length ? row.services_ar : (seed?.servicesAr ?? row.services ?? []),
     overview:    row.overview ?? '',

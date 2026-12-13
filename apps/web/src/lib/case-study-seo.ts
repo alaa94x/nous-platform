@@ -44,6 +44,47 @@ export const CASE_STUDY_SEO: Record<string, CaseStudySeo> = {
       en: 'The Seventh Sense body care store on Shopify in Arabic and English, designed and built by Nous',
       ar: 'متجر الحاسة السابعة للعناية بالجسم على Shopify بالعربية والإنجليزية، من تصميم وتطوير نوس',
     },
+  },  // Work our team delivered from Amman for other companies' products. The alt
+  // text describes the image and never claims Nous built the whole product.
+  stepler: {
+    title: {
+      en: 'Stepler: Engineering a Walking Rewards App',
+      ar: 'ستيبلر: هندسة تطبيق مكافآت المشي',
+    },
+    imageAlt: {
+      en: 'Stepler app showing daily steps converted into rewards and gift cards',
+      ar: 'تطبيق ستيبلر يعرض الخطوات اليومية وتحويلها إلى مكافآت وبطاقات هدايا',
+    },
+  },
+  curecurve: {
+    title: {
+      en: 'CureCurve: Engineering for Medical AI Products',
+      ar: 'كيوركيرف: هندسة منتجات الذكاء الاصطناعي الطبي',
+    },
+    imageAlt: {
+      en: 'CureCurve Medical AI website home page',
+      ar: 'الصفحة الرئيسية لموقع كيوركيرف للذكاء الاصطناعي الطبي',
+    },
+  },
+  fibbl: {
+    title: {
+      en: 'Fibbl: Full-Stack Engineering for 3D Commerce',
+      ar: 'فيبل: هندسة برمجيات للتجارة ثلاثية الأبعاد',
+    },
+    imageAlt: {
+      en: 'Fibbl website home page for 3D product content and virtual try-on',
+      ar: 'الصفحة الرئيسية لموقع فيبل لمحتوى المنتجات ثلاثي الأبعاد والتجربة الافتراضية',
+    },
+  },
+  technetics: {
+    title: {
+      en: 'Technetics: Document and Calculation Systems for Nuclear Engineering',
+      ar: 'تكنيتكس: أنظمة الوثائق والحسابات للهندسة النووية',
+    },
+    imageAlt: {
+      en: 'Technetics Group logo',
+      ar: 'شعار مجموعة تكنيتكس',
+    },
   },
 }
 

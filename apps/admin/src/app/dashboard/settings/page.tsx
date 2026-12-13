@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { InvoicingDetails } from '@/components/forms/InvoicingDetails'
 // Duplicated here to avoid cross-app imports — keep in sync with Footer.tsx
 type ContactIconSlug = 'email' | 'whatsapp' | 'phone'
 type SocialIconSlug  = 'instagram' | 'linkedin' | 'x' | 'tiktok' | 'youtube' | 'github' | 'behance' | 'dribbble' | 'facebook' | 'telegram' | 'threads'
@@ -849,7 +850,7 @@ export default function SettingsPage() {
         <div style={{ minWidth: 0 }}>
           <h1 className="ui-page__title" style={{ marginBottom: 5 }}>Settings</h1>
           <p style={{ ...mono, fontSize: 13, color: 'var(--muted)', letterSpacing: 'normal', lineHeight: 1.7 }}>
-            Company details, contact buttons and social links shown across nous.qa. Homepage words are under Page text.
+            Company details, contact buttons and social links shown across nous.qa, plus the company and bank details on your quotes and invoices. Homepage words are under Page text.
           </p>
         </div>
         <a
@@ -890,6 +891,8 @@ export default function SettingsPage() {
           onChange={setSocialItems} onSave={saveSocial}
           isSaving={savingId === 'social'}
         />
+
+        <InvoicingDetails />
       </div>
 
       <Toast visible={toast.visible} message={toast.message} />

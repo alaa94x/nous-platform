@@ -4,6 +4,7 @@ import { SectionBoundary } from '@/components/SectionBoundary'
 import Hero from '@/sections/hero/Hero'
 import Capabilities from '@/sections/capabilities/Capabilities'
 import Works from '@/sections/works/Works'
+import Story from '@/sections/story/Story'
 import WhoWeAre, { FAQ } from '@/sections/about/About'
 import Testimonials from '@/sections/testimonials/Testimonials'
 import HowWeWork from '@/sections/howwework/HowWeWork'
@@ -128,6 +129,17 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             locale={locale}
             title={setting('capabilities_title', dictionary.capabilities.title)}
             subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
+          />
+        </SectionBoundary>
+        )}
+        {shown('story') && (
+        <SectionBoundary name="story">
+          <Story
+            locale={locale}
+            contactLabel={ctaLabel}
+            setting={setting}
+            autoplay={!isOff('story_autoplay')}
+            seconds={Math.min(30, Math.max(3, Number(s['story_interval']) || 7))}
           />
         </SectionBoundary>
         )}
