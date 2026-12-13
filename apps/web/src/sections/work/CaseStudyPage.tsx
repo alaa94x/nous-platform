@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react/dist/ssr'
+import { ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from '@phosphor-icons/react/dist/ssr'
 import { serviceSlug } from '@/lib/service-slugs'
 import { getCaseStudies, type CaseStudyProject } from '@/lib/case-studies'
 import type { Locale } from '@/i18n/config'
@@ -10,12 +10,12 @@ import { caseStudyDescription, caseStudyImageAlt, caseStudyTitle } from '@/lib/c
 const COPY = {
   en: {
     back: 'Back to selected work', visit: 'Visit', results: 'The results',
-    overview: 'The context', challenge: 'The challenge', solution: 'What we built',
+    overview: 'The context', challenge: 'The challenge', solution: 'What we built', part: 'Our part',
     services: 'Services used', tech: 'Built with', next: 'Next project',
   },
   ar: {
     back: 'العودة إلى الأعمال', visit: 'زيارة', results: 'النتائج',
-    overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه',
+    overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه', part: 'دورنا',
     services: 'الخدمات المستخدمة', tech: 'نبنيه باستخدام', next: 'المشروع التالي',
   },
 } as const
@@ -29,10 +29,13 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
   const name = isAr ? project.nameAr || project.name : project.name
   const results = isAr ? project.resultsAr : project.results
   const services = isAr ? project.servicesAr : project.services
+  // Work delivered from Amman for another company's product: we name our part
+  // of it, not the whole product.
+  const location = isAr ? project.locationAr || project.location : project.location
   const story = [
     { title: copy.overview, body: isAr ? project.overviewAr : project.overview },
     { title: copy.challenge, body: isAr ? project.challengeAr : project.challenge },
-    { title: copy.solution, body: isAr ? project.solutionAr : project.solution },
+    { title: location ? copy.part : copy.solution, body: isAr ? project.solutionAr : project.solution },
   ].filter(item => item.body)
 
   // Arabic service names do not map to slugs, so link by position from the English list.
@@ -65,7 +68,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       ...(project.imageUrl && !project.imageUrl.startsWith('data:') && { image: project.imageUrl }),
       thumbnailUrl: absolute(`/og/work/${locale}/${slug ?? ''}`),
       keywords: Array.from(new Set([...project.tags, ...project.tech])).join(', '),
-      creator: { '@id': ORG_ID },
+      ...(location ? { contributor: { '@id': ORG_ID } } : { creator: { '@id': ORG_ID } }),
       publisher: { '@id': ORG_ID },
       about: {
         '@type': 'Brand',
@@ -88,6 +91,7 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
         <div className="n-chips">{project.tags.map(tag => <span className="n-chip" key={tag}>{tag}</span>)}<span className="n-chip">{project.year}</span></div>
         <h1 className="n-h1">{name}</h1>
         <p className="n-lead">{isAr ? project.taglineAr : project.tagline}</p>
+        {location && <p className="n-small n-case__where"><MapPin size={16} weight="regular" aria-hidden="true" />{location}</p>}
         {project.externalUrl && (
           <a href={project.externalUrl} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--secondary">
             {copy.visit} {liveHost}<ArrowUpRight size={18} weight="regular" aria-hidden="true" />
@@ -174,6 +178,8 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       <style>{`
         .n-case__hero { display: grid; gap: 20px; justify-items: start; padding-bottom: 48px; }
         .n-case__hero .n-h1 { max-width: 16ch; }
+        .n-case__where { display: inline-flex; align-items: center; gap: 8px; margin: -8px 0 0; color: var(--n-muted); }
+        .n-case__where svg { flex: 0 0 auto; color: var(--n-accent); }
         .n-case__media {
           position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden;
           border-radius: var(--n-r-md); background: var(--n-tint); box-shadow: var(--n-shadow);

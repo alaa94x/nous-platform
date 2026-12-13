@@ -26,6 +26,9 @@ type Project = {
   tagline: string | null
   tagline_ar: string | null
   external_url: string | null
+  // Where the work was delivered from (migration 023), e.g. "Built from Amman for a client in Norway".
+  location: string | null
+  location_ar: string | null
   overview: string | null
   overview_ar: string | null
   challenge: string | null
@@ -42,7 +45,7 @@ type Project = {
 const EMPTY: Omit<Project, 'id'> = {
   name: '', name_ar: '', description: '', description_ar: '', year: new Date().getFullYear().toString(),
   tags: [], image_url: null, url: null, sort_order: 99, active: true,
-  slug: '', is_case_study: false, tagline: '', tagline_ar: '', external_url: null,
+  slug: '', is_case_study: false, tagline: '', tagline_ar: '', external_url: null, location: '', location_ar: '',
   overview: '', overview_ar: '', challenge: '', challenge_ar: '', solution: '', solution_ar: '',
   results: [], results_ar: [], tech: [], services: [], services_ar: [],
 }
@@ -298,6 +301,18 @@ function ProjectForm({
             </div>
 
             <div className="proj-row-2">
+              <div>
+                <label style={labelStyle}>Location (EN, optional)</label>
+                <input value={buf.location ?? ''} onChange={e => onChange({ location: e.target.value })} placeholder="Built from Amman for a client in Norway" />
+                <p style={hintStyle}>Shown under the tagline. Also renames &ldquo;What we built&rdquo; to &ldquo;Our part&rdquo;.</p>
+              </div>
+              <div>
+                <label style={labelStyle}>Location (AR, optional)</label>
+                <input value={buf.location_ar ?? ''} onChange={e => onChange({ location_ar: e.target.value })} placeholder="نُفّذ من عمّان لعميل في النرويج" dir="rtl" style={rtlInputStyle} />
+              </div>
+            </div>
+
+            <div className="proj-row-2">
               <div><label style={labelStyle}>Overview (EN)</label><textarea value={buf.overview ?? ''} onChange={e => onChange({ overview: e.target.value })} rows={4} placeholder="What the project is and what Nous delivered." style={textareaStyle} /></div>
               <div><label style={labelStyle}>Overview (AR)</label><textarea value={buf.overview_ar ?? ''} onChange={e => onChange({ overview_ar: e.target.value })} rows={4} placeholder="نبذة عن المشروع وما قدمته نوس" dir="rtl" style={{ ...textareaStyle, ...rtlInputStyle }} /></div>
             </div>
@@ -385,6 +400,8 @@ export default function ProjectsPage() {
       tagline:       editBuf.tagline || null,
       tagline_ar:    editBuf.tagline_ar || null,
       external_url:  editBuf.external_url || null,
+      location:      editBuf.location || null,
+      location_ar:   editBuf.location_ar || null,
       overview:      editBuf.overview || null,
       overview_ar:   editBuf.overview_ar || null,
       challenge:     editBuf.challenge || null,
@@ -422,6 +439,8 @@ export default function ProjectsPage() {
       tagline:       newBuf.tagline || null,
       tagline_ar:    newBuf.tagline_ar || null,
       external_url:  newBuf.external_url || null,
+      location:      newBuf.location || null,
+      location_ar:   newBuf.location_ar || null,
       overview:      newBuf.overview || null,
       overview_ar:   newBuf.overview_ar || null,
       challenge:     newBuf.challenge || null,

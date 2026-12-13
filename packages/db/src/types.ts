@@ -105,6 +105,8 @@ export interface Database {
           services: string[]
           services_ar: string[]
           external_url: string | null
+          location: string | null
+          location_ar: string | null
           is_case_study: boolean
           sort_order: number
           active: boolean
@@ -134,6 +136,8 @@ export interface Database {
           services?: string[]
           services_ar?: string[]
           external_url?: string | null
+          location?: string | null
+          location_ar?: string | null
           is_case_study?: boolean
           sort_order?: number
           active?: boolean
@@ -163,6 +167,8 @@ export interface Database {
           services?: string[]
           services_ar?: string[]
           external_url?: string | null
+          location?: string | null
+          location_ar?: string | null
           is_case_study?: boolean
           sort_order?: number
           active?: boolean
