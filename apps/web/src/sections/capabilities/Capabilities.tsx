@@ -1,7 +1,5 @@
 import Link from 'next/link'
-import {
-  ArrowLeft, ArrowRight, Brain, Browsers, Cloud, DeviceMobile, PenNib, ShoppingBagOpen,
-} from '@phosphor-icons/react/dist/ssr'
+import { ArrowLeft, ArrowRight } from '@phosphor-icons/react/dist/ssr'
 import { SERVICE_PAGE_SLUGS } from '@/lib/service-slugs'
 import { getDictionary } from '@/i18n/dictionaries'
 import type { Locale } from '@/i18n/config'
@@ -31,16 +29,9 @@ interface CapabilitiesProps {
   subtitle?: string
 }
 
-const ICONS = {
-  ai: Brain,
-  'full-stack': Browsers,
-  mobile: DeviceMobile,
-  ecommerce: ShoppingBagOpen,
-  cloud: Cloud,
-  design: PenNib,
-} as const
+type ServiceKey = 'ai' | 'full-stack' | 'mobile' | 'ecommerce' | 'cloud' | 'design'
 
-const SUMMARY: Record<keyof typeof ICONS, { en: string; ar: string }> = {
+const SUMMARY: Record<ServiceKey, { en: string; ar: string }> = {
   ai: { en: 'Assistants, agents and automations that take repetitive work off your team.', ar: 'مساعدون ووكلاء وأتمتة تخفف العمل المتكرر عن فريقك.' },
   'full-stack': { en: 'Portals, platforms and APIs shaped around how your business runs.', ar: 'بوابات ومنصات وواجهات برمجية مصممة حول طريقة عمل مؤسستك.' },
   mobile: { en: 'iOS and Android apps that feel native and keep people coming back.', ar: 'تطبيقات iOS وAndroid بتجربة أصيلة تجعل المستخدم يعود إليها.' },
@@ -50,7 +41,7 @@ const SUMMARY: Record<keyof typeof ICONS, { en: string; ar: string }> = {
 }
 
 function slugFor(service: Service) {
-  return (SERVICE_PAGE_SLUGS[service.name] ?? (service.name_tech ? SERVICE_PAGE_SLUGS[service.name_tech] : undefined)) as keyof typeof ICONS | undefined
+  return (SERVICE_PAGE_SLUGS[service.name] ?? (service.name_tech ? SERVICE_PAGE_SLUGS[service.name_tech] : undefined)) as ServiceKey | undefined
 }
 
 /** Arabic labels for the outcome tags saved in English; unknown tags stay as written. */
@@ -95,121 +86,104 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
           <p className="n-lead">{subtitle ?? dictionary.capabilities.subtitle}</p>
         </header>
 
-        <div className="n-bento">
+        <ul className="n-svc">
           {services.slice(0, 6).map((service, index) => {
             const slug = slugFor(service)
-            const Icon = slug ? ICONS[slug] : Brain
             const name = isAr ? service.name_ar || service.name : service.name
             const summary = (isAr ? service.business_subtext_ar : service.business_subtext)
               || (slug ? SUMMARY[slug][isAr ? 'ar' : 'en'] : '')
             const outcomes = (service.business_outcomes ?? service.business_pills ?? [])
-              .slice(0, index === 0 || index === 5 ? 4 : 3)
+              .slice(0, 3)
               .map(item => (isAr ? OUTCOME_AR[item] ?? item : item))
             const stack = (service.engineering_stack ?? service.tech_pills ?? []).slice(0, 4)
-            const tone = index === 0 ? 'strong' : index === 5 ? 'tint' : 'card'
             const content = (
               <>
-                <span className="n-bento__icon"><Icon size={24} weight="regular" aria-hidden="true" /></span>
-                <div className="n-bento__copy">
-                  <h3 className="n-h3 n-h3--lg">{name}</h3>
+                <h3 className="n-svc__name">{name}</h3>
+                <div className="n-svc__copy">
                   {summary && <p className="n-body">{summary}</p>}
+                  {outcomes.length > 0 && (
+                    <div className="n-chips">{outcomes.map(item => <span className="n-chip" key={item}>{item}</span>)}</div>
+                  )}
+                  {stack.length > 0 && <span className="n-small n-svc__stack" dir="ltr">{stack.join(', ')}</span>}
                 </div>
-                {outcomes.length > 0 && (
-                  <div className="n-chips">{outcomes.map(item => <span className="n-chip" key={item}>{item}</span>)}</div>
-                )}
-                <div className="n-bento__foot">
-                  {stack.length > 0 && <span className="n-small" dir="ltr">{stack.join(', ')}</span>}
-                  {slug && <Arrow className="n-bento__arrow" size={20} weight="regular" aria-hidden="true" />}
-                </div>
+                {slug && <span className="n-svc__go"><Arrow size={24} weight="regular" aria-hidden="true" /></span>}
               </>
             )
-            return slug ? (
-              <Link
+            return (
+              <li
                 key={service.id}
-                href={`${prefix}/services/${slug}`}
-                className={`n-bento__cell n-bento__cell--${tone}`}
                 data-reveal="grid"
-                style={{ '--reveal-delay': `${index * 60}ms` } as React.CSSProperties}
+                style={{ '--reveal-delay': `${index * 50}ms` } as React.CSSProperties}
               >
-                {content}
-              </Link>
-            ) : (
-              <div key={service.id} className={`n-bento__cell n-bento__cell--${tone}`} data-reveal="grid">{content}</div>
+                {slug ? (
+                  <Link href={`${prefix}/services/${slug}`} className="n-svc__row">{content}</Link>
+                ) : (
+                  <div className="n-svc__row">{content}</div>
+                )}
+              </li>
             )
           })}
-        </div>
+        </ul>
       </div>
 
       <style>{`
-        .n-bento {
+        .n-svc { --svc-hi: var(--n-accent); --svc-on: #fff; list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; margin-inline: -24px; }
+        /* Lime reads on the dark page; on white the brand indigo takes its place. */
+        [data-theme="dark"] .n-svc { --svc-hi: var(--lime-300); --svc-on: var(--indigo-900, #14102F); }
+        .n-svc__row {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 16px;
-        }
-        .n-bento__cell {
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-          min-height: 300px;
-          padding: 28px;
+          grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 48px;
+          align-items: center;
+          gap: 32px;
+          padding: 28px 24px;
           border-radius: var(--n-r-md);
-          border: 1px solid var(--n-line);
-          background: var(--n-card);
           color: var(--n-ink);
-          transition: transform var(--motion-ui) var(--ease-out), box-shadow var(--motion-ui) ease, border-color var(--motion-ui) ease;
+          transition: background-color var(--motion-ui) ease;
         }
-        .n-bento__cell:nth-child(1),
-        .n-bento__cell:nth-child(6) { grid-column: span 2; }
-        .n-bento__copy { display: grid; gap: 8px; }
-        .n-bento__icon {
-          display: inline-flex; align-items: center; justify-content: center;
-          width: 48px; height: 48px; border-radius: var(--n-r-sm);
-          background: var(--n-tint); color: var(--n-accent);
+        .n-svc__name {
+          margin: 0;
+          font-family: var(--font-display);
+          font-size: clamp(2rem, 4.2vw, 3.75rem);
+          font-weight: 500;
+          line-height: 1.05;
+          letter-spacing: -.03em;
+          text-wrap: balance;
+          transition: color var(--motion-ui) ease, transform var(--motion-ui) var(--ease-out);
         }
-        .n-bento__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .n-bento__arrow { flex: 0 0 auto; color: var(--n-accent); transition: transform var(--motion-ui) var(--ease-out); }
-
-        .n-bento__cell--tint { background: var(--n-tint); border-color: transparent; }
-        .n-bento__cell--tint .n-bento__icon { background: var(--n-card); }
-        .n-bento__cell--tint .n-chip { background: color-mix(in srgb, var(--n-card) 70%, transparent); }
-
-        .n-bento__cell--strong {
-          background:
-            radial-gradient(ellipse 80% 90% at 100% 0%, rgba(75, 63, 166, .55), transparent 65%),
-            var(--n-strong);
-          border-color: transparent;
-          color: var(--paper-100);
+        [dir="rtl"] .n-svc__name { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.3; }
+        .n-svc__copy { display: grid; gap: 14px; justify-items: start; }
+        .n-svc__copy .n-body { margin: 0; max-width: 46ch; }
+        .n-svc__stack { color: var(--muted); }
+        .n-svc__go {
+          display: grid; place-items: center;
+          width: 48px; height: 48px;
+          border-radius: 999px;
+          border: 1px solid var(--n-line);
+          color: var(--svc-hi);
+          transition: background-color var(--motion-ui) ease, color var(--motion-ui) ease, border-color var(--motion-ui) ease;
         }
-        .n-bento__cell--strong .n-h3 { color: var(--paper-100); }
-        .n-bento__cell--strong .n-body { color: rgba(242, 245, 236, .78); }
-        .n-bento__cell--strong .n-small { color: rgba(242, 245, 236, .66); }
-        .n-bento__cell--strong .n-bento__icon { background: rgba(163, 230, 53, .14); color: var(--lime-300); }
-        .n-bento__cell--strong .n-chip { background: rgba(163, 230, 53, .14); color: var(--paper-100); }
-        .n-bento__cell--strong .n-bento__arrow { color: var(--lime-300); }
+        a.n-svc__row:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
 
         @media (hover: hover) and (pointer: fine) {
-          a.n-bento__cell:hover { transform: translateY(-3px); box-shadow: var(--n-shadow); border-color: var(--n-line-strong); }
-          a.n-bento__cell--strong:hover, a.n-bento__cell--tint:hover { border-color: transparent; }
-          a.n-bento__cell:hover .n-bento__arrow { transform: translateX(3px); }
-          [dir="rtl"] a.n-bento__cell:hover .n-bento__arrow { transform: translateX(-3px); }
+          a.n-svc__row:hover { background: var(--n-tint); }
+          a.n-svc__row:hover .n-svc__name { color: var(--svc-hi); transform: translateX(6px); }
+          [dir="rtl"] a.n-svc__row:hover .n-svc__name { transform: translateX(-6px); }
+          a.n-svc__row:hover .n-svc__go { background: var(--svc-hi); border-color: var(--svc-hi); color: var(--svc-on); }
         }
 
         @media (max-width: 960px) {
-          .n-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .n-svc__row { grid-template-columns: minmax(0, 1fr) 48px; gap: 16px 20px; }
+          .n-svc__copy { grid-column: 1; grid-row: 2; }
+          .n-svc__go { grid-column: 2; grid-row: 1; }
         }
         @media (max-width: 640px) {
-          .n-bento { grid-template-columns: 1fr; gap: 12px; }
-          .n-bento__cell:nth-child(1), .n-bento__cell:nth-child(6) { grid-column: auto; }
-          /* On a phone the corner glow reads as a smudge: flat panels with a
-             lime top edge keep the six cards even down the scroll. */
-          /* Lime is lost on white, so the light theme takes the brand indigo
-             for the edge; the dark lead card keeps lime in both themes. */
-          .n-bento__cell { --edge: var(--n-accent); min-height: 0; padding: 22px; gap: 14px; border-top: 2px solid var(--edge); box-shadow: var(--n-shadow); }
-          [data-theme="dark"] .n-bento__cell { --edge: var(--lime-300); }
-          [data-theme="dark"] .n-bento__cell:not(.n-bento__cell--strong) { box-shadow: none; }
-          .n-bento__cell--strong { background: var(--n-strong); border-color: transparent; border-top-color: var(--lime-300); }
-          .n-bento__cell--tint { border-top-color: var(--edge); }
-          .n-bento__icon { width: 40px; height: 40px; }
+          .n-svc { margin-inline: -16px; }
+          .n-svc__row { padding: 20px 16px; gap: 12px 16px; }
+          .n-svc__go { width: 40px; height: 40px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .n-svc__name, .n-svc__go, .n-svc__row { transition: none; }
+          a.n-svc__row:hover .n-svc__name { transform: none; }
         }
       `}</style>
     </section>
