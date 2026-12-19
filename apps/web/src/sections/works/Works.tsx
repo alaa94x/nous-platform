@@ -173,6 +173,32 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
             scroll-padding-inline: var(--n-gutter);
           }
         }
+        /* No panel behind the wheel: it sits straight on the page. */
+        .n-cyl { gap: 32px; }
+        .n-cyl__thumb[aria-pressed="true"] { border-color: var(--n-accent); box-shadow: inset 0 -3px 0 var(--lime-300); }
+        .n-cyl__copy { gap: 14px; }
+        .n-cyl__title { align-items: center; flex-wrap: wrap; }
+        .n-cyl__title .n-h3 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); line-height: 1.1; letter-spacing: -.02em; }
+        [dir="rtl"] .n-cyl__title .n-h3 { letter-spacing: 0; line-height: 1.3; }
+        .n-cyl__title .n-small {
+          padding: 3px 10px; border-radius: 999px;
+          background: var(--n-tint); color: var(--n-accent); font-weight: 500;
+        }
+        .n-cyl__copy .n-link {
+          display: inline-flex; align-items: center; gap: 8px;
+          min-height: 44px; padding: 0 20px; margin-top: 6px;
+          border-radius: 999px;
+          background: var(--lime-300); color: var(--indigo-900);
+          font-weight: 600; text-decoration: none;
+          transition: transform .2s var(--ease-out), background-color .2s ease;
+        }
+        .n-cyl__copy .n-link:hover { background: #B5EC5A; }
+        .n-cyl__copy .n-link:active { transform: scale(.98); }
+        .n-cyl__copy .n-link:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 3px; }
+        @media (max-width: 640px) {
+          .n-cyl { gap: 22px; }
+          .n-cyl__copy .n-link { width: 100%; justify-content: center; }
+        }
       `}</style>
     </section>
   )
