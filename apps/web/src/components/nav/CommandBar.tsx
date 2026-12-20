@@ -1,11 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
-import { useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
+import { ArrowLeft, ArrowRight, X } from '@phosphor-icons/react'
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
 import LanguageSwitch from '@/components/language/LanguageSwitch'
 import NousLogo from '@/components/nav/NousLogo'
 import ThemeToggle from '@/components/nav/ThemeToggle'
@@ -47,7 +47,8 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
  * The site's navigation. At the top of the page there is a large NOUS lockup
  * and the language switch. As the visitor scrolls, the lockup shrinks and
  * stretches into a floating command bar: type what you want to build, or jump
- * to a section. On the homepage the bar also offers the next section.
+ * to a section. Inside a section the bar folds into a small card naming where
+ * the visitor is; the name rolls up or down with the scroll.
  */
 export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, hiddenHashes, withBar = true }: CommandBarProps) {
   const dictionary = getDictionary(locale)
@@ -74,8 +75,17 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   const [value, setValue] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  /** The homepage section crossing the middle of the screen; null above the first one. */
-  const [here, setHere] = useState<string | null>(null)
+  /** The section crossing the middle of the screen, and which way the page was scrolling when it changed. */
+  const [here, setHere] = useState<{ hash: string | null; dir: 1 | -1 }>({ hash: null, dir: 1 })
+  /** The visitor unfolded the card back into the full bar. */
+  const [expanded, setExpanded] = useState(false)
+  const lastY = useRef(0)
+  const scrollDir = useRef<1 | -1>(1)
+  const compactWidth = useRef(0)
+  const compactShift = useRef(0)
+  const logoBtnRef = useRef<HTMLButtonElement>(null)
+  const hereRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   /** Which of the shortcut sections this page actually has. */
   const [present, setPresent] = useState<string[]>([])
   const hasSections = present.length > 0
@@ -118,8 +128,10 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     const sh = Math.max(56, b.height + 20)
     const sx = rtl ? b.right + 18 - sw : b.left - 18
     const sy = b.top + b.height / 2 - sh / 2
-    const ew = mobile ? W - 24 : Math.min(640, W - 24)
-    const ex = (W - ew) / 2
+    const full = mobile ? W - 24 : Math.min(640, W - 24)
+    const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
+    // The folded card and its close button sit outside it, centred together.
+    const ex = (W - ew) / 2 - (rtl ? -1 : 1) * compactShift.current
     const ey = mobile ? 12 : 16
     const eh = mobile ? 54 : 56
     const k = reduceMotion ? (t > 0.5 ? 1 : 0) : easeInOut(clamp01(t / 0.9))
@@ -147,6 +159,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   }, [dictionary.direction, reduceMotion])
 
   const apply = useCallback((y: number) => {
+    if (y !== lastY.current) scrollDir.current = y > lastY.current ? 1 : -1
+    lastY.current = y
     const t = clamp01(y / LOGO_RUNWAY)
     const top = topRef.current
     if (top) {
@@ -174,8 +188,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     }
   }, [apply])
 
-  // Homepage: follow which section crosses the middle of the screen, so the
-  // bar can offer the one after it.
+  // Follow which section crosses the middle of the screen, so the bar can say where the visitor is.
   const sectionHashes = useMemo(() => base.flatMap((item) => (item.hash ? [item.hash] : [])), [base])
   useEffect(() => {
     if (!withBar) return
@@ -193,19 +206,49 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       }
       // Above every section (the hero) there is no current one.
       const current = sectionHashes.find((hash) => seen.has(hash.slice(1)))
-      if (current) setHere(current)
-      else if (sections[0].getBoundingClientRect().top > 0) setHere(null)
+      const next = current ?? (sections[0].getBoundingClientRect().top > 0 ? null : undefined)
+      if (next === undefined) return
+      setHere((prev) => (prev.hash === next ? prev : { hash: next, dir: scrollDir.current }))
+      // A new section folds the bar back into its card.
+      setExpanded(false)
     }, { rootMargin: '-50% 0px -50% 0px' })
     sections.forEach((el) => observer.observe(el))
     return () => observer.disconnect()
   }, [sectionHashes, withBar])
 
-  const nextItem = useMemo(() => {
-    if (!hasSections) return undefined
-    const sections = base.filter((item) => item.hash && present.includes(item.hash))
-    const at = here ? sections.findIndex((item) => item.hash === here) : -1
-    return sections[at + 1]
-  }, [base, hasSections, here, present])
+  const hereItem = useMemo(
+    () => (here.hash && present.includes(here.hash) ? base.find((item) => item.hash === here.hash) : undefined),
+    [base, here.hash, present],
+  )
+  const sectionLabels = useMemo(() => base.filter((item) => item.hash && present.includes(item.hash)).map((item) => item.label), [base, present])
+  const compact = docked && !!hereItem && !expanded && !open
+
+  // The folded card is as wide as its widest section name, so the bar keeps one size while names change.
+  useLayoutEffect(() => {
+    if (compact && logoBtnRef.current && hereRef.current && closeRef.current) {
+      const gap = barRef.current ? parseFloat(getComputedStyle(barRef.current).columnGap) || 14 : 14
+      compactWidth.current = 14 + logoBtnRef.current.offsetWidth + gap + hereRef.current.offsetWidth + 7
+      compactShift.current = (closeRef.current.offsetWidth + 8) / 2
+    } else {
+      compactWidth.current = 0
+      compactShift.current = 0
+    }
+    // Docked, the bar sits at its end place: set the new width straight away.
+    const bar = barRef.current
+    if (bar && docked) {
+      const W = window.innerWidth
+      const full = W <= 760 ? W - 24 : Math.min(640, W - 24)
+      const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
+      const rtl = dictionary.direction === 'rtl'
+      bar.style.left = `${(W - ew) / 2 - (rtl ? -1 : 1) * compactShift.current}px`
+      bar.style.width = `${ew}px`
+    }
+  }, [compact, docked, sectionLabels, dictionary.direction])
+
+  const unfold = () => {
+    setExpanded(true)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
 
   // Example ideas type themselves into the empty bar.
   useEffect(() => {
@@ -306,8 +349,10 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         lang={locale}
         role="search"
         data-docked={docked ? 'true' : 'false'}
+        data-compact={compact ? 'true' : 'false'}
       >
         <button
+          ref={logoBtnRef}
           type="button"
           className="n-cmd__logo"
           aria-label={hasSections ? copy.home : (isAr ? `${name}، الرئيسية` : `${name}, home`)}
@@ -319,18 +364,51 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           <NousLogo width={72} height={29} mint="#A3E635" dark="currentColor" />
           <span className="n-cmd__word" dir="ltr">{name}</span>
         </button>
-        {docked && nextItem && (
-          <button
-            key={nextItem.id}
-            type="button"
-            className="n-cmd__next"
-            aria-label={`${copy.next} ${nextItem.label}`}
-            onClick={() => run(nextItem)}
-          >
-            <small aria-hidden="true">{copy.next}</small>
-            <span aria-hidden="true">{nextItem.label}</span>
-            <ArrowDown size={14} weight="bold" aria-hidden="true" />
-          </button>
+        {hereItem && (
+          <>
+            <button
+              ref={hereRef}
+              type="button"
+              className="n-cmd__here"
+              hidden={!compact}
+              aria-label={`${copy.here} ${hereItem.label}. ${copy.unfold}`}
+              onClick={unfold}
+            >
+              <small aria-hidden="true">{copy.here}</small>
+              <span className="n-cmd__here-name" aria-hidden="true">
+                {/* Every name sits in the same cell, hidden, so the card is as wide as the longest. */}
+                {sectionLabels.map((label) => <span key={label} className="n-cmd__here-size">{label}</span>)}
+                <AnimatePresence initial={false} custom={here.dir}>
+                  <motion.span
+                    key={hereItem.id}
+                    className="n-cmd__here-roll"
+                    custom={here.dir}
+                    variants={{
+                      enter: (dir: number) => ({ y: reduceMotion ? 0 : `${dir * 110}%`, opacity: 0 }),
+                      center: { y: 0, opacity: 1 },
+                      exit: (dir: number) => ({ y: reduceMotion ? 0 : `${dir * -110}%`, opacity: 0 }),
+                    }}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{ duration: reduceMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {hereItem.label}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+            </button>
+            <button
+              ref={closeRef}
+              type="button"
+              className="n-cmd__unfold"
+              hidden={!compact}
+              aria-label={copy.unfold}
+              onClick={unfold}
+            >
+              <X size={15} weight="bold" aria-hidden="true" />
+            </button>
+          </>
         )}
         <form
           className="n-cmd__form"
@@ -466,7 +544,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           gap: 10px;
           padding-inline: 14px 7px;
           isolation: isolate;
-          border-radius: 999px;
+          border-radius: 26px;
           color: color-mix(in srgb, #F4F3FA calc(var(--fg, 1) * 100%), var(--n-ink));
           right: auto; bottom: auto; margin: 0;
           --b: 0; --fg: 0; --in: 0; --wm: 1; --big: 1;
@@ -477,9 +555,30 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           inset: 0;
           z-index: -1;
           border-radius: inherit;
-          background: var(--n-bar);
-          box-shadow: var(--n-bar-shadow);
+          /* Frosted indigo: the page shows faintly through, so the bar floats rather than sits. */
+          background: color-mix(in oklab, var(--n-bar) 84%, transparent);
+          -webkit-backdrop-filter: blur(18px) saturate(150%);
+          backdrop-filter: blur(18px) saturate(150%);
+          box-shadow: var(--n-bar-shadow), 0 12px 32px -16px rgba(163, 230, 53, .38), inset 0 1px 0 rgba(255, 255, 255, .08);
           opacity: var(--b, 1);
+        }
+        /* A hairline edge, light at the top and a trace of lime at the bottom, so the shape reads at any background. */
+        .n-cmd::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          border-radius: inherit;
+          padding: 1px;
+          background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(163, 230, 53, .14) 50%, rgba(163, 230, 53, .6));
+          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          opacity: var(--b, 1);
+          pointer-events: none;
+        }
+        @media (prefers-reduced-transparency: reduce) {
+          .n-cmd::before, .n-cmd__unfold { background: var(--n-bar); -webkit-backdrop-filter: none; backdrop-filter: none; }
         }
         /* The bar starts as the large NOUS lockup (placed from script), then shrinks and stretches out. */
         .n-cmd .n-cmd__form { opacity: var(--in); }
@@ -491,17 +590,22 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         .n-cmd__word { font-family: var(--font-display); font-size: calc(20px + 10px * var(--big)); line-height: 1; font-weight: 600; letter-spacing: calc(-.01em - .02em * var(--big)); opacity: var(--wm, 0); }
         .n-cmd[data-word="off"] .n-cmd__word { display: none; }
         .n-cmdtop__brand[aria-hidden="true"] { visibility: hidden; }
-        .n-cmd[data-docked="true"]:focus-within { box-shadow: 0 0 0 3px rgba(163, 230, 53, .45), 0 14px 34px -10px rgba(10, 8, 34, .45); }
+        .n-cmd[data-docked="true"]:focus-within::before { box-shadow: 0 0 0 3px rgba(163, 230, 53, .4), 0 14px 34px -10px rgba(10, 8, 34, .45); }
         .n-cmd__logo {
-          display: grid; place-items: center; flex: none; width: 52px; height: 40px;
+          position: relative; display: grid; place-items: center; flex: none; width: 52px; height: 40px;
           border: 0; border-radius: 999px; background: transparent; cursor: pointer;
         }
-        .n-cmd .n-cmd__logo:focus-visible, .n-cmd .n-cmd__go:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; border-radius: 999px; }
+        /* Docked, a hairline sets the brand apart from what the bar is doing. */
+        .n-cmd[data-docked="true"] .n-cmd__logo::after {
+          content: ''; position: absolute; inset-inline-end: -7px; top: 9px; bottom: 9px; width: 1px;
+          background: linear-gradient(transparent, rgba(163, 230, 53, .55), transparent);
+        }
+        .n-cmd .n-cmd__logo:focus-visible, .n-cmd .n-cmd__go:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; }
         .n-cmd .n-cmd__logo:focus:not(:focus-visible), .n-cmd .n-cmd__go:focus:not(:focus-visible) { outline: none; }
         .n-cmd__form { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
         .n-cmd__form input {
           flex: 1 1 auto; min-width: 0; height: 100%;
-          border: 0; background: transparent; color: #F4F3FA;
+          border: 0; background: transparent; color: #F4F3FA; caret-color: #A3E635;
           font: inherit; font-size: 16px; outline: none;
         }
         .n-cmd__form input:focus, .n-cmd__form input:focus-visible { outline: none; box-shadow: none; }
@@ -513,23 +617,53 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         }
         .n-cmd__go:hover { background: #B8EE5C; }
         .n-cmd__go:active { transform: scale(.94); }
-        .n-cmd__next {
-          display: inline-flex; align-items: center; gap: 6px; flex: none;
-          height: 40px; padding-inline: 14px 12px; border-radius: 999px;
-          border: 1px solid rgba(244, 243, 250, .18); background: rgba(244, 243, 250, .08);
-          color: #F4F3FA; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
-          transition: background-color .2s var(--ease-out), border-color .2s var(--ease-out), transform .15s var(--ease-out);
+        /* Docked, the bar eases between its full width and the folded card. */
+        .n-cmd[data-docked="true"] { transition: width .5s cubic-bezier(.16, 1, .3, 1), left .5s cubic-bezier(.16, 1, .3, 1); }
+        .n-cmd[data-docked="true"] { gap: 14px; }
+        .n-cmd[dir="rtl"] { --dir: -1; }
+        .n-cmd[data-compact="true"] { padding-inline: 14px 7px; }
+        .n-cmd[data-compact="true"] .n-cmd__form { display: none; }
+        .n-cmd__here {
+          display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+          flex: none; height: 42px; padding-inline: 12px 16px; border: 0; border-radius: 999px;
+          background: transparent; color: #F4F3FA; font: inherit; text-align: start; cursor: pointer;
+          transition: background-color .2s var(--ease-out), transform .15s var(--ease-out);
         }
-        .n-cmd__next small { font-size: 12px; font-weight: 400; color: rgba(244, 243, 250, .62); }
-        .n-cmd__next svg { color: #A3E635; }
-        .n-cmd__next:active { transform: scale(.97); }
-        .n-cmd .n-cmd__next:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; }
+        .n-cmd__here[hidden], .n-cmd__unfold[hidden] { display: none; }
+        .n-cmd__here small { font-size: 11px; line-height: 1.2; color: #A3E635; opacity: .85; }
+        .n-cmd__here-name { display: grid; overflow: hidden; font-size: 15px; line-height: 1.35; font-weight: 600; white-space: nowrap; }
+        .n-cmd__here-name > span { grid-area: 1 / 1; }
+        .n-cmd__here-size { visibility: hidden; }
+        /* The close button floats just outside the folded card, in the same frosted material. */
+        .n-cmd__unfold {
+          position: absolute; top: 50%; inset-inline-start: calc(100% + 8px);
+          display: grid; place-items: center; width: 40px; height: 40px;
+          border: 1px solid rgba(163, 230, 53, .45); border-radius: 999px;
+          background: color-mix(in oklab, var(--n-bar) 84%, transparent);
+          -webkit-backdrop-filter: blur(18px) saturate(150%);
+          backdrop-filter: blur(18px) saturate(150%);
+          box-shadow: var(--n-bar-shadow);
+          color: #A3E635; cursor: pointer;
+          transform: translateY(-50%);
+          transition: border-color .2s var(--ease-out), background-color .2s var(--ease-out), color .2s var(--ease-out), transform .15s var(--ease-out);
+        }
+        .n-cmd__unfold svg { transition: transform .35s cubic-bezier(.16, 1, .3, 1); }
+        .n-cmd__unfold:active { transform: translateY(-50%) scale(.94); }
+        .n-cmd__here:active { transform: scale(.98); }
+        .n-cmd .n-cmd__here:focus-visible, .n-cmd .n-cmd__unfold:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; }
         @media (hover: hover) and (pointer: fine) {
-          .n-cmd__next:hover { background: rgba(244, 243, 250, .14); border-color: rgba(244, 243, 250, .32); }
+          .n-cmd__unfold:hover { border-color: #A3E635; background: #A3E635; color: #1E1B4B; }
+          .n-cmd__unfold:hover svg { transform: rotate(90deg); }
+          .n-cmd__here:hover { background: rgba(244, 243, 250, .07); }
+          .n-cmd__here:hover small { opacity: 1; }
         }
         @media (prefers-reduced-motion: no-preference) {
-          .n-cmd__next { animation: n-cmd-next .32s var(--ease-out); }
-          @keyframes n-cmd-next { from { opacity: 0; transform: translateY(4px); } }
+          .n-cmd[data-compact="true"] .n-cmd__here { animation: n-cmd-fold .36s cubic-bezier(.16, 1, .3, 1); }
+          /* The close button slips out from behind the card once it has folded. */
+          .n-cmd[data-compact="true"] .n-cmd__unfold { animation: n-cmd-pop .44s cubic-bezier(.34, 1.4, .64, 1) .14s backwards; }
+          @keyframes n-cmd-pop { from { opacity: 0; transform: translate(calc(var(--dir, 1) * -24px), -50%) scale(.6); } }
+          .n-cmd[data-docked="true"][data-compact="false"] .n-cmd__form { animation: n-cmd-fold .36s cubic-bezier(.16, 1, .3, 1); }
+          @keyframes n-cmd-fold { from { opacity: 0; } }
         }
         .n-cmd__pop {
           position: absolute; left: 0; right: 0; top: calc(100% + 8px);
@@ -565,14 +699,11 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           .n-cmdtop__brand span { font-size: 25px; }
           .n-cmd__logo svg { width: calc(40px + 20px * var(--big)); }
           .n-cmd__word { font-size: calc(20px + 5px * var(--big)); }
-          .n-cmd { gap: 6px; }
-          .n-cmd__next { height: 36px; padding-inline: 10px 8px; font-size: 13px; }
-          .n-cmd__next small { display: none; }
-          /* While typing, the field gets the room. */
-          .n-cmd:focus-within .n-cmd__next { display: none; }
+          .n-cmd, .n-cmd[data-docked="true"] { gap: 10px; border-radius: 26px; }
+          .n-cmd[data-docked="true"] .n-cmd__logo::after { inset-inline-end: -5px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .n-cmd { transition: opacity .01ms; }
+          .n-cmd, .n-cmd[data-docked="true"] { transition: none; }
         }
       `}</style>
     </>
