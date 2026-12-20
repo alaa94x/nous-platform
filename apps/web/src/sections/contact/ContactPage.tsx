@@ -10,7 +10,7 @@ import { getAttribution, track } from '@/lib/analytics'
 import { serviceSlug } from '@/lib/service-slugs'
 import type { Locale } from '@/i18n/config'
 import CountryPicker, { COUNTRY_CODES } from './CountryPicker'
-import NameSignature from './NameSignature'
+import BriefSpec, { type BriefValues } from './BriefSpec'
 
 export interface ContactService {
   id: string
@@ -44,7 +44,7 @@ const COPY = {
     send: 'Send your brief', sending: 'Sending…', progress: (n: number) => `${n} of 4 done`,
     failed: 'We could not send it. Please try again, or reach us directly:',
     summary: 'Your brief', sName: 'Name', sReply: 'Reply to', sPhone: 'Phone', sNeeds: 'Needs', sIdea: 'Idea', empty: 'Not added yet',
-    reply: 'We reply within 24 hours', talk: 'Prefer to talk? WhatsApp us',
+    reply: 'We reply within 24 hours', talkLead: 'Prefer to talk?', talk: 'WhatsApp us',
     doneTitle: (n: string) => (n ? `Thank you, ${n}. Your brief is in.` : 'Thank you. Your brief is in.'),
     doneBody: (e: string) => `We will reply to ${e} within 24 hours.`, doneWa: 'Message us on WhatsApp', doneHome: 'Back to home', again: 'Send another brief',
     country: 'Country code', search: 'Search country', noCountry: 'No match',
@@ -62,7 +62,7 @@ const COPY = {
     send: 'أرسل طلبك', sending: 'جارٍ الإرسال…', progress: (n: number) => `${n} من 4`,
     failed: 'تعذّر الإرسال. حاول مرة أخرى، أو تواصل معنا مباشرة:',
     summary: 'موجزك', sName: 'الاسم', sReply: 'نرد على', sPhone: 'الهاتف', sNeeds: 'الاحتياج', sIdea: 'الفكرة', empty: 'لم يُضف بعد',
-    reply: 'نرد خلال 24 ساعة', talk: 'تفضّل الحديث؟ راسلنا عبر واتساب',
+    reply: 'نرد خلال 24 ساعة', talkLead: 'تفضّل الحديث؟', talk: 'راسلنا عبر واتساب',
     doneTitle: (n: string) => (n ? `شكراً ${n}، وصلنا طلبك.` : 'شكراً، وصلنا طلبك.'),
     doneBody: (e: string) => `سنرد عليك على ${e} خلال 24 ساعة.`, doneWa: 'راسلنا عبر واتساب', doneHome: 'العودة إلى الرئيسية', again: 'أرسل طلباً آخر',
     country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج',
@@ -76,6 +76,8 @@ const PLAIN_AR: Record<keyof typeof ICONS, string> = {
 }
 
 const DRAFT_KEY = 'nous-contact-draft'
+/** The "Not sure yet" choice, saved the same way in both languages. */
+const NOT_SURE = 'not-sure'
 /** Wide screens show the signature in the brief panel; narrow ones under the name field. */
 const WIDE_QUERY = '(min-width: 901px)'
 const subscribeWide = (onChange: () => void) => {
@@ -106,6 +108,19 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const doneRef = useRef<HTMLHeadingElement>(null)
 
+  // Choices are kept as service ids, so a draft reads the same in either language.
+  const serviceLabel = (service: ContactService) => {
+    if (!isAr) return service.name
+    const slug = serviceSlug(service.name) as keyof typeof ICONS | undefined
+    return (slug && PLAIN_AR[slug]) || service.name_ar || service.name
+  }
+  const labelOf = (key: string) => {
+    if (key === NOT_SURE) return copy.notSure
+    const service = services.find(item => item.id === key)
+    return service ? serviceLabel(service) : ''
+  }
+  const pickedLabels = picked.map(labelOf).filter(Boolean)
+
   const countryCode = COUNTRY_CODES.find(item => item.iso === countryIso)?.code ?? '+974'
   const hasName = name.trim().length > 0
   const hasEmail = EMAIL_RE.test(email.trim())
@@ -131,7 +146,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
         const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
         if (draft) {
           setName(draft.name ?? ''); setEmail(draft.email ?? ''); setPhone(draft.phone ?? '')
-          setMessage(draft.message ?? ''); setPicked(Array.isArray(draft.picked) ? draft.picked : [])
+          setMessage(draft.message ?? ''); setPicked(Array.isArray(draft.picked) ? toKeys(draft.picked, services) : [])
           if (draft.countryIso) setCountryIso(draft.countryIso)
         } else {
           const region = navigator.language.split('-')[1]?.toUpperCase()
@@ -141,7 +156,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
       } catch { /* storage blocked: start empty */ }
       restored.current = true
     })
-  }, [])
+  }, [services])
 
   // Keep a draft for the visit so a refresh never loses what was typed.
   useEffect(() => {
@@ -177,11 +192,11 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
   const toggle = useCallback((value: string) => {
     setPicked(current => {
-      if (value === copy.notSure) return current.includes(value) ? [] : [value]
-      const rest = current.filter(item => item !== copy.notSure)
+      if (value === NOT_SURE) return current.includes(value) ? [] : [value]
+      const rest = current.filter(item => item !== NOT_SURE)
       return rest.includes(value) ? rest.filter(item => item !== value) : [...rest, value]
     })
-  }, [copy.notSure])
+  }, [])
 
   const addStarter = (label: string) => {
     const starter = label.replace(/…$/, '')
@@ -213,13 +228,13 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           name: name.trim(),
           email: email.trim(),
           phone: phoneDigits ? `${countryCode} ${phone.trim()}` : undefined,
-          services: picked,
+          services: pickedLabels,
           message: message.trim(),
           attribution: getAttribution() ?? undefined,
         }),
       })
       if (!res.ok) throw new Error('Submit failed')
-      track('contact_form_submitted', { services: picked })
+      track('contact_form_submitted', { services: pickedLabels })
       try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
       setStatus('done')
     } catch {
@@ -233,6 +248,18 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
   const blur = (field: string) => () => setTouched(current => ({ ...current, [field]: true }))
   const firstName = name.trim().split(/\s+/)[0] ?? ''
+  const brief: BriefValues = {
+    name: name.trim(),
+    email: hasEmail ? email.trim() : '',
+    phone: phoneDigits && hasPhone ? `${countryCode} ${phone.trim()}` : '',
+    needs: picked.flatMap(key => {
+      const label = labelOf(key)
+      if (!label) return []
+      const service = services.find(item => item.id === key)
+      return [{ label, slug: key === NOT_SURE ? NOT_SURE : serviceSlug(service?.name) ?? '' }]
+    }),
+    idea: message,
+  }
 
   if (status === 'done') {
     return (
@@ -241,6 +268,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           <CheckCircle className="n-form-done__icon" size={64} weight="light" aria-hidden="true" />
           <h1 ref={doneRef} tabIndex={-1} className="n-h2">{copy.doneTitle(firstName)}</h1>
           <p className="n-lead">{copy.doneBody(email.trim())}</p>
+          <BriefSpec locale={locale} values={brief} received done={4} />
           <div className="n-form-done__actions">
             <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--primary"><WhatsappLogo size={18} aria-hidden="true" />{copy.doneWa}</a>
             <Link href={isAr ? '/ar' : '/'} className="n-btn n-btn--secondary">{copy.doneHome}</Link>
@@ -260,11 +288,6 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
       {!sending && <Forward size={18} aria-hidden="true" />}
     </button>
   )
-  const serviceLabel = (service: ContactService) => {
-    if (!isAr) return service.name
-    const slug = serviceSlug(service.name) as keyof typeof ICONS | undefined
-    return (slug && PLAIN_AR[slug]) || service.name_ar || service.name
-  }
 
   return (
     <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
@@ -280,7 +303,6 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
             <input id="cp-name" className="n-input" value={name} onChange={e => setName(e.target.value)} onBlur={blur('name')}
               placeholder={copy.namePh} autoComplete="name" required aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'cp-name-err' : undefined} />
             <FieldError id="cp-name-err" text={errors.name} />
-            {!wide && <NameSignature name={name} variant="strip" />}
           </Step>
 
           <Step n={2} done={hasEmail && hasPhone} title={copy.q2}>
@@ -307,20 +329,20 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
             <div id="cp-services" className="n-svc-pick" role="group" aria-label={copy.q3} aria-describedby={errors.svc ? 'cp-svc-err' : undefined}>
               {services.map(service => {
                 const label = serviceLabel(service)
-                const on = picked.includes(label)
+                const on = picked.includes(service.id)
                 const Icon = ICONS[serviceSlug(service.name) as keyof typeof ICONS] ?? Brain
                 return (
-                  <button key={service.id} type="button" className="n-svc-pick__item" aria-pressed={on} onClick={() => toggle(label)}>
+                  <button key={service.id} type="button" className="n-svc-pick__item" aria-pressed={on} onClick={() => toggle(service.id)}>
                     <Icon size={22} aria-hidden="true" />
                     <span>{label}</span>
                     <span className="n-svc-pick__tick" aria-hidden="true">{on && <Check size={12} weight="bold" />}</span>
                   </button>
                 )
               })}
-              <button type="button" className="n-svc-pick__item n-svc-pick__item--wide" aria-pressed={picked.includes(copy.notSure)} onClick={() => toggle(copy.notSure)}>
+              <button type="button" className="n-svc-pick__item n-svc-pick__item--wide" aria-pressed={picked.includes(NOT_SURE)} onClick={() => toggle(NOT_SURE)}>
                 <Question size={22} aria-hidden="true" />
                 <span>{copy.notSure}<small>{copy.notSureHelp}</small></span>
-                <span className="n-svc-pick__tick" aria-hidden="true">{picked.includes(copy.notSure) && <Check size={12} weight="bold" />}</span>
+                <span className="n-svc-pick__tick" aria-hidden="true">{picked.includes(NOT_SURE) && <Check size={12} weight="bold" />}</span>
               </button>
             </div>
             <FieldError id="cp-svc-err" text={errors.svc} />
@@ -338,6 +360,9 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
             <FieldError id="cp-msg-err" text={errors.msg} />
           </Step>
 
+          {/* Phones: the spec writes itself under the questions as they are answered. */}
+          {!wide && <BriefSpec locale={locale} values={brief} variant="strip" done={doneCount} />}
+
           <div className="n-form__foot">
             {status === 'error' && (
               <p className="n-form__fail" role="alert">
@@ -346,6 +371,8 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
               </p>
             )}
             <div className="n-form__send-row">{sendButton}<span className="n-small n-form__reply"><Clock size={16} aria-hidden="true" />{copy.reply}</span></div>
+            {/* Phones have no side panel, so the WhatsApp way out sits here. */}
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-wa n-form__wa"><WhatsappLogo size={18} aria-hidden="true" /><span>{copy.talkLead} <span className="n-wa__cta">{copy.talk}</span></span></a>
           </div>
 
           <div className="n-form-bar">
@@ -356,32 +383,30 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
 
         <aside className="n-card n-brief" aria-label={copy.summary}>
           <h2 className="n-h3">{copy.summary}</h2>
-          <dl>
-            {wide ? (
-              <div className="n-brief__row">
-                <dt>{copy.sName}</dt>
-                <dd>
-                  <span className="n-sr">{name.trim() || copy.empty}</span>
-                  <NameSignature name={name} variant="panel" />
-                </dd>
-              </div>
-            ) : (
-              <Row label={copy.sName} value={name.trim()} empty={copy.empty} />
-            )}
-            <Row label={copy.sReply} value={hasEmail ? email.trim() : ''} empty={copy.empty} ltr />
-            {phoneDigits && <Row label={copy.sPhone} value={`${countryCode} ${phone.trim()}`} empty={copy.empty} ltr />}
-            <div className="n-brief__row">
-              <dt>{copy.sNeeds}</dt>
-              <dd>{picked.length ? <span className="n-chips">{picked.map(item => <span className="n-chip" key={item}>{item}</span>)}</span> : <span className="n-brief__empty">{copy.empty}</span>}</dd>
-            </div>
-            <Row label={copy.sIdea} value={message.trim().length > 140 ? `${message.trim().slice(0, 140)}…` : message.trim()} empty={copy.empty} />
-          </dl>
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-link n-brief__wa"><WhatsappLogo size={18} aria-hidden="true" />{copy.talk}</a>
+          <BriefSpec locale={locale} values={brief} done={doneCount} />
+          <div className="n-brief__wa"><a href={waHref} target="_blank" rel="noopener noreferrer" className="n-wa"><WhatsappLogo size={18} aria-hidden="true" /><span>{copy.talkLead} <span className="n-wa__cta">{copy.talk}</span></span></a></div>
         </aside>
       </div>
       <FormStyles />
     </section>
   )
+}
+
+/**
+ * Draft choices to service ids. Older drafts saved the visible labels, in
+ * whichever language the form was in; those are matched back to their service
+ * so switching language never mixes the two.
+ */
+function toKeys(saved: unknown[], services: ContactService[]) {
+  const notSure = new Set<string>([NOT_SURE, COPY.en.notSure, COPY.ar.notSure])
+  const keys = saved.flatMap(item => {
+    if (typeof item !== 'string') return []
+    if (notSure.has(item)) return [NOT_SURE]
+    const service = services.find(s => s.id === item || s.name === item || s.name_ar === item
+      || PLAIN_AR[serviceSlug(s.name) as keyof typeof ICONS] === item)
+    return service ? [service.id] : []
+  })
+  return [...new Set(keys)]
 }
 
 function Step({ n, done, title, help, htmlFor, children }: { n: number; done: boolean; title: string; help?: string; htmlFor?: string; children: React.ReactNode }) {
@@ -403,22 +428,13 @@ function FieldError({ id, text }: { id: string; text: string }) {
   return <p id={id} className="n-error"><WarningCircle size={16} aria-hidden="true" />{text}</p>
 }
 
-function Row({ label, value, empty, ltr }: { label: string; value: string; empty: string; ltr?: boolean }) {
-  return (
-    <div className="n-brief__row">
-      <dt>{label}</dt>
-      <dd>{value ? <span dir={ltr ? 'ltr' : undefined}>{value}</span> : <span className="n-brief__empty">{empty}</span>}</dd>
-    </div>
-  )
-}
-
 function FormStyles() {
   return (
     <style>{`
       .n-form-page { padding-bottom: var(--n-section); }
       .n-form-head { display: grid; gap: 14px; margin-bottom: 40px; }
       .n-form-progress { height: 4px; margin-top: 12px; border-radius: 999px; background: var(--n-line); overflow: hidden; max-width: 420px; }
-      .n-form-progress span { display: block; height: 100%; background: var(--n-accent); transform-origin: left center; transition: transform var(--motion-ui) var(--ease-out); }
+      .n-form-progress span { display: block; height: 100%; background: var(--n-action); transform-origin: left center; transition: transform var(--motion-ui) var(--ease-out); }
       [dir="rtl"] .n-form-progress span { transform-origin: right center; }
 
       .n-form-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 24px; align-items: start; }
@@ -430,7 +446,7 @@ function FormStyles() {
         border: 1px solid var(--n-line-strong); font-size: 14px; font-weight: 500; color: var(--n-muted);
         transition: background-color var(--motion-ui) ease, color var(--motion-ui) ease, border-color var(--motion-ui) ease;
       }
-      .n-step.is-done .n-step__dot { background: var(--n-accent); border-color: var(--n-accent); color: var(--n-on-accent); }
+      .n-step.is-done .n-step__dot { background: var(--n-action); border-color: var(--n-action); color: var(--n-on-action); }
       .n-step__body { display: grid; gap: 12px; min-width: 0; }
       .n-step__title { display: block; margin: 0; padding-top: 3px; font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.25; letter-spacing: -.015em; color: var(--n-ink); }
       [dir="rtl"] .n-step__title { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.5; }
@@ -445,7 +461,7 @@ function FormStyles() {
         transition: border-color var(--motion-ui) ease, box-shadow var(--motion-ui) ease;
       }
       .n-input::placeholder { color: var(--n-muted); }
-      .n-input:focus { border-color: var(--n-accent); box-shadow: 0 0 0 3px rgb(var(--n-tone) / .14); }
+      .n-input:focus { border-color: var(--n-mark); box-shadow: 0 0 0 3px rgb(var(--n-tone) / .14); }
       .n-input[aria-invalid="true"] { border-color: var(--n-error); }
       .n-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(180, 35, 24, .14); }
       .n-textarea { min-height: 132px; padding: 14px 16px; line-height: 1.6; resize: none; }
@@ -459,7 +475,7 @@ function FormStyles() {
         display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 12px;
         border-radius: var(--n-r-sm); border: 1px solid var(--n-line-strong); background: var(--n-field); color: var(--n-ink); font-size: 15px; cursor: pointer;
       }
-      .n-cc__btn[aria-expanded="true"] { border-color: var(--n-accent); }
+      .n-cc__btn[aria-expanded="true"] { border-color: var(--n-mark); }
       .n-cc__pop {
         position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 280px;
         background: var(--n-field); border: 1px solid var(--n-line); border-radius: var(--n-r-md); box-shadow: var(--n-shadow); overflow: hidden;
@@ -488,14 +504,16 @@ function FormStyles() {
       .n-svc-pick__item > svg { color: var(--n-accent); }
       .n-svc-pick__item small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--n-muted); }
       .n-svc-pick__item--wide { grid-column: 1 / -1; }
-      .n-svc-pick__tick { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--n-line-strong); display: grid; place-items: center; color: var(--n-on-accent); }
-      .n-svc-pick__item[aria-pressed="true"] { border-color: var(--n-accent); background: var(--n-tint); }
-      .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { background: var(--n-accent); border-color: var(--n-accent); }
-      @media (hover: hover) and (pointer: fine) { .n-svc-pick__item:hover { border-color: var(--n-accent); } }
+      .n-svc-pick__tick { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--n-line-strong); display: grid; place-items: center; color: var(--n-on-action); }
+      .n-svc-pick__item[aria-pressed="true"] { border-color: var(--n-mark); background: rgb(163 230 53 / .08); }
+      [data-theme="light"] .n-svc-pick__item[aria-pressed="true"] { background: var(--n-tint); }
+      .n-svc-pick__item[aria-pressed="true"] > svg { color: var(--n-mark); }
+      .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { background: var(--n-action); border-color: var(--n-action); }
+      @media (hover: hover) and (pointer: fine) { .n-svc-pick__item:hover { border-color: var(--n-mark); } }
 
       .n-starters { gap: 8px; }
       .n-starter { min-height: 34px; padding: 0 12px; cursor: pointer; border: 1px solid transparent; transition: border-color var(--motion-ui) ease; }
-      @media (hover: hover) and (pointer: fine) { .n-starter:hover { border-color: var(--n-accent); color: var(--n-ink); } }
+      @media (hover: hover) and (pointer: fine) { .n-starter:hover { border-color: var(--n-mark); color: var(--n-ink); } }
 
       .n-form__foot { display: grid; gap: 16px; padding: 28px 0 0 50px; border-top: 1px solid var(--n-line); }
       [dir="rtl"] .n-form__foot { padding: 28px 50px 0 0; }
@@ -510,22 +528,31 @@ function FormStyles() {
       .n-form-bar { display: none; }
 
       .n-brief { position: sticky; top: 104px; display: grid; gap: 18px; padding: 28px; }
-      .n-brief dl { display: grid; gap: 14px; margin: 0; }
-      .n-brief__row { display: grid; gap: 4px; }
-      .n-brief dt { font-size: 13px; color: var(--n-muted); }
-      .n-brief dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--n-ink); overflow-wrap: anywhere; white-space: pre-line; }
-      .n-brief__empty { color: var(--n-muted); }
       .n-brief__wa { padding-top: 16px; border-top: 1px solid var(--n-line); }
+      /* WhatsApp: the quick way out, underlined in the brand's lime. */
+      .n-wa {
+        display: inline-flex; align-items: center; gap: 8px; width: fit-content;
+        font-size: 15px; font-weight: 500; color: var(--n-ink);
+      }
+      .n-wa__cta {
+        text-decoration: underline; text-decoration-color: var(--n-action); text-decoration-thickness: 2px; text-underline-offset: 6px;
+        transition: text-decoration-thickness var(--motion-ui) ease;
+      }
+      .n-wa svg { color: var(--n-mark); }
+      @media (hover: hover) and (pointer: fine) { .n-wa:hover .n-wa__cta { text-decoration-thickness: 4px; } }
+      .n-form__wa { display: none; }
 
       .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 56px 32px; text-align: center; }
       .n-form-done h1:focus { outline: none; }
       .n-form-done__icon { color: var(--n-accent); animation: n-done-pop .6s var(--ease-out) both; }
+      .n-form-done .n-spec { width: 100%; text-align: start; }
       .n-form-done__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
       @keyframes n-done-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
       @media (max-width: 900px) {
         .n-form-grid { grid-template-columns: 1fr; }
         .n-brief { position: static; order: -1; display: none; }
+        .n-form__wa { display: inline-flex; }
         .n-form { padding: 4px 20px 24px; }
       }
       @media (max-width: 640px) {
@@ -533,6 +560,8 @@ function FormStyles() {
         .n-step { grid-template-columns: 1fr; gap: 0; padding: 24px 0; }
         .n-step__dot { display: none; }
         .n-form__pair, .n-svc-pick { grid-template-columns: 1fr; }
+        .n-form-done { padding: 40px 16px; }
+        .n-form-done .n-spec__code { padding: 16px 14px 18px; font-size: 12.5px; }
         .n-form__foot { padding: 24px 0 0; }
         [dir="rtl"] .n-form__foot { padding: 24px 0 0; }
         .n-form__send-row .n-form__send { display: none; }
