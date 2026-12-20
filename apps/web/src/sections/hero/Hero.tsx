@@ -49,7 +49,13 @@ export default function Hero({
 
   return (
     <section id="hero" className="n-hero" lang={locale} dir={dictionary.direction}>
+      {/* Three planes for depth: far fog, the man, and mist drifting in front of him. */}
+      <div className="n-hero__fog" aria-hidden="true" />
       <HeroPortrait mode={motionMode} rtl={isAr} />
+      <div className="n-hero__mist" aria-hidden="true">
+        <span className="n-hero__mist-a" />
+        <span className="n-hero__mist-b" />
+      </div>
       {/* Mosaic filter: rebuilds the headline from 3px blocks so it reads as a screen, not print. */}
       <svg className="n-hero__defs" aria-hidden="true" focusable="false">
         <filter id="n-hero-pixel" x="0" y="0" width="100%" height="100%">
@@ -107,14 +113,11 @@ export default function Hero({
           align-items: center;
           min-height: min(100dvh, 860px);
           padding-block: 112px 72px;
+          --halo: rgba(112, 92, 236, .55);
+          --mist: rgba(140, 124, 236, .2);
           overflow: hidden;
           color: var(--n-ink);
-          /* One fog over the whole hero: lighter toward the top start, deep at the far edge. */
-          background:
-            radial-gradient(120% 90% at 18% 8%, var(--fog-lift) 0%, transparent 62%),
-            radial-gradient(60% 70% at 62% 48%, var(--fog-core) 0%, transparent 70%),
-            radial-gradient(90% 80% at 92% 95%, var(--fog-deep) 0%, transparent 70%),
-            linear-gradient(160deg, var(--fog-mid) 0%, #161040 55%, var(--fog-deep) 100%);
+          background: var(--fog-deep);
         }
         [data-theme="light"] .n-hero {
           --fog-deep: #B9B0F0;
@@ -125,27 +128,84 @@ export default function Hero({
           --fig-glow-b: rgba(255, 150, 90, .35);
           --fig-glow-d: rgba(255, 110, 140, .12);
           --fig-glow-c: rgba(110, 90, 230, .3);
+          --halo: rgba(255, 255, 255, .7);
+          --mist: rgba(245, 243, 255, .55);
+        }
+        /* Far plane: one fog over the whole hero, lighter toward the top start, deep at the far edge.  */
+        .n-hero__fog {
+          position: absolute;
+          inset: -32px;
+          z-index: -1;
+          pointer-events: none;
           background:
             radial-gradient(120% 90% at 18% 8%, var(--fog-lift) 0%, transparent 62%),
             radial-gradient(60% 70% at 62% 48%, var(--fog-core) 0%, transparent 70%),
-            radial-gradient(90% 80% at 88% 92%, var(--fog-deep) 0%, transparent 70%),
-            linear-gradient(160deg, var(--fog-mid) 0%, #CCC4F8 55%, var(--fog-deep) 100%);
+            radial-gradient(90% 80% at 92% 95%, var(--fog-deep) 0%, transparent 70%),
+            linear-gradient(160deg, var(--fog-mid) 0%, #161040 55%, var(--fog-deep) 100%);
         }
+        /* Light fog: close lavender tones band into visible lines, so these blend in oklab
+           and fade out over eased stops instead of one straight run. */
+        [data-theme="light"] .n-hero__fog {
+          background:
+            radial-gradient(120% 90% at 18% 8% in oklab, var(--fog-lift) 0%, color-mix(in oklab, var(--fog-lift) 55%, transparent) 30%, color-mix(in oklab, var(--fog-lift) 18%, transparent) 50%, transparent 66%),
+            radial-gradient(60% 70% at 62% 48% in oklab, var(--fog-core) 0%, color-mix(in oklab, var(--fog-core) 45%, transparent) 38%, transparent 72%),
+            radial-gradient(90% 80% at 88% 92% in oklab, var(--fog-deep) 0%, color-mix(in oklab, var(--fog-deep) 45%, transparent) 40%, transparent 72%),
+            linear-gradient(160deg in oklab, var(--fog-mid) 0%, #CCC4F8 55%, var(--fog-deep) 100%);
+        }
+        /* Light on the fog behind his head and shoulders, so the dark figure stands off it. */
+        .n-hero__halo {
+          position: absolute;
+          left: 46%;
+          top: 34%;
+          width: 95%;
+          aspect-ratio: .9;
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+          background: radial-gradient(closest-side, var(--halo) 0%, color-mix(in srgb, var(--halo) 40%, transparent) 45%, transparent 100%);
+          filter: blur(24px);
+        }
+        /* Near plane: mist in front of his robe.  */
+        .n-hero__mist {
+          position: absolute;
+          inset-inline: -10%;
+          bottom: -4%;
+          height: 46%;
+          z-index: 1;
+          pointer-events: none;
+        }
+        .n-hero__mist > span {
+          position: absolute;
+          border-radius: 50%;
+          background: radial-gradient(closest-side, var(--mist) 0%, transparent 100%);
+          filter: blur(36px);
+        }
+        .n-hero__mist-a { left: 22%; bottom: 4%; width: 70%; height: 46%; opacity: .75; }
+        .n-hero__mist-b { left: 48%; bottom: -6%; width: 62%; height: 38%; opacity: .6; }
+        @media (prefers-reduced-motion: no-preference) {
+          .n-hero__mist-a { animation: n-hero-drift 26s ease-in-out infinite alternate; }
+          .n-hero__mist-b { animation: n-hero-drift 34s ease-in-out -12s infinite alternate-reverse; }
+        }
+        @keyframes n-hero-drift { from { transform: translateX(-6%); } to { transform: translateX(8%); } }
 
-        /* The portrait: a blurred dark figure, two soft lights and the code layer, in one box. */
+        /* The portrait: a blurred dark figure, two soft lights and the code layer, in one box.
+           Taller than the hero, so he starts under the bar and runs out of the bottom edge.
+           Placed by his face (43.6% across the box, FACE in HeroPortrait), not by the box. */
         .n-hero__portrait {
           position: absolute;
           z-index: 0;
-          bottom: 0;
-          inset-inline-start: 57%;
-          height: 94%;
-          aspect-ratio: 195 / 278;
-          transform: translateX(-50%);
+          top: 36px;
+          inset-inline-start: 56%;
+          height: 124%;
+          aspect-ratio: 380 / 440;
+          transform: translateX(-43.6%);
           pointer-events: none;
         }
-        [dir="rtl"] .n-hero__portrait { transform: translateX(50%); }
-        .n-hero__sil, .n-hero__glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
+        [dir="rtl"] .n-hero__portrait { transform: translateX(43.6%); }
+        .n-hero__sil, .n-hero__detail, .n-hero__glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
         .n-hero__sil { filter: blur(clamp(18px, 2.6vw, 34px)); transform: scale(1.06); }
+        /* Close to focus, never in it: his features read, but only just. */
+        .n-hero__detail { filter: blur(clamp(7px, .9vw, 12px)); opacity: .62; }
+        [data-theme="light"] .n-hero__detail { opacity: .45; }
         .n-hero__glow {
           position: absolute;
           border-radius: 50%;
@@ -155,19 +215,23 @@ export default function Hero({
         }
         [data-theme="light"] .n-hero__glow { mix-blend-mode: normal; }
         .n-hero__glow--face {
-          left: 44%; /* FACE in HeroPortrait */
-          top: 46%;
-          width: 64%;
-          aspect-ratio: 1.2;
-          background: radial-gradient(closest-side, var(--fig-glow-a) 0%, var(--fig-glow-a) 18%, var(--fig-glow-b) 48%, var(--fig-glow-d) 72%, transparent 100%);
+          left: 43.6%; /* FACE in HeroPortrait */
+          top: 32.25%;
+          width: 50%;
+          aspect-ratio: 1.15;
+          background: radial-gradient(closest-side, var(--fig-glow-a) 0%, var(--fig-glow-a) 24%, var(--fig-glow-b) 54%, var(--fig-glow-d) 78%, transparent 100%);
         }
+        /* Second light: cool, from below the copy, on his near shoulder (SHOULDER in HeroPortrait). */
         .n-hero__glow--chest {
-          left: 26%;
-          top: 93%;
+          left: 27%;
+          top: 71%;
           width: 46%;
-          aspect-ratio: 1;
-          background: radial-gradient(closest-side, rgba(232, 228, 255, .55) 0%, var(--fig-glow-c) 45%, transparent 100%);
+          aspect-ratio: 1.1;
+          background: radial-gradient(closest-side, rgba(226, 236, 255, .62) 0%, rgba(206, 214, 255, .4) 30%, var(--fig-glow-c) 58%, transparent 100%);
         }
+        [dir="rtl"] .n-hero__glow--face { left: 56.4%; }
+        [dir="rtl"] .n-hero__glow--chest { left: 73%; }
+        [dir="rtl"] .n-hero__halo { left: 54%; }
         @media (prefers-reduced-motion: no-preference) {
           .n-hero__glow--face { animation: n-hero-breathe 7s ease-in-out infinite alternate; }
         }
@@ -181,20 +245,35 @@ export default function Hero({
           z-index: 3;
           pointer-events: none;
           opacity: .14;
+          /* Grain ends with the hero, so it fades out with it instead of stopping on a line. */
+          -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 240px), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 240px), transparent);
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
           mix-blend-mode: overlay;
         }
-        [data-theme="light"] .n-hero::after { opacity: .1; mix-blend-mode: multiply; }
+        /* In light mode the grain doubles as dithering: fine, even noise that hides 8-bit steps. */
+        [data-theme="light"] .n-hero::after {
+          opacity: .2;
+          mix-blend-mode: overlay;
+          background-size: 120px 120px;
+        }
         /* The hero melts into the page instead of ending on a hard edge. */
         .n-hero::before {
           content: '';
           position: absolute;
           inset-inline: 0;
           bottom: 0;
-          height: 120px;
-          z-index: 1;
+          height: 240px;
+          z-index: 2; /* over the mist and the code, under the copy (later in the tree) */
           pointer-events: none;
-          background: linear-gradient(to bottom, transparent, var(--n-page));
+          /* Eased, not linear: a straight ramp leaves a visible line where it starts. */
+          background: linear-gradient(to bottom in oklab,
+            transparent 0%,
+            color-mix(in oklab, var(--n-page) 8%, transparent) 20%,
+            color-mix(in oklab, var(--n-page) 28%, transparent) 40%,
+            color-mix(in oklab, var(--n-page) 60%, transparent) 60%,
+            color-mix(in oklab, var(--n-page) 88%, transparent) 78%,
+            var(--n-page) 92%);
         }
         .n-hero__grid { position: relative; z-index: 2; display: block; width: 100%; }
         .n-hero__copy { display: grid; gap: 24px; max-width: 540px; }
@@ -227,21 +306,20 @@ export default function Hero({
           /* Phones: the portrait fills the screen and the copy sits at the bottom, over his dark robe. */
           /* Sized from the portrait's width: the copy starts just under his chin, over the shoulders. */
 .n-hero {
-  --pw: min(110vw, 520px);
+  --pw: min(190vw, 900px);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: flex-start;
   min-height: 100svh;
-  padding-block: calc(24px + var(--pw) * 1.02) clamp(64px, 12vh, 120px); /* moved up */
+  padding-block: calc(24px + var(--pw) * .6) clamp(64px, 12vh, 120px); /* moved up */
 }
            .n-hero__copy { gap: 18px; }
           /* Smaller blocks at phone sizes, so the letters stay readable. */
           .n-hero[dir="ltr"] .n-hero__title { filter: url(#n-hero-pixel-sm); }
           /* Centred on the face, not the box: the turban's tail would pull him off centre. */
-          .n-hero__portrait { inset-inline-start: 50%; top: 24px; bottom: auto; width: var(--pw); height: auto; transform: translateX(-44%); }
-          [dir="rtl"] .n-hero__portrait { transform: translateX(56%); }
-          .n-hero__glow--chest { width: 34%; opacity: .45; }
+          .n-hero__portrait { inset-inline-start: 50%; top: 24px; width: var(--pw); height: auto; }
+          .n-hero__glow--chest { opacity: .45; }
         }
         @media (max-width: 480px) {
           .n-hero__actions { margin-top: 4px; }

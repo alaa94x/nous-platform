@@ -28,6 +28,8 @@ export interface HomeDictionary {
     faqSub: string
     whatsappSub: string
     home: string
+    next: string
+    ideas: string
   }
   hero: {
     eyebrow: string
@@ -120,6 +122,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       faqSub: 'Pricing and timelines',
       whatsappSub: 'Talk to a person now',
       home: 'NOUS, back to the top',
+      next: 'Next',
+      ideas: 'Ideas to start from',
     },
     hero: {
       eyebrow: 'Nous · Digital Systems',
@@ -224,6 +228,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       faqSub: 'الأسعار والمدد',
       whatsappSub: 'تحدث مع شخص الآن',
       home: 'NOUS، العودة إلى الأعلى',
+      next: 'التالي',
+      ideas: 'أفكار للبدء',
     },
     hero: {
       eyebrow: 'نوس · أنظمة رقمية',

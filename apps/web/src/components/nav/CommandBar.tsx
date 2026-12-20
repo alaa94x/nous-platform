@@ -4,12 +4,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
+import { ArrowDown, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
 import LanguageSwitch from '@/components/language/LanguageSwitch'
 import NousLogo from '@/components/nav/NousLogo'
 import ThemeToggle from '@/components/nav/ThemeToggle'
-import { heroField } from '@/sections/hero/heroField'
 import { getDictionary } from '@/i18n/dictionaries'
 import { contactChannel, track } from '@/lib/analytics'
 import { brandName } from '@/lib/brand'
@@ -23,11 +22,6 @@ interface CommandBarProps {
   ctaLabel: string
   /** Section anchors the admin has hidden; their shortcuts are left out. */
   hiddenHashes?: string[]
-  /**
-   * Whether the page opens with the particle stage. Without it (inner pages)
-   * the bar grows out of the NOUS lockup instead, as soon as the visitor scrolls.
-   */
-  withHero?: boolean
   /** Off on pages that are already a form to fill (contact): brand and language switch only, hiding on scroll. */
   withBar?: boolean
 }
@@ -43,44 +37,19 @@ interface Item {
 }
 
 const DRAFT_KEY = 'nous-contact-draft'
-/** Upper bound on grains drawn in flight, so slow phones keep up. */
-const MAX_GRAINS = 1400
-/** Scroll distance, in viewport heights, over which the bar forms (before the stage is measured). */
-const RUNWAY = 0.9
-/** The flight starts once the stage's top climbs above this share of the viewport. */
-const LIFT_AT = 0.15
-/** Inner pages: scroll distance, in px, over which the lockup stretches into the bar. */
+/** Scroll distance, in px, over which the NOUS lockup shrinks and stretches into the bar. */
 const LOGO_RUNWAY = 240
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
-/** A point on the outline of a pill, u running 0..1 once around it. */
-function pillPoint(r: DOMRect, u: number): [number, number] {
-  const h = r.height
-  const rad = h / 2
-  const straight = Math.max(0, r.width - h)
-  let s = u * (2 * straight + Math.PI * h)
-  if (s < straight) return [r.left + rad + s, r.top]
-  s -= straight
-  if (s < Math.PI * rad) {
-    const a = -Math.PI / 2 + s / rad
-    return [r.left + rad + straight + Math.cos(a) * rad, r.top + rad + Math.sin(a) * rad]
-  }
-  s -= Math.PI * rad
-  if (s < straight) return [r.left + rad + straight - s, r.top + h]
-  s -= straight
-  const a = Math.PI / 2 + s / rad
-  return [r.left + rad + Math.cos(a) * rad, r.top + rad + Math.sin(a) * rad]
-}
-
 /**
- * The homepage's navigation. At the top of the page there is only the brand
- * and the language switch. As the visitor scrolls, the hero's particles lift
- * out of the stage and trace a floating command bar, which then becomes
- * solid: type what you want to build, or jump to a section.
+ * The site's navigation. At the top of the page there is a large NOUS lockup
+ * and the language switch. As the visitor scrolls, the lockup shrinks and
+ * stretches into a floating command bar: type what you want to build, or jump
+ * to a section. On the homepage the bar also offers the next section.
  */
-export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, hiddenHashes, withHero = true, withBar = true }: CommandBarProps) {
+export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, hiddenHashes, withBar = true }: CommandBarProps) {
   const dictionary = getDictionary(locale)
   const copy = dictionary.command
   const isAr = locale === 'ar'
@@ -88,8 +57,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   const contactHref = isAr ? '/ar/contact' : '/contact'
   const Arrow = isAr ? ArrowLeft : ArrowRight
   const name = brandName(siteName)
-  // On inner pages with a bar, the bar itself starts as the NOUS lockup, so the header's copy hides.
-  const lockupInBar = withBar && !withHero
+  // With a bar, the bar itself starts as the NOUS lockup, so the header's copy hides.
+  const lockupInBar = withBar
 
   const router = useRouter()
   const reduceMotion = useReducedMotion() === true
@@ -99,15 +68,17 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   const topRef = useRef<HTMLElement>(null)
   const brandRef = useRef<HTMLAnchorElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const progress = useRef(0)
-  const frame = useRef(0)
 
   const [docked, setDocked] = useState(false)
   const [value, setValue] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  /** The homepage section crossing the middle of the screen; null above the first one. */
+  const [here, setHere] = useState<string | null>(null)
+  /** Which of the shortcut sections this page actually has. */
+  const [present, setPresent] = useState<string[]>([])
+  const hasSections = present.length > 0
 
   const base = useMemo<Item[]>(() => [
     { id: 'services', label: dictionary.nav.capabilities, sub: copy.servicesSub, hash: '#capabilities',
@@ -133,66 +104,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     ]
   }, [value, base, ctaLabel, copy.briefLabel])
 
-  /* Particles: lift the stage's grains onto the bar's outline. */
-  const drawFlight = useCallback(() => {
-    frame.current = 0
-    const canvas = canvasRef.current
-    const bar = barRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !bar || !ctx) return
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const w = window.innerWidth
-    const h = window.innerHeight
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round(h * dpr)
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-
-    const t = progress.current
-    const stage = heroField.canvas
-    const lifted = t > 0.004
-    if (stage) {
-      stage.style.opacity = lifted ? '0' : ''
-      stage.closest('.n-hero__visual')?.toggleAttribute('data-lifting', lifted)
-    }
-    const alpha = 1 - clamp01((t - 0.86) / 0.14)
-    if (!stage || !lifted || alpha <= 0) return
-
-    const sr = stage.getBoundingClientRect()
-    const br = bar.getBoundingClientRect()
-    const k = clamp01(t / 0.82)
-    const grains = heroField.particles
-    const stride = Math.max(1, Math.ceil(grains.length / MAX_GRAINS))
-    const onDark = new Path2D()
-    const onLight = new Path2D()
-
-    for (let i = 0, n = 0; i < grains.length; i += stride, n++) {
-      const p = grains[i]
-      // Each grain leaves a little later than the last, so the word unravels.
-      const delay = ((n * 0.7548776) % 1) * 0.3
-      const ki = easeInOut(clamp01((k - delay) / 0.7))
-      const [ex, ey] = pillPoint(br, (n * 0.6180339) % 1)
-      const x = sr.left + p.x + (ex - sr.left - p.x) * ki
-      const y = sr.top + p.y + (ey - sr.top - p.y) * ki
-      const size = p.bright ? 1.9 : 1.6
-      const inStage = x >= sr.left && x <= sr.right && y >= sr.top && y <= sr.bottom
-      ;(inStage ? onDark : onLight).rect(x, y, size, size)
-    }
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = 'rgba(163, 230, 53, .8)'
-    ctx.fill(onDark)
-    ctx.fillStyle = document.documentElement.dataset.theme === 'dark' ? 'rgba(244, 243, 248, .7)' : 'rgba(30, 27, 75, .78)'
-    ctx.fill(onLight)
-    ctx.globalAlpha = 1
-
-    // The stage keeps twinkling underneath, so keep drawing while in flight.
-    frame.current = requestAnimationFrame(drawFlight)
-  }, [])
-
-  /** Inner pages: the NOUS lockup stretches into the floating bar. */
+  /** The NOUS lockup shrinks and stretches into the floating bar. */
   const applyLogo = useCallback((t: number) => {
     const bar = barRef.current
     const brand = brandRef.current
@@ -201,11 +113,12 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     const mobile = W <= 760
     const b = brand.getBoundingClientRect()
     const rtl = dictionary.direction === 'rtl'
-    // Start: a pill hugging the lockup, so the bar first reads as the brand.
-    const sw = 170
+    // Start: a pill hugging the large lockup, so the bar first reads as the brand.
+    const sw = b.width + 36
+    const sh = Math.max(56, b.height + 20)
     const sx = rtl ? b.right + 18 - sw : b.left - 18
-    const sy = b.top + b.height / 2 - 28
-    const ew = mobile ? W - 24 : Math.min(560, W - 24)
+    const sy = b.top + b.height / 2 - sh / 2
+    const ew = mobile ? W - 24 : Math.min(640, W - 24)
     const ex = (W - ew) / 2
     const ey = mobile ? 12 : 16
     const eh = mobile ? 54 : 56
@@ -213,7 +126,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     bar.style.left = `${sx + (ex - sx) * k}px`
     bar.style.top = `${sy + (ey - sy) * k}px`
     bar.style.width = `${sw + (ew - sw) * k}px`
-    bar.style.height = `${56 + (eh - 56) * k}px`
+    bar.style.height = `${sh + (eh - sh) * k}px`
+    // The lockup is set large on the page and settles to bar size as it docks.
+    bar.style.setProperty('--big', (1 - k).toFixed(3))
     const solid = reduceMotion ? k : clamp01((t - 0.1) / 0.35)
     const field = reduceMotion ? k : clamp01((t - 0.55) / 0.35)
     const word = reduceMotion ? 1 - k : 1 - clamp01((t - 0.08) / 0.3)
@@ -232,26 +147,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   }, [dictionary.direction, reduceMotion])
 
   const apply = useCallback((y: number) => {
-    let t = clamp01(y / LOGO_RUNWAY)
-    if (withHero) {
-      // The grains leave only once the stage starts to leave the screen, and
-      // the bar is whole by the time the stage has scrolled away, so the word
-      // stays readable for as long as the visitor can see it.
-      const stage = heroField.canvas?.closest('.n-hero__visual') ?? heroField.canvas
-      if (stage) {
-        const r = stage.getBoundingClientRect()
-        const top = r.top + y
-        const start = Math.max(0, top - window.innerHeight * LIFT_AT)
-        const end = Math.max(start + 1, top + r.height - 64)
-        t = clamp01((y - start) / (end - start))
-      } else {
-        t = clamp01(y / (window.innerHeight * RUNWAY))
-      }
-      // Hold the stage's word while its grains are in flight.
-      heroField.frozen = t > 0
-    }
-    progress.current = t
-
+    const t = clamp01(y / LOGO_RUNWAY)
     const top = topRef.current
     if (top) {
       const o = 1 - clamp01((t - 0.12) / 0.3)
@@ -259,28 +155,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       top.style.transform = `translateY(${(-14 * (1 - o)).toFixed(2)}px)`
       top.toggleAttribute('inert', o < 0.1)
     }
-
-    if (!withHero) {
-      applyLogo(t)
-      return
-    }
-
-    const bar = barRef.current
-    if (bar) bar.style.opacity = String(reduceMotion ? (t > 0.5 ? 1 : 0) : clamp01((t - 0.8) / 0.2))
-    const dock = reduceMotion ? t > 0.5 : t > 0.92
-    setDocked(dock)
-    // Leaving the docked state closes the list and lets go of focus.
-    if (!dock) {
-      setOpen(false)
-      if (document.activeElement === inputRef.current) inputRef.current?.blur()
-    }
-
-    if (reduceMotion) {
-      if (heroField.canvas) heroField.canvas.style.opacity = ''
-    } else if (!frame.current) {
-      frame.current = requestAnimationFrame(drawFlight)
-    }
-  }, [applyLogo, drawFlight, reduceMotion, withHero])
+    applyLogo(t)
+  }, [applyLogo])
 
   useMotionValueEvent(scrollY, 'change', apply)
 
@@ -295,15 +171,41 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     return () => {
       cancelAnimationFrame(first)
       window.removeEventListener('resize', onResize)
-      cancelAnimationFrame(frame.current)
-      frame.current = 0
-      heroField.frozen = false
-      if (heroField.canvas) {
-        heroField.canvas.style.opacity = ''
-        heroField.canvas.closest('.n-hero__visual')?.removeAttribute('data-lifting')
-      }
     }
   }, [apply])
+
+  // Homepage: follow which section crosses the middle of the screen, so the
+  // bar can offer the one after it.
+  const sectionHashes = useMemo(() => base.flatMap((item) => (item.hash ? [item.hash] : [])), [base])
+  useEffect(() => {
+    if (!withBar) return
+    const sections = sectionHashes
+      .map((hash) => document.querySelector<HTMLElement>(hash))
+      .filter((el): el is HTMLElement => el !== null)
+    if (!sections.length) return
+    const seen = new Set<string>()
+    const observer = new IntersectionObserver((entries) => {
+      // The first report arrives for every section at once.
+      setPresent(sections.map((el) => `#${el.id}`))
+      for (const entry of entries) {
+        if (entry.isIntersecting) seen.add(entry.target.id)
+        else seen.delete(entry.target.id)
+      }
+      // Above every section (the hero) there is no current one.
+      const current = sectionHashes.find((hash) => seen.has(hash.slice(1)))
+      if (current) setHere(current)
+      else if (sections[0].getBoundingClientRect().top > 0) setHere(null)
+    }, { rootMargin: '-50% 0px -50% 0px' })
+    sections.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [sectionHashes, withBar])
+
+  const nextItem = useMemo(() => {
+    if (!hasSections) return undefined
+    const sections = base.filter((item) => item.hash && present.includes(item.hash))
+    const at = here ? sections.findIndex((item) => item.hash === here) : -1
+    return sections[at + 1]
+  }, [base, hasSections, here, present])
 
   // Example ideas type themselves into the empty bar.
   useEffect(() => {
@@ -397,30 +299,39 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
 
       {withBar && (
         <>
-      <canvas ref={canvasRef} className="n-cmdflight" aria-hidden="true" />
-
       <div
         ref={barRef}
         className="n-cmd"
         dir={dictionary.direction}
         lang={locale}
         role="search"
-        inert={withHero ? !docked : undefined}
         data-docked={docked ? 'true' : 'false'}
-        data-mode={withHero ? 'hero' : 'logo'}
       >
         <button
           type="button"
           className="n-cmd__logo"
-          aria-label={withHero ? copy.home : (isAr ? `${name}، الرئيسية` : `${name}, home`)}
+          aria-label={hasSections ? copy.home : (isAr ? `${name}، الرئيسية` : `${name}, home`)}
           onClick={() => {
-            if (withHero) window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+            if (hasSections) window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
             else router.push(home)
           }}
         >
-          <NousLogo width={44} height={18} mint="#A3E635" dark="currentColor" />
-          {!withHero && <span className="n-cmd__word" dir="ltr">{name}</span>}
+          <NousLogo width={72} height={29} mint="#A3E635" dark="currentColor" />
+          <span className="n-cmd__word" dir="ltr">{name}</span>
         </button>
+        {docked && nextItem && (
+          <button
+            key={nextItem.id}
+            type="button"
+            className="n-cmd__next"
+            aria-label={`${copy.next} ${nextItem.label}`}
+            onClick={() => run(nextItem)}
+          >
+            <small aria-hidden="true">{copy.next}</small>
+            <span aria-hidden="true">{nextItem.label}</span>
+            <ArrowDown size={14} weight="bold" aria-hidden="true" />
+          </button>
+        )}
         <form
           className="n-cmd__form"
           onSubmit={(event) => {
@@ -465,7 +376,28 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
             <Arrow size={18} weight="bold" aria-hidden="true" />
           </button>
         </form>
-        <ul id={listId} className="n-cmd__list" role="listbox" aria-label={copy.suggestions} hidden={!open}>
+        <div className="n-cmd__pop" hidden={!open}>
+        {!value.trim() && (
+          <div className="n-cmd__ideas" role="group" aria-label={copy.ideas}>
+            {copy.examples.map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                className="n-cmd__idea"
+                tabIndex={-1}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  setValue(copy.examplePrefix + idea)
+                  setActive(0)
+                  inputRef.current?.focus()
+                }}
+              >
+                {idea}
+              </button>
+            ))}
+          </div>
+        )}
+        <ul id={listId} className="n-cmd__list" role="listbox" aria-label={copy.suggestions}>
           {items.map((item, i) => (
             <li
               key={item.id}
@@ -484,6 +416,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
             </li>
           ))}
         </ul>
+        </div>
       </div>
 
         </>
@@ -499,10 +432,10 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           will-change: opacity, transform;
         }
         .n-cmdtop__row { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .n-cmdtop__brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--n-ink); }
-        .n-cmdtop__brand svg { width: 50px; height: 20px; flex: none; }
+        .n-cmdtop__brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--n-ink); }
+        .n-cmdtop__brand svg { width: 72px; height: 29px; flex: none; }
         .n-cmdtop__tools { display: flex; align-items: center; gap: 8px; }
-        .n-cmdtop__brand span { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+        .n-cmdtop__brand span { font-family: var(--font-display); font-size: 30px; line-height: 1; font-weight: 600; letter-spacing: -.03em; }
         .n-cmdtop__lang {
           display: inline-flex; align-items: center; justify-content: center;
           min-width: 56px; min-height: 40px; padding: 0 16px; border-radius: 999px;
@@ -517,15 +450,6 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         .n-cmdtop__lang[lang="en"] { font-family: var(--font-body); }
         @media (hover: hover) and (pointer: fine) {
           .n-cmdtop__lang:hover { background: var(--n-card); border-color: var(--n-ink); }
-        }
-
-        .n-cmdflight {
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100vh;
-          z-index: 299;
-          pointer-events: none;
         }
 
         .n-cmd {
@@ -544,7 +468,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           isolation: isolate;
           border-radius: 999px;
           color: color-mix(in srgb, #F4F3FA calc(var(--fg, 1) * 100%), var(--n-ink));
-          opacity: 0;
+          right: auto; bottom: auto; margin: 0;
+          --b: 0; --fg: 0; --in: 0; --wm: 1; --big: 1;
         }
         .n-cmd::before {
           content: '';
@@ -556,14 +481,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           box-shadow: var(--n-bar-shadow);
           opacity: var(--b, 1);
         }
-        /* Inner pages: the bar starts as the NOUS lockup (placed from script) and stretches out. */
-        .n-cmd[data-mode="logo"] { opacity: 1; right: auto; bottom: auto; margin: 0; --b: 0; --fg: 0; --in: 0; --wm: 1; }
-        .n-cmd[data-mode="logo"] .n-cmd__form { opacity: var(--in); }
-        .n-cmd[data-mode="logo"]:not([data-field="on"]) .n-cmd__form { display: none; }
-        .n-cmd[data-mode="logo"] .n-cmd__logo { display: inline-flex; align-items: center; width: auto; gap: 10px; padding-inline: 4px; color: inherit; }
+        /* The bar starts as the large NOUS lockup (placed from script), then shrinks and stretches out. */
+        .n-cmd .n-cmd__form { opacity: var(--in); }
+        .n-cmd:not([data-field="on"]) .n-cmd__form { display: none; }
+        .n-cmd .n-cmd__logo { display: inline-flex; align-items: center; width: auto; gap: calc(10px + 2px * var(--big)); padding-inline: 4px; color: inherit; }
+        .n-cmd__logo svg { width: calc(44px + 28px * var(--big)); height: auto; aspect-ratio: 5 / 2; flex: none; }
         /* The mark is violet on the light page and turns lime as the indigo bar fills in behind it. */
         .n-cmd__logo svg [fill="#A3E635"] { fill: color-mix(in srgb, #A3E635 calc(var(--b, 1) * 100%), var(--n-mark)); }
-        .n-cmd__word { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; opacity: var(--wm, 0); }
+        .n-cmd__word { font-family: var(--font-display); font-size: calc(20px + 10px * var(--big)); line-height: 1; font-weight: 600; letter-spacing: calc(-.01em - .02em * var(--big)); opacity: var(--wm, 0); }
         .n-cmd[data-word="off"] .n-cmd__word { display: none; }
         .n-cmdtop__brand[aria-hidden="true"] { visibility: hidden; }
         .n-cmd[data-docked="true"]:focus-within { box-shadow: 0 0 0 3px rgba(163, 230, 53, .45), 0 14px 34px -10px rgba(10, 8, 34, .45); }
@@ -588,14 +513,41 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         }
         .n-cmd__go:hover { background: #B8EE5C; }
         .n-cmd__go:active { transform: scale(.94); }
-        .n-cmd__list {
+        .n-cmd__next {
+          display: inline-flex; align-items: center; gap: 6px; flex: none;
+          height: 40px; padding-inline: 14px 12px; border-radius: 999px;
+          border: 1px solid rgba(244, 243, 250, .18); background: rgba(244, 243, 250, .08);
+          color: #F4F3FA; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+          transition: background-color .2s var(--ease-out), border-color .2s var(--ease-out), transform .15s var(--ease-out);
+        }
+        .n-cmd__next small { font-size: 12px; font-weight: 400; color: rgba(244, 243, 250, .62); }
+        .n-cmd__next svg { color: #A3E635; }
+        .n-cmd__next:active { transform: scale(.97); }
+        .n-cmd .n-cmd__next:focus-visible { outline: 2px solid #A3E635; outline-offset: 2px; }
+        @media (hover: hover) and (pointer: fine) {
+          .n-cmd__next:hover { background: rgba(244, 243, 250, .14); border-color: rgba(244, 243, 250, .32); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .n-cmd__next { animation: n-cmd-next .32s var(--ease-out); }
+          @keyframes n-cmd-next { from { opacity: 0; transform: translateY(4px); } }
+        }
+        .n-cmd__pop {
           position: absolute; left: 0; right: 0; top: calc(100% + 8px);
-          margin: 0; padding: 8px; list-style: none;
+          padding: 8px;
           background: var(--n-card); color: var(--n-ink);
           border: 1px solid var(--n-line); border-radius: 20px;
           box-shadow: 0 20px 50px -12px rgba(10, 8, 34, .3);
         }
-        .n-cmd__list[hidden] { display: none; }
+        .n-cmd__pop[hidden] { display: none; }
+        .n-cmd__ideas { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 6px 10px; border-bottom: 1px solid var(--n-line); margin-bottom: 6px; }
+        .n-cmd__idea {
+          min-height: 34px; padding: 0 12px; border-radius: 999px;
+          border: 1px solid var(--n-line-strong); background: transparent; color: var(--n-ink);
+          font: inherit; font-size: 13px; cursor: pointer;
+          transition: background-color .2s var(--ease-out), border-color .2s var(--ease-out);
+        }
+        .n-cmd__idea:hover { background: var(--n-tint); border-color: var(--n-ink); }
+        .n-cmd__list { margin: 0; padding: 0; list-style: none; }
         .n-cmd__opt {
           display: flex; justify-content: space-between; align-items: center; gap: 12px;
           min-height: 48px; padding: 0 14px; border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 500;
@@ -608,7 +560,16 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
 
         @media (max-width: 760px) {
           .n-cmdtop__row { height: 68px; }
-          .n-cmd[data-mode="hero"] { top: 12px; height: 54px; }
+          .n-cmdtop__brand { gap: 10px; }
+          .n-cmdtop__brand svg { width: 60px; height: 24px; }
+          .n-cmdtop__brand span { font-size: 25px; }
+          .n-cmd__logo svg { width: calc(40px + 20px * var(--big)); }
+          .n-cmd__word { font-size: calc(20px + 5px * var(--big)); }
+          .n-cmd { gap: 6px; }
+          .n-cmd__next { height: 36px; padding-inline: 10px 8px; font-size: 13px; }
+          .n-cmd__next small { display: none; }
+          /* While typing, the field gets the room. */
+          .n-cmd:focus-within .n-cmd__next { display: none; }
         }
         @media (prefers-reduced-motion: reduce) {
           .n-cmd { transition: opacity .01ms; }

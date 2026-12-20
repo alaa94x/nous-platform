@@ -13,15 +13,84 @@ interface HeroPortraitProps {
 const SOURCE = '/hero/al-khwarizmi-stamp.jpg'
 /** Crop of the stamp that holds the turban, face, beard and shoulders. */
 const CROP = { x: 105, y: 62, w: 195, h: 278 }
-/** Where the light falls, as fractions of the crop. Hero.tsx places its glows at the same points. */
-const FACE = { u: 0.44, v: 0.46, r: 0.14 }
-const CHEST = { u: 0.26, v: 0.93, r: 0.15 }
-const GLYPHS = '01=+*/<>t2'
+/**
+ * The figure is drawn in a larger frame than the stamp: the head sits in its
+ * upper part and a three-quarter body runs under it, its back sloping to the
+ * bottom far corner, so he fills the hero and runs out of it at the bottom.
+ */
+const FW = 380
+const FH = 440
+const OX = 80
+const OY = 14
+/**
+ * Where the light falls, as fractions of the frame (left to right; mirrored in
+ * Arabic). Hero.tsx places its glows at the same points.
+ */
+const FACE = { u: 0.436, v: 0.3225, r: 0.08 }
+const SHOULDER = { u: 0.27, v: 0.71, r: 0.09 }
+const GLYPHS = '2=*+t/2=2+'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 function hash(i: number, j: number) {
   return Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5) % 1
 }
+/** Box blur of a w x h field, horizontal then vertical. */
+function boxBlur(src: Float32Array, w: number, h: number, r: number) {
+  const tmp = new Float32Array(src.length)
+  const out = new Float32Array(src.length)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0
+      let n = 0
+      for (let k = -r; k <= r; k++) {
+        const xx = x + k
+        if (xx < 0 || xx >= w) continue
+        sum += src[y * w + xx]
+        n++
+      }
+      tmp[y * w + x] = sum / n
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0
+      let n = 0
+      for (let k = -r; k <= r; k++) {
+        const yy = y + k
+        if (yy < 0 || yy >= h) continue
+        sum += tmp[yy * w + x]
+        n++
+      }
+      out[y * w + x] = sum / n
+    }
+  }
+  return out
+}
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+/** Where the head is: features (detail layer, code) show only here. */
+const HEAD = { u: 0.457, v: 0.284, r: 0.12 }
+/** The warm light painted into the figure itself, a little wider than the glow. */
+const FACE_LIGHT = { u: 0.442, v: 0.31, r: 0.085 }
+/** A soft ellipse in frame fractions: 1 inside, falling to 0 over the edge. */
+function blob(u: number, v: number, cu: number, cv: number, ru: number, rv: number, soft = 0.25) {
+  return clamp01((1 - Math.hypot((u - cu) / ru, (v - cv) / rv)) / soft)
+}
+/** The body under the stamp's head: neck, near shoulder, chest and a back that slopes away. */
+function body(u: number, v: number) {
+  const neck = blob(u, v, 0.47, 0.6, 0.13, 0.12)
+  const near = blob(u, v, 0.3, 0.8, 0.25, 0.2)
+  const chest = blob(u, v, 0.56, 0.92, 0.34, 0.3)
+  // The back: a band from behind his head to past the bottom far corner, widening as it goes.
+  const ax = 0.6
+  const ay = 0.48
+  const bx = 1.08
+  const by = 1.04
+  const t = clamp01(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))
+  const d = Math.hypot(u - (ax + (bx - ax) * t), v - (ay + (by - ay) * t))
+  const back = clamp01((0.1 + 0.14 * t - d) / 0.06)
+  return Math.max(neck, near, chest, back)
+}
+
 function spot(u: number, v: number, c: { u: number; v: number; r: number }) {
   const du = u - c.u
   const dv = v - c.v
@@ -37,20 +106,27 @@ function spot(u: number, v: number, c: { u: number; v: number; r: number }) {
  */
 export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
   const silRef = useRef<HTMLCanvasElement>(null)
+  const detailRef = useRef<HTMLCanvasElement>(null)
   const glyphRef = useRef<HTMLCanvasElement>(null)
   const reduceMotion = useReducedMotion()
   const still = reduceMotion || mode !== 'standard'
 
   useEffect(() => {
     const sil = silRef.current
+    const detail = detailRef.current
     const glyphs = glyphRef.current
     const host = glyphs?.closest('section') as HTMLElement | null
     const sctx = sil?.getContext('2d')
+    const dctx = detail?.getContext('2d')
     const gctx = glyphs?.getContext('2d')
-    if (!sil || !glyphs || !host || !sctx || !gctx) return
+    if (!sil || !detail || !glyphs || !host || !sctx || !dctx || !gctx) return
 
     let fig = new Float32Array(0)
     let lum = new Float32Array(0)
+    let high = new Float32Array(0)
+    let shadeL = new Float32Array(0)
+    let rim = new Float32Array(0)
+    let feat = new Float32Array(0)
     let ready = false
     let cancelled = false
     let raf = 0
@@ -67,16 +143,48 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     const paintSilhouette = () => {
       if (!ready) return
       const dark = isDark()
-      const img = sctx.createImageData(CROP.w, CROP.h)
-      const [r, g, b] = dark ? [5, 3, 16] : [28, 20, 74]
+      // Body: the stamp's own light and shade, kept in the hero's indigo, heavily out of focus.
+      const img = sctx.createImageData(FW, FH)
+      const shade = dark ? [5, 3, 16] : [28, 20, 74]
+      const lit = dark ? [64, 52, 140] : [126, 110, 214]
       const strength = dark ? 1 : 0.6
+      // Detail: only what differs from its surroundings (eyes, beard, folds), in a lighter blur on top.
+      const det = dctx.createImageData(FW, FH)
+      const hi = dark ? [150, 136, 236] : [236, 232, 255]
+      const lo = dark ? [2, 1, 8] : [22, 14, 60]
+      // Warm light where the face is lit, and a cool rim where his outline turns toward the light.
+      const warmLit = dark ? [168, 132, 120] : [214, 190, 200]
+      const rimCol = dark ? [176, 164, 255] : [250, 248, 255]
       for (let n = 0; n < fig.length; n++) {
-        img.data[n * 4] = r
-        img.data[n * 4 + 1] = g
-        img.data[n * 4 + 2] = b
+        const x = n % FW
+        const y = (n - x) / FW
+        const fu = rtl ? 1 - x / FW : x / FW
+        const fv = y / FH
+        const tone = clamp01((lum[n] - 0.25) / 0.55)
+        // Volume: the side turned to the light (top start) lifts, the far side falls into shadow.
+        const body = clamp01(tone * tone * 0.4 + (shadeL[n] - 0.7) * 0.9)
+        const faceLight = spot(fu, fv, FACE_LIGHT)
+        let c = mix(shade, lit, body)
+        c = mix(c, warmLit, faceLight * faceLight * clamp01(0.2 + tone) * 0.7)
+        c = mix(c, rimCol, rim[n] * 0.7)
+        img.data[n * 4] = c[0]
+        img.data[n * 4 + 1] = c[1]
+        img.data[n * 4 + 2] = c[2]
         img.data[n * 4 + 3] = Math.round(fig[n] * strength * 255)
+        const d = high[n]
+        // Features only on the head; the body stays one soft dark mass.
+        const onHead = clamp01(spot(fu, fv, HEAD) * 1.6)
+        const detA = clamp01(Math.abs(d) * 5) * fig[n] * onHead * (d > 0 ? 0.45 : 0.75)
+        // The rim lives on this sharper layer, so the edge toward the light stays crisp enough to read.
+        const rimA = rim[n] * 0.9
+        const [dr, dg, db] = rimA > detA ? rimCol : d > 0 ? hi : lo
+        det.data[n * 4] = dr
+        det.data[n * 4 + 1] = dg
+        det.data[n * 4 + 2] = db
+        det.data[n * 4 + 3] = Math.round(Math.max(detA, rimA) * 255)
       }
       sctx.putImageData(img, 0, 0)
+      dctx.putImageData(det, 0, 0)
     }
 
     const resize = () => {
@@ -84,7 +192,7 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       bw = Math.max(1, Math.floor(box.width))
       bh = Math.max(1, Math.floor(box.height))
       // Phone layout: the copy sits over the chest, so the code stays on the face.
-      compact = bw < 520
+      compact = window.matchMedia('(max-width: 960px)').matches
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       glyphs.width = Math.floor(bw * dpr)
       glyphs.height = Math.floor(bh * dpr)
@@ -98,11 +206,13 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       gctx.clearRect(0, 0, bw, bh)
       if (!ready) return
       const dark = isDark()
-      const G = compact ? 16 : 17
+      // Glyphs sit in tight rows like lines of type, as on a screen.
+      const CW = compact ? 10 : 11
+      const CH = compact ? 18 : 19
       if (pointer.on) pointer.strength = 1
       else pointer.strength *= pointer.touch ? 0.965 : 0.85
       const cycle = (t % 520) / 520
-      const scanU = rtl ? 1.15 - cycle * 1.3 : cycle * 1.3 - 0.15
+      const scanV = cycle * 1.3 - 0.15
       const box = glyphs.getBoundingClientRect()
       const hostBox = host.getBoundingClientRect()
       const px = pointer.x - (box.left - hostBox.left)
@@ -111,30 +221,37 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       gctx.textAlign = 'center'
       gctx.textBaseline = 'middle'
 
-      for (let x = G / 2; x < bw; x += G) {
-        for (let y = G / 2; y < bh; y += G) {
+      for (let x = CW / 2; x < bw; x += CW) {
+        for (let y = CH / 2; y < bh; y += CH) {
           const u = x / bw
           const v = y / bh
-          const idx = Math.min(CROP.h - 1, Math.floor(v * CROP.h)) * CROP.w + Math.min(CROP.w - 1, Math.floor(u * CROP.w))
+          const fu = rtl ? 1 - u : u
+          const idx = Math.min(FH - 1, Math.floor(v * FH)) * FW + Math.min(FW - 1, Math.floor(u * FW))
           const f = fig[idx]
           if (f < 0.08) continue
-          const face = spot(u, v, FACE)
-          const chest = compact ? 0 : spot(u, v, CHEST) * 0.85
-          // No scan on phones: there the code breathes in place and answers the finger.
-          const lead = compact ? 0 : Math.exp(-((u - scanU) ** 2) / (2 * 0.1 * 0.1))
+          // Code only where light falls: the face, and on desktop the near shoulder.
+          const face = spot(fu, v, FACE)
+          const shoulder = compact ? 0 : spot(fu, v, SHOULDER)
+          const ft = feat[idx]
+          const lines = ft * spot(fu, v, HEAD) * 0.6
+          // A slow band of light runs down the lit areas only (desktop).
+          const band = compact ? 0 : Math.exp(-((v - scanV) ** 2) / (2 * 0.05 * 0.05)) * Math.max(spot(fu, v, { ...HEAD, r: 0.15 }), spot(fu, v, { ...SHOULDER, r: 0.13 }))
           const near = pointer.strength > 0.02 ? pointer.strength * Math.max(0, 1 - Math.hypot(x - px, y - py) / (compact ? 110 : 130)) : 0
-          const s = f * Math.max(face, chest, near, lead * 0.5)
-          const i = Math.round(x / G)
-          const j = Math.round(y / G)
+          const s = f * Math.max(face * (0.6 + 0.5 * ft), shoulder * 0.9, lines, band * 0.6, near * 0.9)
+          const i = Math.round(x / CW)
+          const j = Math.round(y / CH)
           const h = hash(i, j)
           // Each symbol fades in and out on its own slow cycle.
-          const breathe = 0.82 + 0.18 * Math.sin(t * 0.018 + h * 6.28)
-          if (s * breathe < 0.28 + h * 0.4) continue
-          const rate = near > 0.2 ? 0.35 : 0.02
+          const breathe = 0.85 + 0.15 * Math.sin(t * 0.018 + h * 6.28)
+          if (s * breathe < 0.3 + h * 0.3) continue
+          const rate = near > 0.2 ? 0.35 : 0.015
           const ch = GLYPHS[Math.floor(h * GLYPHS.length + t * rate * (0.5 + h)) % GLYPHS.length]
-          const warm = face > 0.45 && lum[idx] > 0.35
-          const color = dark ? (warm ? '238,250,206' : '204,196,255') : warm ? '30,24,96' : '70,52,170'
-          gctx.fillStyle = `rgba(${color},${clamp01(s * breathe * 1.4)})`
+          const warm = face > 0.4
+          const cool = shoulder > face
+          const color = dark
+            ? warm ? '238,250,206' : cool ? '226,236,255' : '204,196,255'
+            : warm ? '30,24,96' : cool ? '40,36,110' : '70,52,170'
+          gctx.fillStyle = `rgba(${color},${clamp01(s * breathe * 1.35)})`
           gctx.fillText(ch, x, y)
         }
       }
@@ -156,25 +273,72 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       if (!octx) return
       octx.drawImage(image, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w, CROP.h)
       const data = octx.getImageData(0, 0, CROP.w, CROP.h).data
-      fig = new Float32Array(CROP.w * CROP.h)
-      lum = new Float32Array(CROP.w * CROP.h)
-      for (let y = 0; y < CROP.h; y++) {
-        for (let x = 0; x < CROP.w; x++) {
-          const n = y * CROP.w + x
-          const r = data[n * 4]
-          const g = data[n * 4 + 1]
-          const b = data[n * 4 + 2]
-          // Warm pixels are the man, blue ones are the sky behind him.
-          const warmth = clamp01((r - b + 6) / 64)
-          const du = (x / CROP.w - 0.5) / 0.5
-          const dv = (y / CROP.h - 0.46) / 0.6
-          const edge = clamp01((1.08 - Math.hypot(du, Math.min(dv, 0.35))) / 0.3)
-          // The stamp cuts him off at the chest; give him shoulders that run out of frame.
-          const su = (x / CROP.w - 0.5) / 0.62
-          const sv = (y / CROP.h - 1.12) / 0.36
-          const shoulders = clamp01((1 - Math.hypot(su, sv)) / 0.25)
-          fig[n] = Math.max(warmth * edge, shoulders)
-          lum[n] = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+      fig = new Float32Array(FW * FH)
+      lum = new Float32Array(FW * FH)
+      for (let y = 0; y < FH; y++) {
+        for (let x = 0; x < FW; x++) {
+          // In Arabic the whole figure is mirrored, so he turns toward the copy.
+          const sx = rtl ? FW - 1 - x : x
+          const n = y * FW + x
+          let head = 0
+          let l = 0
+          const cx = sx - OX
+          const cy = y - OY
+          if (cx >= 0 && cx < CROP.w && cy >= 0 && cy < CROP.h) {
+            const m = cy * CROP.w + cx
+            const r = data[m * 4]
+            const g = data[m * 4 + 1]
+            const b = data[m * 4 + 2]
+            // Warm pixels are the man, blue ones are the sky behind him.
+            const warmth = clamp01((r - b + 6) / 64)
+            const du = (cx / CROP.w - 0.5) / 0.5
+            const dv = (cy / CROP.h - 0.46) / 0.6
+            const edge = clamp01((1.08 - Math.hypot(du, Math.min(dv, 0.35))) / 0.3)
+            head = warmth * edge
+            l = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+          }
+          fig[n] = Math.max(head, body(sx / FW, y / FH))
+          lum[n] = l * head
+        }
+      }
+      // His features: luminance minus its local average. Feeds the detail layer and the code.
+      // Smooth first so the stamp's engraving lines drop out and only the big forms stay.
+      const soft = boxBlur(lum, FW, FH, 3)
+      const local = boxBlur(soft, FW, FH, 10)
+      high = new Float32Array(lum.length)
+      const edge = new Float32Array(lum.length)
+      for (let n = 0; n < lum.length; n++) {
+        high[n] = soft[n] - local[n]
+        edge[n] = Math.abs(high[n]) * fig[n]
+      }
+      // Spread a little so a glyph cell catches a feature even between pixels.
+      const spread = boxBlur(edge, FW, FH, 2)
+      feat = new Float32Array(lum.length)
+      for (let n = 0; n < lum.length; n++) feat[n] = clamp01(spread[n] * 12)
+
+      // A rough 3D surface from the outline: treat the softened figure as height,
+      // light it from the top start and front, and mark the lit edge as a rim.
+      const height = boxBlur(boxBlur(fig, FW, FH, 7), FW, FH, 7)
+      const lx = rtl ? 0.45 : -0.45
+      const ly = -0.55
+      const lz = 0.7
+      shadeL = new Float32Array(lum.length)
+      rim = new Float32Array(lum.length)
+      for (let y = 0; y < FH; y++) {
+        for (let x = 0; x < FW; x++) {
+          const n = y * FW + x
+          const gx = height[y * FW + Math.min(FW - 1, x + 1)] - height[y * FW + Math.max(0, x - 1)]
+          const gy = height[Math.min(FH - 1, y + 1) * FW + x] - height[Math.max(0, y - 1) * FW + x]
+          const nx = -gx * 14
+          const ny = -gy * 14
+          const len = Math.hypot(nx, ny, 1)
+          const lambert = (nx * lx + ny * ly + lz) / len
+          shadeL[n] = clamp01(lambert)
+          // Edge facing the light: steep slope, slope pointing toward the light, inside the figure.
+          const slope = Math.hypot(gx, gy)
+          const facing = clamp01(-(gx * lx + gy * ly) / (slope + 1e-4))
+          const r = clamp01(slope * 12) * facing
+          rim[n] = r * r * fig[n]
         }
       }
       ready = true
@@ -185,8 +349,10 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     }
     image.src = SOURCE
 
-    sil.width = CROP.w
-    sil.height = CROP.h
+    sil.width = FW
+    sil.height = FH
+    detail.width = FW
+    detail.height = FH
     resize()
 
     const place = (e: PointerEvent) => {
@@ -244,7 +410,9 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
 
   return (
     <div className="n-hero__portrait" aria-hidden="true">
+      <span className="n-hero__halo" />
       <canvas ref={silRef} className="n-hero__sil" />
+      <canvas ref={detailRef} className="n-hero__detail" />
       <span className="n-hero__glow n-hero__glow--face" />
       <span className="n-hero__glow n-hero__glow--chest" />
       <canvas ref={glyphRef} className="n-hero__glyphs" />
