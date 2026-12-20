@@ -93,6 +93,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   const base = useMemo<Item[]>(() => [
     { id: 'services', label: dictionary.nav.capabilities, sub: copy.servicesSub, hash: '#capabilities',
       keys: 'ai app apps platform website web service services build bot chatbot ذكاء تطبيق تطبيقات منصة موقع خدمات' },
+    { id: 'story', label: copy.storyLabel, sub: copy.storySub, hash: '#story',
+      keys: 'story europe amman doha norway germany sweden france history قصة أوروبا عمان الدوحة تاريخ' },
     { id: 'work', label: dictionary.nav.proof, sub: copy.workSub, hash: '#works',
       keys: 'work case portfolio projects examples أعمال مشاريع أمثلة' },
     { id: 'process', label: dictionary.nav.process, sub: copy.processSub, hash: '#how-we-work',

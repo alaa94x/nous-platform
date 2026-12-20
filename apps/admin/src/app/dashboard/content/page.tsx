@@ -39,13 +39,10 @@ const SECTIONS: Section[] = [
     { key: 'capabilities_title', label: 'Title', help: 'The services themselves are edited under Services.', max: 54, en: 'What we build', ar: 'ما نبنيه' },
     { key: 'capabilities_subtitle', label: 'Line under the title', max: 160, multiline: true, rows: 2, en: 'Six crafts, one team. Pick the one you need, or let them work together.', ar: 'ست حِرَف، وفريق واحد. اختر ما تحتاجه، أو دعها تعمل معاً.' },
   ] },
-  { id: 'story', title: 'Our story', anchor: '#story', visible: 'story', controls: [
-    { key: 'story_autoplay', kind: 'switch', label: 'Play the chapters by themselves on phones', help: 'Each chapter shows for a few seconds, then the next one. Visitors can pause, tap or swipe. Computers are not affected.' },
-    { key: 'story_interval', kind: 'seconds', label: 'Seconds per chapter', help: 'Between 3 and 30.', min: 3, max: 30, fallback: 7 },
-  ], pairs: [
-    { key: "story_title", label: "Title", max: 60, en: "From Amman, building for Europe.", ar: "من عمّان، نبني لأوروبا." },
+  { id: 'story', title: 'Built for Europe', anchor: '#story', visible: 'story', pairs: [
+    { key: "story_title", label: "Title", max: 60, en: "Built for Europe.", ar: "بنيناها لأوروبا." },
     { key: "story_intro", label: "Introduction", max: 240, multiline: true, rows: 3, en: "Before Doha, our team built software from Amman for companies in Norway, Germany, Sweden and France. Each project raised the bar.", ar: "قبل الدوحة، بنى فريقنا من عمّان برمجيات لشركات في النرويج وألمانيا والسويد وفرنسا. وكل مشروع رفع المعيار أكثر من الذي قبله." },
-    { key: "story_cta", label: "Link to each project", help: "The link under each project chapter. Images and links come from Work.", max: 30, en: "Interested? Explore more", ar: "أعجبك؟ اقرأ المزيد" },
+    { key: "story_cta", label: "Link to each project", help: "The label beside the arrow on each project picture. Images and links come from Work.", max: 30, en: "Interested? Explore more", ar: "أعجبك؟ اقرأ المزيد" },
     { key: "story_1_when", label: "Chapter 1 (Stepler), year", max: 12, en: "2020", ar: "2020" },
     { key: "story_1_where", label: "Chapter 1 (Stepler), country", max: 24, en: "Norway", ar: "النرويج" },
     { key: "story_1_sector", label: "Chapter 1 (Stepler), field", max: 32, en: "Digital health", ar: "الصحة الرقمية" },

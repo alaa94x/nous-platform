@@ -50,7 +50,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
   const isOff = (key: string) => s[key] === 'off'
   const seconds = Math.min(30, Math.max(3, Number(s['testimonials_interval']) || 8))
   const hiddenHashes = [
-    ['capabilities', '#capabilities'], ['works', '#works'], ['process', '#how-we-work'], ['faq', '#faq'],
+    ['capabilities', '#capabilities'], ['story', '#story'], ['works', '#works'], ['process', '#how-we-work'], ['faq', '#faq'],
   ].filter(([id]) => !shown(id!)).map(([, hash]) => hash!)
 
   const faqItems = dictionary.faq.items.map((item, index) => ({
@@ -138,8 +138,6 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             locale={locale}
             contactLabel={ctaLabel}
             setting={setting}
-            autoplay={!isOff('story_autoplay')}
-            seconds={Math.min(30, Math.max(3, Number(s['story_interval']) || 7))}
           />
         </SectionBoundary>
         )}

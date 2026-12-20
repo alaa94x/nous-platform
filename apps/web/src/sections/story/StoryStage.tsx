@@ -1,13 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowCounterClockwise, ArrowLeft, ArrowRight, Pause, Play } from '@phosphor-icons/react/dist/ssr'
+import { useRouter } from 'next/navigation'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ArrowLeft, ArrowRight } from '@phosphor-icons/react/dist/ssr'
 
 export interface StoryChapter {
   /** past: a project delivered from Amman. now: Doha, the story's ending. */
   state: 'past' | 'now'
+  /** The project (or city) as the list names it. */
+  name: string
   when: string
   where: string
   sector?: string
@@ -24,257 +28,161 @@ export interface StoryChapter {
 
 interface Labels {
   cta: string
-  pause: string
-  play: string
-  replay: string
-  /** e.g. "Chapter {n} of {total}" */
-  chapterOf: string
   /** The page's one contact label, the same as the nav and hero. */
   contact: string
 }
 
-// One preview card, two ways to drive it. On desktop the chapter index sits
-// beside the card: hovering, focusing or scrolling past a chapter shows it.
-// On phones the index is replaced by story-style segments, and the card is
-// tapped or swiped through. Changing the active chapter is a discrete state
-// change, so plain React state is fine here.
-export default function StoryStage({ chapters, labels, rtl, prefix, autoplay: enabled = true, seconds = 7 }: {
+const EASE = [0.25, 0.75, 0.2, 1] as const
+const SPEED = 0.65
+
+// A project index: the list names each project, the stage beside it shows the
+// one in focus. Pointing at, focusing or tapping a row brings its picture in
+// with a wipe, so the eye follows the change; the stage itself opens the case
+// study. Doha closes the list on the lime panel with the contact button.
+export default function StoryStage({ chapters, labels, rtl, prefix }: {
   chapters: StoryChapter[]
   labels: Labels
   rtl: boolean
   prefix: string
-  /** Set from the admin; phones without reduced motion only. */
-  autoplay?: boolean
-  seconds?: number
 }) {
   const [active, setActive] = useState(0)
-  // Phones play the chapters like stories. Each bar fills over STORY_MS and
-  // its animationend moves on, so pausing is just pausing the CSS animation.
-  const [paused, setPaused] = useState(false)
-  const [holding, setHolding] = useState(false)
-  const [inView, setInView] = useState(false)
-  const [autoplay, setAutoplay] = useState(false)
-  const pressAt = useRef(0)
-  const card = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const router = useRouter()
+  const rows = useRef<Array<HTMLButtonElement | null>>([])
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pointerAt = useRef(0)
-  const touchX = useRef<number | null>(null)
-  const items = useRef<Array<HTMLLIElement | null>>([])
-  const last = chapters.length - 1
-  const chapterLabel = (n: number) => labels.chapterOf.replace('{n}', String(n)).replace('{total}', String(chapters.length))
-
-  const go = useCallback((index: number) => setActive(Math.max(0, Math.min(last, index))), [last])
-
-  // Desktop: the chapter crossing the middle of the screen becomes active,
-  // unless the reader has just pointed at one.
-  useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 861px)')
-    if (!desktop.matches || !('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(entries => {
-      if (Date.now() - pointerAt.current < 1200) return
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        const index = items.current.indexOf(entry.target as HTMLLIElement)
-        if (index !== -1) setActive(index)
-      }
-    }, { rootMargin: '-48% 0px -48% 0px' })
-    items.current.forEach(item => item && observer.observe(item))
-    return () => observer.disconnect()
-  }, [])
+  const Forward = rtl ? ArrowLeft : ArrowRight
 
   useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
 
-  // Autoplay only on phones, only without reduced motion, only while the card is on screen.
-  useEffect(() => {
-    const query = window.matchMedia('(max-width: 860px) and (prefers-reduced-motion: no-preference)')
-    const sync = () => setAutoplay(enabled && query.matches)
-    sync()
-    query.addEventListener('change', sync)
-    const el = card.current
-    if (!el || !('IntersectionObserver' in window)) return () => query.removeEventListener('change', sync)
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.6 })
-    observer.observe(el)
-    return () => { query.removeEventListener('change', sync); observer.disconnect() }
-  }, [enabled])
-
-  // A short delay so sweeping the pointer across the list doesn't flicker the card.
+  // A short delay so sweeping the pointer across the list doesn't flash every picture.
   const hover = (index: number) => {
-    pointerAt.current = Date.now()
     if (hoverTimer.current) clearTimeout(hoverTimer.current)
-    hoverTimer.current = setTimeout(() => setActive(index), 80)
+    hoverTimer.current = setTimeout(() => setActive(index), 90)
   }
   const unhover = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }
 
-  // Phones: tap the leading third to go back, anywhere else to go on.
-  // Leading means right in Arabic.
-  const tap = (event: React.MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('a, button')) return
-    // A long press was a pause, not a tap.
-    if (Date.now() - pressAt.current > 350) return
-    const box = event.currentTarget.getBoundingClientRect()
-    const fromStart = rtl ? box.right - event.clientX : event.clientX - box.left
-    go(fromStart < box.width / 3 ? active - 1 : active + 1)
-  }
-  const swipeStart = (event: React.TouchEvent) => { touchX.current = event.touches[0]?.clientX ?? null }
-  const swipeEnd = (event: React.TouchEvent) => {
-    if (touchX.current === null) return
-    const dx = (event.changedTouches[0]?.clientX ?? touchX.current) - touchX.current
-    touchX.current = null
-    if (Math.abs(dx) < 40) return
-    const forward = rtl ? dx > 0 : dx < 0
-    go(active + (forward ? 1 : -1))
+  const href = (c: StoryChapter) => (c.slug ? `${prefix}/work/${c.slug}` : null)
+
+  // The row on show opens its case study; any other row brings itself on show.
+  const choose = (index: number) => {
+    const link = href(chapters[index])
+    if (index === active && link) router.push(link)
+    else setActive(index)
   }
 
-  const press = () => { pressAt.current = Date.now(); setHolding(true) }
-  const release = () => setHolding(false)
-  const running = autoplay && inView && !paused && !holding
+  const onKey = (event: React.KeyboardEvent, index: number) => {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const next = (index + step + chapters.length) % chapters.length
+    rows.current[next]?.focus()
+  }
+
   const chapter = chapters[active]
-  const Forward = rtl ? ArrowLeft : ArrowRight
-  const meta = (c: StoryChapter) => `${c.when}${rtl ? '، ' : ', '}${c.where}`
+  const meta = (c: StoryChapter) => `${c.where}${rtl ? "، " : ", "}${c.when}`
+  // The new picture opens from the end side, so it reads in the language's direction.
+  const hidden = rtl ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)'
+
+  const layer = reduce
+    ? { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.2 } }, exit: { opacity: 0, transition: { duration: 0.2 } } }
+    : {
+        initial: { clipPath: hidden, scale: 1.055, zIndex: 1 },
+        animate: { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, zIndex: 1, transition: { duration: SPEED, ease: EASE } },
+        exit: { opacity: 0, zIndex: 0, transition: { duration: 0.18, delay: SPEED * 0.72 } },
+      }
 
   return (
-    <div className="n-stage">
-      <ol className="n-stage__index">
+    <div className="n-pix">
+      <ol className="n-pix__list">
         {chapters.map((c, i) => (
-          <li key={c.when + c.where} ref={el => { items.current[i] = el }}>
+          <li key={c.name}>
             <button
+              ref={el => { rows.current[i] = el }}
               type="button"
-              className="n-stage__row"
+              className="n-pix__row"
               data-state={c.state}
               aria-pressed={i === active}
-              aria-controls="story-card"
+              aria-controls="story-stage"
               onMouseEnter={() => hover(i)}
               onMouseLeave={unhover}
-              onFocus={() => { pointerAt.current = Date.now(); setActive(i) }}
-              onClick={() => { pointerAt.current = Date.now(); setActive(i) }}
+              onFocus={() => setActive(i)}
+              onClick={() => choose(i)}
+              onKeyDown={e => onKey(e, i)}
             >
-              <span className="n-stage__date">
-                <span className="n-stage__year">{c.when}</span>
-                <span>{c.where}</span>
+              <span className="n-pix__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="n-pix__text">
+                <span className="n-pix__name">{c.name}</span>
+                <span className="n-pix__cat">
+                  {meta(c)}{c.sector && <> · {c.sector}</>}
+                </span>
               </span>
-              <span className="n-stage__stake">{c.stake}</span>
-              <span className="n-stage__thumb" aria-hidden="true">
-                {c.image && <Image src={c.image} alt="" fill sizes="72px" />}
-              </span>
+              <span className="n-pix__rowarrow" aria-hidden="true"><Forward size={15} weight="regular" /></span>
             </button>
           </li>
         ))}
       </ol>
 
-      <div className="n-stage__aside">
-        <div
-          id="story-card"
-          ref={card}
-          className="n-stage__card"
-          data-state={chapter.state}
-          onClick={tap}
-          onPointerDown={press}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onPointerLeave={release}
-          onContextMenu={e => { if (autoplay) e.preventDefault() }}
-          onTouchStart={swipeStart}
-          onTouchEnd={swipeEnd}
-        >
-          <div className="n-stage__bar">
-            <div className="n-stage__segments" role="group" aria-label={chapterLabel(active + 1)}>
-              {chapters.map((c, i) => (
-                <button
-                  key={c.when + c.where}
-                  type="button"
-                  className="n-stage__seg"
-                  data-done={i < active || (i === active && (i === last || !autoplay)) || undefined}
-                  aria-label={`${chapterLabel(i + 1)}: ${meta(c)}`}
-                  aria-current={i === active ? 'step' : undefined}
-                  onClick={() => go(i)}
-                >
-                  {i === active && autoplay && i < last && (
-                    <span
-                      key={active}
-                      className="n-stage__fill"
-                      data-running={running || undefined}
-                    style={{ animationDuration: `${seconds}s` }}
-                      onAnimationEnd={() => go(active + 1)}
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-            {/* Always there, so the bars never change width. At the end it replays. */}
-            {autoplay && (active === last ? (
-              <button
-                type="button"
-                className="n-stage__pause"
-                aria-label={labels.replay}
-                onClick={() => { setPaused(false); go(0) }}
-              >
-                <ArrowCounterClockwise size={15} weight="bold" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="n-stage__pause"
-                aria-label={paused ? labels.play : labels.pause}
-                aria-pressed={paused}
-                onClick={() => setPaused(p => !p)}
-              >
-                {paused ? <Play size={14} weight="fill" aria-hidden="true" /> : <Pause size={14} weight="fill" aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-          <div className="n-stage__media">
-            {chapters.map((c, i) => c.image && (
-              <Image
-                key={c.image}
-                src={c.image}
-                alt={i === active ? (c.imageAlt ?? '') : ''}
-                aria-hidden={i === active ? undefined : true}
-                fill
-                sizes="(max-width: 860px) 100vw, 560px"
-                data-on={i === active || undefined}
-              />
-            ))}
-            {chapter.state === 'now' && (
-              <div className="n-stage__finale" key={active}>
-                <span className="n-stage__finale-when">{meta(chapter)}</span>
-                {chapter.summary && <p className="n-stage__finale-title">{chapter.summary}</p>}
-                {chapter.route && (
-                  <p className="n-stage__route">
-                    {chapter.route.map((stop, i) => (
-                      <span key={stop} className="n-stage__stop">
-                        {i > 0 && <Forward size={14} weight="regular" aria-hidden="true" />}
-                        {stop}
-                      </span>
-                    ))}
-                  </p>
-                )}
-                {chapter.nextLine && <p className="n-stage__finale-next">{chapter.nextLine}</p>}
-              </div>
-            )}
-          </div>
+      <div id="story-stage" className="n-pix__stage">
+        {/* Every picture loads once, quietly, so a wipe never opens on an empty frame. */}
+        <div className="n-pix__preload" aria-hidden="true">
+          {chapters.map(c => c.image && (
+            <Image key={c.image} src={c.image} alt="" fill sizes="(max-width: 860px) 100vw, 58vw" />
+          ))}
+        </div>
 
-          <div className="n-stage__copy" key={active}>
-            <p className="n-stage__meta" data-finale={chapter.state === 'now' || undefined}>
-              <span className="n-stage__when">{meta(chapter)}</span>
-              {chapter.sector && <span>{chapter.sector}</span>}
-            </p>
-            <h3 className="n-h3 n-stage__title">{chapter.stake}</h3>
-            {chapter.line && <p className="n-body n-stage__line">{chapter.line}</p>}
-            {chapter.slug && (
-              <Link href={`${prefix}/work/${chapter.slug}`} className="n-stage__link pressable">
-                {labels.cta}<Forward size={16} weight="regular" aria-hidden="true" />
-              </Link>
-            )}
-            {chapter.state === 'now' && (
-              <div className="n-stage__end">
-                <Link href={`${prefix}/contact`} className="n-btn n-btn--primary n-btn--sm pressable">
+        <AnimatePresence initial={false}>
+          {chapter.state === 'now' ? (
+            <motion.div key={chapter.name} className="n-pix__layer n-pix__finale" {...layer}>
+              <span className="n-pix__meta">{meta(chapter)}</span>
+              {chapter.summary && <p className="n-pix__summary">{chapter.summary}</p>}
+              {chapter.route && (
+                <p className="n-pix__route">
+                  {chapter.route.map((stop, i) => (
+                    <span key={stop} className="n-pix__stop">
+                      {i > 0 && <Forward size={14} weight="regular" aria-hidden="true" />}
+                      {stop}
+                    </span>
+                  ))}
+                </p>
+              )}
+              <div className="n-pix__end">
+                <Link href={`${prefix}/contact`} className="n-btn n-btn--sm n-pix__contact pressable">
                   {labels.contact}<Forward size={16} weight="regular" aria-hidden="true" />
                 </Link>
-                {chapter.nextLine && <p className="n-stage__nextline">{chapter.nextLine}</p>}
+                {chapter.nextLine && <p className="n-pix__next">{chapter.nextLine}</p>}
               </div>
-            )}
-          </div>
-        </div>
+            </motion.div>
+          ) : (
+            <motion.div key={chapter.name} className="n-pix__layer" {...layer}>
+              <Link href={href(chapter) ?? '#'} className="n-pix__open" aria-label={`${labels.cta}: ${chapter.name}`}>
+                {chapter.image && (
+                  <Image
+                    src={chapter.image}
+                    alt={chapter.imageAlt ?? ''}
+                    fill
+                    sizes="(max-width: 860px) 100vw, 58vw"
+                    priority={active === 0}
+                    className="n-pix__img"
+                  />
+                )}
+                <span className="n-pix__scrim" aria-hidden="true" />
+                <span className="n-pix__bar">
+                  <span className="n-pix__copy">
+                    <span className="n-pix__meta">
+                      {meta(chapter)}{chapter.sector && <> · {chapter.sector}</>}
+                    </span>
+                    <span className="n-pix__title">{chapter.stake}</span>
+                    {chapter.line && <span className="n-pix__line">{chapter.line}</span>}
+                  </span>
+                  <span className="n-pix__go">
+                    <span className="n-pix__golabel">{labels.cta}</span>
+                    <span className="n-pix__arrow" aria-hidden="true"><Forward size={19} weight="regular" /></span>
+                  </span>
+                </span>
+              </Link>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )

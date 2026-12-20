@@ -23,6 +23,8 @@ export interface HomeDictionary {
     suggestions: string
     briefLabel: string
     servicesSub: string
+    storyLabel: string
+    storySub: string
     workSub: string
     processSub: string
     faqSub: string
@@ -118,6 +120,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       suggestions: 'Suggestions',
       briefLabel: 'Your idea: ',
       servicesSub: 'AI, apps, platforms',
+      storyLabel: 'Built for Europe',
+      storySub: 'From Amman to Doha',
       workSub: 'What we shipped',
       processSub: 'How we work with you',
       faqSub: 'Pricing and timelines',
@@ -225,6 +229,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       suggestions: 'اقتراحات',
       briefLabel: 'فكرتك: ',
       servicesSub: 'ذكاء اصطناعي، تطبيقات، منصات',
+      storyLabel: 'بنيناها لأوروبا',
+      storySub: 'من عمّان إلى الدوحة',
       workSub: 'ما أطلقناه',
       processSub: 'كيف نعمل معك',
       faqSub: 'الأسعار والمدد',
