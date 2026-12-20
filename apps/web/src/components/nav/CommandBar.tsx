@@ -132,8 +132,40 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
     // The folded card and its close button sit outside it, centred together.
     const ex = (W - ew) / 2 - (rtl ? -1 : 1) * compactShift.current
-    const ey = mobile ? 12 : 16
-    const eh = mobile ? 54 : 56
+    if (mobile) {
+      // On phones the bar lives at the bottom, within thumb reach. The lockup stays in the
+      // header and fades with it, while the bar rises from below the screen edge.
+      const vv = window.visualViewport
+      const H = vv ? vv.height + vv.offsetTop : window.innerHeight
+      const eh = 54
+      const rise = reduceMotion ? (t > 0.5 ? 1 : 0) : easeInOut(clamp01((t - 0.2) / 0.7))
+      const from = H + 12
+      const to = H - eh - 12
+      bar.style.left = `${ex}px`
+      bar.style.width = `${ew}px`
+      bar.style.height = `${eh}px`
+      bar.style.top = `${from + (to - from) * rise}px`
+      bar.style.setProperty('--big', '0')
+      bar.style.setProperty('--b', '1')
+      bar.style.setProperty('--fg', '1')
+      bar.style.setProperty('--in', String(rise))
+      bar.style.setProperty('--wm', '0')
+      bar.dataset.field = rise > 0.02 ? 'on' : 'off'
+      bar.dataset.word = 'off'
+      bar.dataset.edge = 'bottom'
+      bar.toggleAttribute('inert', rise < 0.05)
+      const dock = rise > 0.92
+      setDocked(dock)
+      if (!dock) {
+        setOpen(false)
+        if (document.activeElement === inputRef.current) inputRef.current?.blur()
+      }
+      return
+    }
+    bar.dataset.edge = 'top'
+    bar.removeAttribute('inert')
+    const ey = 16
+    const eh = 56
     const k = reduceMotion ? (t > 0.5 ? 1 : 0) : easeInOut(clamp01(t / 0.9))
     bar.style.left = `${sx + (ex - sx) * k}px`
     bar.style.top = `${sy + (ey - sy) * k}px`
@@ -182,9 +214,13 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     const first = requestAnimationFrame(() => apply(window.scrollY))
     const onResize = () => apply(window.scrollY)
     window.addEventListener('resize', onResize)
+    // On phones the keyboard shrinks the visual viewport: keep the bottom bar above it.
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', onResize)
     return () => {
       cancelAnimationFrame(first)
       window.removeEventListener('resize', onResize)
+      vv?.removeEventListener('resize', onResize)
     }
   }, [apply])
 
@@ -247,8 +283,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
 
   const unfold = () => {
     setExpanded(true)
-    requestAnimationFrame(() => inputRef.current?.focus())
+    // On touch screens the keyboard would cover half the page: the visitor taps the field when ready.
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      requestAnimationFrame(() => inputRef.current?.focus())
+    }
   }
+
+  // The full bar folds back into the card once the visitor scrolls on, so it never blocks the page.
+  useCloseOnScroll(expanded && !open, () => setExpanded(false))
 
   // Example ideas type themselves into the empty bar.
   useEffect(() => {
@@ -701,6 +743,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           .n-cmd__word { font-size: calc(20px + 5px * var(--big)); }
           .n-cmd, .n-cmd[data-docked="true"] { gap: 10px; border-radius: 26px; }
           .n-cmd[data-docked="true"] .n-cmd__logo::after { inset-inline-end: -5px; }
+          /* The bar sits at the bottom here: the header keeps the lockup, and suggestions open upward. */
+          .n-cmdtop__brand[aria-hidden="true"] { visibility: visible; }
+          .n-cmd[data-edge="bottom"] { margin-top: calc(-1 * env(safe-area-inset-bottom, 0px)); }
+          .n-cmd[data-edge="bottom"] .n-cmd__pop {
+            top: auto; bottom: calc(100% + 8px);
+            max-height: min(60dvh, 420px); overflow-y: auto;
+          }
+          ${withBar ? 'body { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }' : ''}
         }
         @media (prefers-reduced-motion: reduce) {
           .n-cmd, .n-cmd[data-docked="true"] { transition: none; }

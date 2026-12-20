@@ -306,7 +306,7 @@ export default function Hero({
           /* Phones: the portrait fills the screen and the copy sits at the bottom, over his dark robe. */
           /* Sized from the portrait's width: the copy starts just under his chin, over the shoulders. */
 .n-hero {
-  --pw: min(190vw, 900px);
+  --pw: min(135vw, 640px); /* head and shoulders fit the screen, so the figure reads whole */
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -318,7 +318,7 @@ export default function Hero({
           /* Smaller blocks at phone sizes, so the letters stay readable. */
           .n-hero[dir="ltr"] .n-hero__title { filter: url(#n-hero-pixel-sm); }
           /* Centred on the face, not the box: the turban's tail would pull him off centre. */
-          .n-hero__portrait { inset-inline-start: 50%; top: 24px; width: var(--pw); height: auto; }
+          .n-hero__portrait { inset-inline-start: 50%; top: 56px; width: var(--pw); height: auto; }
           .n-hero__glow--chest { opacity: .45; }
         }
         @media (max-width: 480px) {
