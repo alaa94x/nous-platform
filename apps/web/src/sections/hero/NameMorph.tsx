@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import { useReducedMotion } from 'motion/react'
-import { heroField } from './heroField'
 
 export type FieldMotionMode = 'standard' | 'calm' | 'off'
 
@@ -187,11 +186,6 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     }
 
     const draw = (time: number) => {
-      // Share the live grains with the command bar, which lifts them out on scroll.
-      if (shared) {
-        heroField.canvas = canvas
-        heroField.particles = particles
-      }
       ctx.clearRect(0, 0, width, height)
       if (burstAt && time < burstAt + 260) drawSpark(time)
       if (burstAt && time < burstAt) return
@@ -242,9 +236,6 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     }
 
     const step = (time: number) => {
-      // While the command bar carries the grains away, hold the current word,
-      // so they leave from a still, readable shape.
-      if (shared && heroField.frozen) lastSwap = time
       if (targets.length > 1 && time - lastSwap > holdSeconds * 1000) {
         wordIndex = (wordIndex + 1) % targets.length
         lastSwap = time
@@ -435,11 +426,6 @@ export default function NameMorph({ mode = 'standard', words = DEFAULT_WORDS, ti
     return () => {
       cancelled = true
       setWordsRef.current = null
-      if (heroField.canvas === canvas) {
-        heroField.canvas = null
-        heroField.particles = []
-        heroField.frozen = false
-      }
       stop()
       window.clearTimeout(resizeTimer)
       resizeObserver.disconnect()

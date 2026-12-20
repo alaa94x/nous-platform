@@ -96,7 +96,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
       )}
-      <CommandBar withHero={false} siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} hiddenHashes={hiddenHashes} />
+      <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} hiddenHashes={hiddenHashes} />
       <main id="main-content">
         <SectionBoundary name="hero">
           <Hero

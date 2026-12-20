@@ -32,7 +32,7 @@ export default async function InnerShell({ locale = 'en', children, withContact 
     <div className="n-page n-inner" lang={locale} dir={dictionary.direction}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
-      <CommandBar siteName={chrome.siteName} locale={locale} whatsappHref={whatsappHref} ctaLabel={dictionary.hero.primary} withHero={false} withBar={withBar} />
+      <CommandBar siteName={chrome.siteName} locale={locale} whatsappHref={whatsappHref} ctaLabel={dictionary.hero.primary} withBar={withBar} />
       <main id="main-content">
         {children}
         {withContact && (
