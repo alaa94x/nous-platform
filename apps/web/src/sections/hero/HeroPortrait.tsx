@@ -28,7 +28,14 @@ const OY = 14
  */
 const FACE = { u: 0.436, v: 0.3225, r: 0.08 }
 const SHOULDER = { u: 0.27, v: 0.71, r: 0.09 }
-const GLYPHS = '2=*+t/2=2+'
+/**
+ * The symbols tell his story outward from the face: at the centre his own work
+ * (the Hindu-Arabic numerals he carried west, and the algebra of al-jabr), then
+ * the signs that algebra and code share, and at the edges the code it became.
+ */
+const ALGEBRA = '٠١٢٣٤٥٦٧٨٩x²√=+−٣٧x'
+const BRIDGE = 'x=()+−<>01x='
+const CODE = '{}<>/;=01[]&|01'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 function hash(i: number, j: number) {
@@ -138,6 +145,8 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     const pointer = { x: -9999, y: -9999, on: false, strength: 0, touch: false }
     let compact = false
     let font = '600 13px ui-monospace, monospace'
+    let arFont = '500 16px sans-serif'
+    let copyLimit = Infinity
     const isDark = () => document.documentElement.dataset.theme !== 'light'
 
     const paintSilhouette = () => {
@@ -199,6 +208,12 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       gctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-space-mono').trim()
       font = `400 ${compact ? 14 : 15}px ${mono || 'ui-monospace'}, ui-monospace, monospace`
+      // The mono face has no Arabic digits: draw them in the site's Arabic face, a touch larger.
+      // On phones the code fades out above the headline, so it never runs under the text.
+      const copy = host.querySelector('.n-hero__copy')
+      copyLimit = compact && copy ? copy.getBoundingClientRect().top - box.top - 8 : Infinity
+      const ar = getComputedStyle(document.documentElement).getPropertyValue('--font-ibm-arabic').trim()
+      arFont = `500 ${compact ? 16 : 17}px ${ar || 'sans-serif'}, sans-serif`
     }
 
     const frame = () => {
@@ -231,13 +246,16 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
           if (f < 0.08) continue
           // Code only where light falls: the face, and on desktop the near shoulder.
           const face = spot(fu, v, FACE)
-          const shoulder = compact ? 0 : spot(fu, v, SHOULDER)
+          // On phones only the top of the lit shoulder shows above the headline: the code sits there and fades before the text.
+          const shoulder = spot(fu, v, SHOULDER) * (compact ? 1.15 : 1)
           const ft = feat[idx]
-          const lines = ft * spot(fu, v, HEAD) * 0.6
+          // On phones the beard lines stay close to the face, so no block floats in the dark under his chin.
+          const lines = ft * spot(fu, v, compact ? { ...HEAD, r: 0.075 } : HEAD) * 0.6
           // A slow band of light runs down the lit areas only (desktop).
           const band = compact ? 0 : Math.exp(-((v - scanV) ** 2) / (2 * 0.05 * 0.05)) * Math.max(spot(fu, v, { ...HEAD, r: 0.15 }), spot(fu, v, { ...SHOULDER, r: 0.13 }))
           const near = pointer.strength > 0.02 ? pointer.strength * Math.max(0, 1 - Math.hypot(x - px, y - py) / (compact ? 110 : 130)) : 0
-          const s = f * Math.max(face * (0.6 + 0.5 * ft), shoulder * 0.9, lines, band * 0.6, near * 0.9)
+          const clear = clamp01((copyLimit - y) / 36)
+          const s = clear * f * Math.max(face * (0.6 + 0.5 * ft), shoulder * 0.9, lines, band * 0.6, near * 0.9)
           const i = Math.round(x / CW)
           const j = Math.round(y / CH)
           const h = hash(i, j)
@@ -245,14 +263,23 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
           const breathe = 0.85 + 0.15 * Math.sin(t * 0.018 + h * 6.28)
           if (s * breathe < 0.3 + h * 0.3) continue
           const rate = near > 0.2 ? 0.35 : 0.015
-          const ch = GLYPHS[Math.floor(h * GLYPHS.length + t * rate * (0.5 + h)) % GLYPHS.length]
+          // Jittered thresholds, so the three sets blend instead of forming rings.
+          const depth = face + (h - 0.5) * 0.24
+          // About one cell in five borrows from the other end: code on his face, his numerals on the shoulder.
+          // Phones show only the face, so it carries more of the code there.
+          const swap = hash(i + 17, j + 5) < (compact ? 0.32 : 0.2)
+          const set = depth > 0.55 ? (swap ? CODE : ALGEBRA) : depth > 0.28 ? BRIDGE : (swap ? ALGEBRA : CODE)
+          const ch = set[Math.floor(h * set.length + t * rate * (0.5 + h)) % set.length]
           const warm = face > 0.4
           const cool = shoulder > face
           const color = dark
             ? warm ? '238,250,206' : cool ? '226,236,255' : '204,196,255'
             : warm ? '30,24,96' : cool ? '40,36,110' : '70,52,170'
           gctx.fillStyle = `rgba(${color},${clamp01(s * breathe * 1.35)})`
+          const arabic = ch >= '٠' && ch <= '٩'
+          if (arabic) gctx.font = arFont
           gctx.fillText(ch, x, y)
+          if (arabic) gctx.font = font
         }
       }
     }
