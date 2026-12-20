@@ -28,7 +28,8 @@ export interface HomeDictionary {
     faqSub: string
     whatsappSub: string
     home: string
-    next: string
+    here: string
+    unfold: string
     ideas: string
   }
   hero: {
@@ -122,7 +123,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       faqSub: 'Pricing and timelines',
       whatsappSub: 'Talk to a person now',
       home: 'NOUS, back to the top',
-      next: 'Next',
+      here: "You're in",
+      unfold: 'Open the full bar',
       ideas: 'Ideas to start from',
     },
     hero: {
@@ -228,7 +230,8 @@ export const dictionaries: Record<Locale, HomeDictionary> = {
       faqSub: 'الأسعار والمدد',
       whatsappSub: 'تحدث مع شخص الآن',
       home: 'NOUS، العودة إلى الأعلى',
-      next: 'التالي',
+      here: 'أنت في',
+      unfold: 'افتح الشريط الكامل',
       ideas: 'أفكار للبدء',
     },
     hero: {
