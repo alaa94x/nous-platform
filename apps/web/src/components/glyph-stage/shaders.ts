@@ -24,6 +24,7 @@ export const vertex = /* glsl */ `
   uniform float uDepth;
   uniform float uSwing;
   uniform float uFromFixed; // 1: aFrom is on the screen, not the page
+  uniform float uToFixed;   // 1: aTo is on the screen
   uniform float uCols;
   uniform float uCount;
 
@@ -42,7 +43,7 @@ export const vertex = /* glsl */ `
     float e = ease(t);
     float arc = sin(3.14159265 * t);
 
-    vec2 p = mix(aFrom - uScroll * (1.0 - uFromFixed), aTo - uScroll, e);
+    vec2 p = mix(aFrom - uScroll * (1.0 - uFromFixed), aTo - uScroll * (1.0 - uToFixed), e);
     float a = seed * 6.2831853 + t * 2.6;
     p += vec2(cos(a), sin(a * 1.3)) * arc * uSwing * (0.4 + fract(seed * 7.31));
 

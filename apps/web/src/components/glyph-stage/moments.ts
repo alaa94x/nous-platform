@@ -2,7 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
-import { heroToWords, barToDrum } from './formations'
+import { heroToWords, barToDrum, chipsToFrame, frameToBar } from './formations'
 
 export interface MomentContext {
   engine: GlyphEngine
@@ -192,6 +192,123 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
       if (visible && owner === me) { engine.clear(); show(false) }
     },
     setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
+  }
+}
+
+/**
+ * T3, Capabilities to Story, in two scrubbed legs on the story frame.
+ * Build: the symbols leave the services' outcome chips and settle into a
+ * grid of code over the frame, which draws in behind them from the top.
+ * Return: as the story scrolls on, the code lifts off the frame and gathers
+ * into the floating bar, ending where T4 pours it out again. Desktop only.
+ */
+export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
+  const frame = document.getElementById('story-stage')
+  const bar = document.querySelector<HTMLElement>('.n-cmd')
+  const chips = Array.from(document.querySelectorAll<HTMLElement>('#capabilities .n-chip'))
+  const drumStage = document.querySelector<HTMLElement>('#works .n-cyl__stage')
+  if (!frame || !bar || !chips.length) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
+
+  const span = 0.42
+  const rowStart = (v: number) => 0.04 + v * 0.42
+  frame.dataset['stage'] = 'on'
+
+  const build = { mix: 0 }
+  const back = { mix: 0 }
+  const meBuild = {}
+  const meBack = {}
+  let buildLoaded = false
+  let backLoaded = false
+  let visible = false
+
+  const hide = (me: object) => {
+    if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+  }
+
+  const drawBuild = () => {
+    const m = build.mix
+    // The frame draws in behind the rows as they land: top first, like the grid.
+    if (m >= 1) frame.style.removeProperty('--reveal')
+    else frame.style.setProperty('--reveal', smooth(rowStart(0) + span * 0.85, rowStart(1) + span, m).toFixed(3))
+    if (m <= 0 || m >= 1) {
+      if (m <= 0) buildLoaded = false
+      hide(meBuild)
+      return
+    }
+    if (!buildLoaded || owner !== meBuild) {
+      const flights = chipsToFrame(engine.capacity, chips, frame, rowStart)
+      if (!flights) { frame.style.removeProperty('--reveal'); return }
+      engine.load(flights, { fontPx: 14, span, depth: 240, swing: 40 })
+      buildLoaded = true
+      owner = meBuild
+    }
+    show(true)
+    visible = true
+    engine.render(m, smooth(0, 0.04, m))
+  }
+
+  const drawBack = () => {
+    const m = back.mix
+    if (m <= 0 || m >= 1) {
+      if (m <= 0) backLoaded = false
+      hide(meBack)
+      return
+    }
+    if (!backLoaded || owner !== meBack) {
+      engine.load(frameToBar(engine.capacity, frame, bar), { fontPx: 14, span, depth: 200, swing: 30, toFixed: true })
+      backLoaded = true
+      owner = meBack
+    }
+    show(true)
+    visible = true
+    engine.render(m, 1)
+  }
+
+  const tBuild = gsap.to(build, {
+    mix: 1,
+    ease: 'none',
+    onUpdate: drawBuild,
+    scrollTrigger: {
+      trigger: frame,
+      start: 'top 95%',
+      end: 'center 72%',
+      scrub: 0.6,
+      invalidateOnRefresh: true,
+      onRefresh: () => { buildLoaded = false },
+    },
+  })
+  const tBack = gsap.to(back, {
+    mix: 1,
+    ease: 'none',
+    onUpdate: drawBack,
+    scrollTrigger: {
+      trigger: frame,
+      start: 'bottom 98%',
+      // Ends where T4 begins, so the bar hands the same code straight on.
+      ...(drumStage ? { endTrigger: drumStage, end: 'top 92%' } : { end: 'bottom 20%' }),
+      scrub: 0.6,
+      invalidateOnRefresh: true,
+      onRefresh: () => { backLoaded = false },
+    },
+  })
+  drawBuild()
+
+  return {
+    dispose: () => {
+      for (const t of [tBuild, tBack]) { t.scrollTrigger?.kill(); t.kill() }
+      frame.style.removeProperty('--reveal')
+      delete frame.dataset['stage']
+      if (visible && (owner === meBuild || owner === meBack)) { engine.clear(); show(false) }
+    },
+    /** Debug: 0..1 builds the frame, 1..2 carries the code back to the bar. */
+    setMix: (v: number) => {
+      tBuild.scrollTrigger?.disable(false)
+      tBack.scrollTrigger?.disable(false)
+      build.mix = Math.min(1, Math.max(0, v))
+      back.mix = Math.min(1, Math.max(0, v - 1))
+      if (v <= 1) drawBuild()
+      else drawBack()
+    },
   }
 }
 

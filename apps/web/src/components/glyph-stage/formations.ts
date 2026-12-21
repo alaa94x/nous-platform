@@ -126,3 +126,77 @@ export function barToDrum(
   })
   return { flights, landAt, span }
 }
+
+/** Rows and columns of a grid of about `count` cells over a w×h box. */
+const gridFor = (count: number, w: number, h: number) => {
+  const cols = Math.max(1, Math.round(Math.sqrt(count * (w / h))))
+  return { cols, rows: Math.max(1, Math.round(count / cols)) }
+}
+
+/**
+ * Capabilities to Story (T3a). The symbols leave the outcome chips of the
+ * services and settle into a grid of code over the story frame, top rows
+ * first, so the frame's picture can draw in behind them in the same order.
+ * `rowStart(v)` is when a row at height v (0 top, 1 bottom) sets off.
+ */
+export function chipsToFrame(capacity: number, chips: HTMLElement[], frame: HTMLElement, rowStart: (v: number) => number) {
+  const sources = chips.map(pageBox).filter(b => b.w > 0)
+  if (!sources.length) return null
+  const dst = pageBox(frame)
+  const { cols, rows } = gridFor(Math.min(capacity, 900), dst.w, dst.h)
+  const flights: Flight[] = []
+  let slot = 0
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols && slot < capacity; c++, slot++) {
+      const seed = hash(slot + 5)
+      const chip = sources[Math.floor(hash(slot + 19) * sources.length)]!
+      flights.push({
+        fromX: chip.x + hash(slot + 7) * chip.w,
+        fromY: chip.y + hash(slot + 13) * chip.h,
+        toX: dst.x + ((c + 0.5) / cols) * dst.w,
+        toY: dst.y + ((r + 0.5) / rows) * dst.h,
+        glyphFrom: CODE_GLYPHS[Math.floor(hash(slot + 23) * CODE_GLYPHS.length)]!,
+        glyphTo: CODE_GLYPHS[Math.floor(seed * CODE_GLYPHS.length)]!,
+        seed,
+        delay: Math.max(0, rowStart(r / rows) + (hash(slot + 31) - 0.5) * 0.05),
+        // Hidden inside the chips; they show as they leave.
+        alpha: 0,
+        tone: 1,
+      })
+    }
+  }
+  return flights
+}
+
+/**
+ * Story to the floating bar (T3b). The code lifts off the story frame and
+ * gathers back into the floating bar (fixed, so the end points are viewport
+ * coordinates), top rows first. T4 then pours it out of the bar again.
+ */
+export function frameToBar(capacity: number, frame: HTMLElement, bar: HTMLElement) {
+  const src = pageBox(frame)
+  const dst = bar.getBoundingClientRect()
+  const { cols, rows } = gridFor(Math.min(capacity, 700), src.w, src.h)
+  const flights: Flight[] = []
+  let slot = 0
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols && slot < capacity; c++, slot++) {
+      const seed = hash(slot + 9)
+      const u = (c + 0.5) / cols
+      flights.push({
+        fromX: src.x + u * src.w,
+        fromY: src.y + ((r + 0.5) / rows) * src.h,
+        // Into the part of the bar above each column, squeezed to the bar's width.
+        toX: dst.left + 24 + u * (dst.width - 48) + (hash(slot + 11) - 0.5) * 16,
+        toY: dst.top + dst.height * (0.35 + hash(slot + 17) * 0.3),
+        glyphFrom: CODE_GLYPHS[Math.floor(hash(slot + 23) * CODE_GLYPHS.length)]!,
+        glyphTo: CODE_GLYPHS[Math.floor(seed * CODE_GLYPHS.length)]!,
+        seed,
+        delay: Math.max(0, (r / rows) * 0.4 + (hash(slot + 31) - 0.5) * 0.06),
+        alpha: 0,
+        tone: 1,
+      })
+    }
+  }
+  return flights
+}

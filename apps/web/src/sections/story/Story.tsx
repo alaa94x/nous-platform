@@ -176,6 +176,8 @@ export default function Story({ locale = 'en', contactLabel, setting = (_, fallb
           position: relative; isolation: isolate; overflow: hidden;
           height: var(--pix-h); border-radius: var(--n-r-md); background: var(--n-tint);
         }
+        /* The glyph stage builds the frame from code and draws it in from the top (--reveal 0..1). */
+        #story-stage[data-stage] { clip-path: inset(0 0 calc((1 - var(--reveal, 1)) * 100%) 0 round var(--n-r-md)); }
         .n-pix__preload { position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none; }
         .n-pix__layer { position: absolute; inset: 0; }
         .n-pix__open { position: absolute; inset: 0; display: block; color: #F4F3F8; text-decoration: none; }
