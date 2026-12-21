@@ -62,3 +62,65 @@ export function heroToWords(capacity: number, rtl: boolean, words: HTMLElement[]
   })
   return { flights, fontPx: snap.fontPx, span }
 }
+
+/**
+ * Story to Works (T4). The symbols rise as a grid of code over the story
+ * frame, then stack into vertical columns on every strip of the Works drum
+ * that faces the visitor, at the drum's real angles. Strips fill from the
+ * edges in toward the front one; `stripStart(k)` is when the k-th facing strip's
+ * symbols set off. Returns, for each drum strip, the progress at which its
+ * symbols have landed (null for strips turned away).
+ */
+export function storyToDrum(
+  capacity: number,
+  rtl: boolean,
+  from: HTMLElement,
+  stripStart: (k: number, n: number) => number,
+  span: number,
+) {
+  const strips = glyphRegistry.drum?.strips()
+  if (!strips?.length) return null
+  const facing = strips
+    .map((s, i) => ({ ...s, i }))
+    .filter(s => Math.abs(s.angle) < 80 && s.w > 4)
+    // Edges first, the front strip last: its picture is the one the visitor lands on.
+    .sort((a, b) => Math.abs(b.angle) - Math.abs(a.angle) || (rtl ? b.x - a.x : a.x - b.x))
+  if (!facing.length) return null
+
+  const src = pageBox(from)
+  const area = facing.reduce((sum, s) => sum + s.w * s.h, 0) || 1
+  const count = Math.min(capacity, 900)
+  const flights: Flight[] = []
+  const landAt: (number | null)[] = strips.map(() => null)
+  let slot = 0
+
+  facing.forEach((s, k) => {
+    const m = Math.max(6, Math.round((s.w * s.h / area) * count))
+    const cols = Math.max(1, Math.round(Math.sqrt(m * (s.w / s.h))))
+    const rows = Math.ceil(m / cols)
+    const start = stripStart(k, facing.length)
+    landAt[s.i] = start + span
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols && slot < capacity; c++, slot++) {
+        const seed = hash(slot + 3)
+        // Leave from a jittered grid over the story frame, in the same column order.
+        const u = (c + k * cols + hash(slot + 11) * 0.8) / (cols * facing.length)
+        const v = (r + hash(slot + 17)) / rows
+        flights.push({
+          fromX: src.x + (rtl ? 1 - u : u) * src.w,
+          fromY: src.y + v * src.h,
+          toX: s.x + ((c + 0.5) / cols) * s.w,
+          toY: s.y + ((r + 0.5) / rows) * s.h,
+          glyphFrom: CODE_GLYPHS[Math.floor(hash(slot + 23) * CODE_GLYPHS.length)]!,
+          glyphTo: CODE_GLYPHS[Math.floor(seed * CODE_GLYPHS.length)]!,
+          seed,
+          // Top of each column first, so the picture draws in the same way.
+          delay: Math.max(0, start + (r / rows) * 0.08 + (hash(slot + 31) - 0.5) * 0.04),
+          alpha: 0.55,
+          tone: 1,
+        })
+      }
+    }
+  })
+  return { flights, landAt, span }
+}

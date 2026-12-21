@@ -2,7 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
-import { heroToWords } from './formations'
+import { heroToWords, storyToDrum } from './formations'
 
 export interface MomentContext {
   engine: GlyphEngine
@@ -13,6 +13,9 @@ export interface MomentContext {
   /** Show or hide the stage canvas. */
   show: (on: boolean) => void
 }
+
+/** The moment whose flights are in the engine now; another must load its own before drawing. */
+let owner: object | null = null
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const smooth = (a: number, b: number, v: number) => {
@@ -39,6 +42,7 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
 
   line.dataset['stage'] = 'on'
   const state = { mix: 0 }
+  const me = {}
   let loaded = false
   let visible = false
   let lastLit = -1
@@ -63,11 +67,12 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
       if (visible) { engine.clear(); show(false); visible = false }
       return
     }
-    if (!loaded) {
+    if (!loaded || owner !== me) {
       const set = heroToWords(engine.capacity, rtl, words, wordStart, span)
       if (!set) return
       engine.load(set.flights, { fontPx: set.fontPx, span, depth: mobile ? 180 : 300, swing: mobile ? 36 : 60 })
       loaded = true
+      owner = me
     }
     if (!visible) { show(true); visible = true }
     engine.render(m, fadeIn)
@@ -101,6 +106,88 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
       show(false)
     },
     /** Debug only: hold the moment at a given progress. */
+    setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
+  }
+}
+
+/**
+ * T4, Story to Works. The symbols rise over the story frame as a grid of
+ * code, then stack into columns on the strips of the Works drum that face
+ * the visitor; each strip's picture draws in from the top as its column
+ * lands. The drum holds still while this runs. Desktop only: phones keep the
+ * CSS rise (Works.tsx), and so does any page where this never starts.
+ */
+export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
+  const from = document.getElementById('story-stage')
+  const works = document.getElementById('works')
+  const stage = works?.querySelector<HTMLElement>('.n-cyl__stage')
+  if (!from || !works || !stage || !glyphRegistry.drum) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
+
+  const span = 0.4
+  const spread = 0.4
+  const stripStart = (k: number, n: number) => 0.06 + (n > 1 ? k / (n - 1) : 0) * spread
+  works.dataset['stage'] = 'on'
+  const state = { mix: 0 }
+  const me = {}
+  let landAt: (number | null)[] | null = null
+  let visible = false
+
+  const reveal = (m: number) => {
+    // Read each time: the drum re-registers when it re-measures its strips.
+    if (m >= 1) { glyphRegistry.drum?.setReveal(null); return }
+    const lands = landAt
+    glyphRegistry.drum?.setReveal(i => {
+      const at = lands?.[i]
+      // Strips turned away show once the facing ones are done.
+      return at == null ? smooth(0.86, 1, m) : smooth(at - 0.1, at + 0.04, m)
+    })
+  }
+
+  const draw = () => {
+    const m = state.mix
+    glyphRegistry.drum?.hold(m < 1)
+    if (m <= 0 || m >= 1) {
+      if (m <= 0) landAt = null
+      reveal(m)
+      if (visible) { engine.clear(); show(false); visible = false }
+      return
+    }
+    if (!landAt || owner !== me) {
+      const set = storyToDrum(engine.capacity, rtl, from, stripStart, span)
+      if (!set) { glyphRegistry.drum?.setReveal(null); return }
+      engine.load(set.flights, { fontPx: 14, span, depth: 260, swing: 40 })
+      landAt = set.landAt
+      owner = me
+    }
+    reveal(m)
+    if (!visible) { show(true); visible = true }
+    engine.render(m, smooth(0, 0.05, m))
+  }
+
+  const tween = gsap.to(state, {
+    mix: 1,
+    ease: 'none',
+    onUpdate: draw,
+    scrollTrigger: {
+      trigger: stage,
+      start: 'top 92%',
+      end: 'center 52%',
+      scrub: 0.6,
+      invalidateOnRefresh: true,
+      onRefresh: () => { landAt = null },
+    },
+  })
+  draw()
+
+  return {
+    dispose: () => {
+      tween.scrollTrigger?.kill()
+      tween.kill()
+      glyphRegistry.drum?.hold(false)
+      glyphRegistry.drum?.setReveal(null)
+      delete works.dataset['stage']
+      if (visible) { engine.clear(); show(false) }
+    },
     setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
   }
 }

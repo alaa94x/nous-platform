@@ -23,4 +23,22 @@ export interface GlyphSource {
   setFade(value: number): void
 }
 
-export const glyphRegistry: { hero: GlyphSource | null } = { hero: null }
+/** One strip of the Works drum as it stands on screen now, in page coordinates. */
+export interface DrumStrip {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** Degrees from the front, -180..180. */
+  angle: number
+}
+
+export interface DrumTarget {
+  strips(): DrumStrip[]
+  /** Stop the drum turning by itself, so strips stay where the symbols are headed. */
+  hold(on: boolean): void
+  /** How much of each strip's picture shows (0..1), by strip index; null shows them all. */
+  setReveal(reveal: ((index: number) => number) | null): void
+}
+
+export const glyphRegistry: { hero: GlyphSource | null; drum: DrumTarget | null } = { hero: null, drum: null }
