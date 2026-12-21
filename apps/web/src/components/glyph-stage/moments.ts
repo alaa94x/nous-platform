@@ -2,7 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
-import { heroToWords, barToFrame, frameToBar, frameToDrum } from './formations'
+import { heroToWords, barToFrame, frameToBar, frameToDrum, barToField } from './formations'
 
 export interface MomentContext {
   engine: GlyphEngine
@@ -307,6 +307,70 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
       if (v <= 1) drawBuild()
       else drawBack()
     },
+  }
+}
+
+/**
+ * T8, FAQ to Contact. The symbols pour out of the floating bar a last time
+ * and trace a field around the contact panel, then dissolve into it as the
+ * panel reaches the middle of the screen. The panel's edge takes the accent
+ * as the field settles. Runs on phones too, with their smaller budget.
+ */
+export function intoContact({ engine, gsap, mobile, show }: MomentContext) {
+  const panel = document.querySelector<HTMLElement>('#contact .n-cta__panel')
+  const bar = document.querySelector<HTMLElement>('.n-cmd')
+  if (!panel || !bar) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
+
+  const span = 0.42
+  const state = { mix: 0 }
+  const me = {}
+  let loaded = false
+  let visible = false
+
+  const draw = () => {
+    const m = state.mix
+    if (m > 0.9) panel.dataset['settled'] = ''
+    else delete panel.dataset['settled']
+    if (m <= 0 || m >= 1) {
+      if (m <= 0) loaded = false
+      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+      return
+    }
+    if (!loaded || owner !== me) {
+      const flights = barToField(engine.capacity, bar, panel)
+      if (!flights) return
+      engine.load(flights, { fontPx: mobile ? 13 : 14, span, depth: mobile ? 160 : 220, swing: mobile ? 28 : 40, fromFixed: true })
+      loaded = true
+      owner = me
+    }
+    show(true)
+    visible = true
+    engine.render(m, 1)
+  }
+
+  const tween = gsap.to(state, {
+    mix: 1,
+    ease: 'none',
+    onUpdate: draw,
+    scrollTrigger: {
+      trigger: panel,
+      start: 'top 95%',
+      end: 'center 55%',
+      scrub: 0.6,
+      invalidateOnRefresh: true,
+      onRefresh: () => { loaded = false },
+    },
+  })
+  draw()
+
+  return {
+    dispose: () => {
+      tween.scrollTrigger?.kill()
+      tween.kill()
+      delete panel.dataset['settled']
+      if (visible && owner === me) { engine.clear(); show(false) }
+    },
+    setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
   }
 }
 

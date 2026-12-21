@@ -1,4 +1,4 @@
-import { CODE_GLYPHS } from '@/lib/glyphs'
+import { CODE_GLYPHS, GLYPH_INDEX, GLYPH_SETS, isArabicDigit } from '@/lib/glyphs'
 import { glyphRegistry } from './registry'
 import type { Flight } from './engine'
 
@@ -198,6 +198,52 @@ export function frameToBar(capacity: number, frame: HTMLElement, bar: HTMLElemen
         tone: 1,
       })
     }
+  }
+  return flights
+}
+
+/**
+ * Into Contact (T8). The symbols pour out of the floating bar one last time
+ * and gather into a field around the contact panel, tracing its top edge
+ * from the centre outward and down both sides; al-Khwarizmi's numerals and algebra
+ * come back mixed with the code, as in the contact page's own field. They
+ * dissolve as they land, so the field settles once the panel is in view.
+ */
+export function barToField(capacity: number, bar: HTMLElement, panel: HTMLElement) {
+  const src = bar.getBoundingClientRect()
+  const box = pageBox(panel)
+  if (!box.w || !box.h) return null
+  const pool = GLYPH_SETS.join('')
+  const count = Math.min(capacity, 700)
+  // Each half of the field runs from the top centre along the top edge and
+  // down a side; it stops short of the bottom so no symbol crosses the copy.
+  const half = box.w / 2 + box.h * 0.7
+  const flights: Flight[] = []
+  for (let i = 0; i < count; i++) {
+    const seed = hash(i + 61)
+    const side = i % 2 ? -1 : 1
+    const along = ((Math.floor(i / 2) + hash(i + 3)) / Math.ceil(count / 2)) * half
+    const round = along / half
+    const onTop = along < box.w / 2
+    const x = onTop ? box.x + box.w / 2 + side * along : side > 0 ? box.x + box.w : box.x
+    const y = onTop ? box.y : box.y + (along - box.w / 2)
+    const nx = onTop ? 0 : side
+    const ny = onTop ? -1 : 0
+    const out = 10 + hash(i + 7) * hash(i + 9) * 90
+    const ch = pool[Math.floor(hash(i + 13) * pool.length)]!
+    flights.push({
+      // Each half leaves from its own side of the bar, so the two streams never cross.
+      fromX: src.left + src.width / 2 + side * hash(i + 17) * (src.width / 2 - 24),
+      fromY: src.top + src.height * (0.35 + hash(i + 19) * 0.3),
+      toX: x + nx * out + (hash(i + 21) - 0.5) * 8,
+      toY: y + ny * out + (hash(i + 23) - 0.5) * 8,
+      glyphFrom: CODE_GLYPHS[Math.floor(hash(i + 29) * CODE_GLYPHS.length)]!,
+      glyphTo: GLYPH_INDEX.get(ch) ?? 0,
+      seed,
+      delay: Math.max(0, 0.04 + round * 0.42 + (hash(i + 31) - 0.5) * 0.05),
+      alpha: 0,
+      tone: isArabicDigit(ch) ? 0 : CODE_GLYPHS.includes(GLYPH_INDEX.get(ch) ?? -1) ? 1 : 2,
+    })
   }
   return flights
 }

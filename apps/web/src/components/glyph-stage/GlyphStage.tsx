@@ -36,7 +36,7 @@ export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
     let cleanup: (() => void) | null = null
 
     const start = async () => {
-      const [{ createEngine }, { heroToManifesto, capabilitiesToStory, storyToWorks }, gsapModule, stModule] = await Promise.all([
+      const [{ createEngine }, { heroToManifesto, capabilitiesToStory, storyToWorks, intoContact }, gsapModule, stModule] = await Promise.all([
         import('./engine'),
         import('./moments'),
         import('gsap'),
@@ -63,6 +63,7 @@ export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
       // The frame grid and the drum's columns are too fine for a phone's symbol budget.
       const t3 = mobile ? null : capabilitiesToStory(ctx)
       const t4 = mobile ? null : storyToWorks(ctx)
+      const t8 = intoContact(ctx)
 
       const onResize = () => engine.resize()
       window.addEventListener('resize', onResize)
@@ -70,13 +71,14 @@ export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
       themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
       if (new URLSearchParams(window.location.search).get('stage') === 'debug') {
-        ;(window as unknown as { __nousStage?: unknown }).__nousStage = { t1, t3, t4, capacity: tier.capacity }
+        ;(window as unknown as { __nousStage?: unknown }).__nousStage = { t1, t3, t4, t8, capacity: tier.capacity }
       }
 
       cleanup = () => {
         t1.dispose()
         t3?.dispose()
         t4?.dispose()
+        t8.dispose()
         window.removeEventListener('resize', onResize)
         themeWatch.disconnect()
         engine.dispose()
