@@ -2,7 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
-import { heroToWords, barToDrum, chipsToFrame, frameToBar } from './formations'
+import { heroToWords, barToFrame, frameToBar, frameToDrum } from './formations'
 
 export interface MomentContext {
   engine: GlyphEngine
@@ -113,14 +113,14 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
 }
 
 /**
- * T4, into Works. The symbols pour out of the floating bar and stack into
- * columns on the strips of the Works drum that face the visitor; each
- * strip's picture draws in from the top as its column lands. Scrolling back
- * pours them into the bar again. The drum holds still while this runs. Desktop only: phones keep the
+ * T4, Story to Works. The code T3 built the story frame from lifts off it
+ * again and stacks into columns on the strips of the Works drum that face
+ * the visitor; each strip's picture draws in from the top as its column
+ * lands. Scrolling back returns it to the frame. The drum holds still while this runs. Desktop only: phones keep the
  * CSS rise (Works.tsx), and so does any page where this never starts.
  */
 export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
-  const from = document.querySelector<HTMLElement>('.n-cmd')
+  const from = document.getElementById('story-stage')
   const works = document.getElementById('works')
   const stage = works?.querySelector<HTMLElement>('.n-cyl__stage')
   if (!from || !works || !stage || !glyphRegistry.drum) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
@@ -155,9 +155,9 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
       return
     }
     if (!landAt || owner !== me) {
-      const set = barToDrum(engine.capacity, rtl, from, stripStart, span)
+      const set = frameToDrum(engine.capacity, rtl, from, stripStart, span)
       if (!set) { glyphRegistry.drum?.setReveal(null); return }
-      engine.load(set.flights, { fontPx: 14, span, depth: 220, swing: 30, fromFixed: true })
+      engine.load(set.flights, { fontPx: 14, span, depth: 240, swing: 36 })
       landAt = set.landAt
       owner = me
     }
@@ -196,18 +196,18 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
 }
 
 /**
- * T3, Capabilities to Story, in two scrubbed legs on the story frame.
- * Build: the symbols leave the services' outcome chips and settle into a
- * grid of code over the frame, which draws in behind them from the top.
- * Return: as the story scrolls on, the code lifts off the frame and gathers
- * into the floating bar, ending where T4 pours it out again. Desktop only.
+ * T3, into Story. Build: the symbols pour out of the floating bar and
+ * settle into a grid of code over the story frame, which draws in behind
+ * them from the top. T4 then carries that code on from the frame to the
+ * Works drum. Only when no drum follows (no projects) does a second leg lift
+ * the code off the frame and gather it back into the bar. Desktop only.
  */
 export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
   const frame = document.getElementById('story-stage')
   const bar = document.querySelector<HTMLElement>('.n-cmd')
-  const chips = Array.from(document.querySelectorAll<HTMLElement>('#capabilities .n-chip'))
-  const drumStage = document.querySelector<HTMLElement>('#works .n-cyl__stage')
-  if (!frame || !bar || !chips.length) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
+  // Where the drum follows, T4 takes the code on from the frame; otherwise it goes back to the bar.
+  const handOn = !!document.querySelector('#works .n-cyl__stage') && !!glyphRegistry.drum
+  if (!frame || !bar) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
 
   const span = 0.42
   const rowStart = (v: number) => 0.04 + v * 0.42
@@ -236,9 +236,8 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
       return
     }
     if (!buildLoaded || owner !== meBuild) {
-      const flights = chipsToFrame(engine.capacity, chips, frame, rowStart)
-      if (!flights) { frame.style.removeProperty('--reveal'); return }
-      engine.load(flights, { fontPx: 14, span, depth: 240, swing: 40 })
+      const flights = barToFrame(engine.capacity, bar, frame, rowStart)
+      engine.load(flights, { fontPx: 14, span, depth: 240, swing: 40, fromFixed: true })
       buildLoaded = true
       owner = meBuild
     }
@@ -277,15 +276,14 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
       onRefresh: () => { buildLoaded = false },
     },
   })
-  const tBack = gsap.to(back, {
+  const tBack = handOn ? null : gsap.to(back, {
     mix: 1,
     ease: 'none',
     onUpdate: drawBack,
     scrollTrigger: {
       trigger: frame,
-      start: 'bottom 98%',
-      // Ends where T4 begins, so the bar hands the same code straight on.
-      ...(drumStage ? { endTrigger: drumStage, end: 'top 92%' } : { end: 'bottom 20%' }),
+      start: 'bottom 85%',
+      end: 'bottom 30%',
       scrub: 0.6,
       invalidateOnRefresh: true,
       onRefresh: () => { backLoaded = false },
@@ -295,7 +293,7 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
 
   return {
     dispose: () => {
-      for (const t of [tBuild, tBack]) { t.scrollTrigger?.kill(); t.kill() }
+      for (const t of [tBuild, tBack]) { t?.scrollTrigger?.kill(); t?.kill() }
       frame.style.removeProperty('--reveal')
       delete frame.dataset['stage']
       if (visible && (owner === meBuild || owner === meBack)) { engine.clear(); show(false) }
@@ -303,7 +301,7 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
     /** Debug: 0..1 builds the frame, 1..2 carries the code back to the bar. */
     setMix: (v: number) => {
       tBuild.scrollTrigger?.disable(false)
-      tBack.scrollTrigger?.disable(false)
+      tBack?.scrollTrigger?.disable(false)
       build.mix = Math.min(1, Math.max(0, v))
       back.mix = Math.min(1, Math.max(0, v - 1))
       if (v <= 1) drawBuild()

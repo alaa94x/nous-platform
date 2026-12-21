@@ -64,19 +64,17 @@ export function heroToWords(capacity: number, rtl: boolean, words: HTMLElement[]
 }
 
 /**
- * Floating bar to Works (T4). The symbols pour out from under the floating
- * bar (fixed on screen, so the start points are viewport coordinates) and
- * stack into vertical columns on every strip of the Works drum that faces
- * the visitor, at the drum's real angles. Strips fill from the edges in
- * toward the front one; `stripStart(k)` is when the k-th facing strip's
- * symbols set off. Scrolling back pours them into the bar again. Returns, for
- * each drum strip, the progress at which its symbols have landed (null for
- * strips turned away).
+ * Story to Works (T4). The code that built the story frame lifts off it
+ * again and stacks into vertical columns on every strip of the Works drum
+ * that faces the visitor, at the drum's real angles. Strips fill from the
+ * edges in toward the front one; `stripStart(k)` is when the k-th facing
+ * strip's symbols set off. Returns, for each drum strip, the progress at
+ * which its symbols have landed (null for strips turned away).
  */
-export function barToDrum(
+export function frameToDrum(
   capacity: number,
   rtl: boolean,
-  bar: HTMLElement,
+  frame: HTMLElement,
   stripStart: (k: number, n: number) => number,
   span: number,
 ) {
@@ -89,7 +87,7 @@ export function barToDrum(
     .sort((a, b) => Math.abs(b.angle) - Math.abs(a.angle) || (rtl ? b.x - a.x : a.x - b.x))
   if (!facing.length) return null
 
-  const src = bar.getBoundingClientRect()
+  const src = pageBox(frame)
   const area = facing.reduce((sum, s) => sum + s.w * s.h, 0) || 1
   const count = Math.min(capacity, 900)
   const flights: Flight[] = []
@@ -102,14 +100,15 @@ export function barToDrum(
     const rows = Math.ceil(m / cols)
     const start = stripStart(k, facing.length)
     landAt[s.i] = start + span
-    // Each strip draws from the part of the bar above it, so the streams fall straight-ish.
-    const mid = Math.min(Math.max(s.x + s.w / 2, src.left + 20), src.right - 20)
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols && slot < capacity; c++, slot++) {
         const seed = hash(slot + 3)
+        // Leave from the frame in the same left-to-right order the strips fill.
+        const u = (c + k * cols + hash(slot + 11) * 0.8) / (cols * facing.length)
+        const v = (r + hash(slot + 17)) / rows
         flights.push({
-          fromX: mid + (hash(slot + 11) - 0.5) * Math.min(120, src.width * 0.3),
-          fromY: src.top + src.height * (0.3 + hash(slot + 17) * 0.4),
+          fromX: src.x + (rtl ? 1 - u : u) * src.w,
+          fromY: src.y + v * src.h,
           toX: s.x + ((c + 0.5) / cols) * s.w,
           toY: s.y + ((r + 0.5) / rows) * s.h,
           glyphFrom: CODE_GLYPHS[Math.floor(hash(slot + 23) * CODE_GLYPHS.length)]!,
@@ -117,7 +116,7 @@ export function barToDrum(
           seed,
           // Top of each column first, so the picture draws in the same way.
           delay: Math.max(0, start + (r / rows) * 0.08 + (hash(slot + 31) - 0.5) * 0.04),
-          // Hidden while waiting under the bar; they show as they leave it.
+          // Inside the frame's picture until they lift off it.
           alpha: 0,
           tone: 1,
         })
@@ -134,14 +133,15 @@ const gridFor = (count: number, w: number, h: number) => {
 }
 
 /**
- * Capabilities to Story (T3a). The symbols leave the outcome chips of the
- * services and settle into a grid of code over the story frame, top rows
- * first, so the frame's picture can draw in behind them in the same order.
- * `rowStart(v)` is when a row at height v (0 top, 1 bottom) sets off.
+ * Floating bar to Story (T3a). The symbols pour out from under the floating
+ * bar (fixed, so the start points are viewport coordinates) and settle into
+ * a grid of code over the story frame, top rows first, so the frame's picture
+ * can draw in behind them in the same order. Each column leaves from the part
+ * of the bar above it. `rowStart(v)` is when a row at height v (0 top, 1
+ * bottom) sets off.
  */
-export function chipsToFrame(capacity: number, chips: HTMLElement[], frame: HTMLElement, rowStart: (v: number) => number) {
-  const sources = chips.map(pageBox).filter(b => b.w > 0)
-  if (!sources.length) return null
+export function barToFrame(capacity: number, bar: HTMLElement, frame: HTMLElement, rowStart: (v: number) => number) {
+  const src = bar.getBoundingClientRect()
   const dst = pageBox(frame)
   const { cols, rows } = gridFor(Math.min(capacity, 900), dst.w, dst.h)
   const flights: Flight[] = []
@@ -149,17 +149,17 @@ export function chipsToFrame(capacity: number, chips: HTMLElement[], frame: HTML
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols && slot < capacity; c++, slot++) {
       const seed = hash(slot + 5)
-      const chip = sources[Math.floor(hash(slot + 19) * sources.length)]!
+      const u = (c + 0.5) / cols
       flights.push({
-        fromX: chip.x + hash(slot + 7) * chip.w,
-        fromY: chip.y + hash(slot + 13) * chip.h,
-        toX: dst.x + ((c + 0.5) / cols) * dst.w,
+        fromX: src.left + 24 + u * (src.width - 48) + (hash(slot + 7) - 0.5) * 16,
+        fromY: src.top + src.height * (0.35 + hash(slot + 13) * 0.3),
+        toX: dst.x + u * dst.w,
         toY: dst.y + ((r + 0.5) / rows) * dst.h,
         glyphFrom: CODE_GLYPHS[Math.floor(hash(slot + 23) * CODE_GLYPHS.length)]!,
         glyphTo: CODE_GLYPHS[Math.floor(seed * CODE_GLYPHS.length)]!,
         seed,
         delay: Math.max(0, rowStart(r / rows) + (hash(slot + 31) - 0.5) * 0.05),
-        // Hidden inside the chips; they show as they leave.
+        // Hidden while waiting under the bar; they show as they leave it.
         alpha: 0,
         tone: 1,
       })
@@ -171,7 +171,8 @@ export function chipsToFrame(capacity: number, chips: HTMLElement[], frame: HTML
 /**
  * Story to the floating bar (T3b). The code lifts off the story frame and
  * gathers back into the floating bar (fixed, so the end points are viewport
- * coordinates), top rows first. T4 then pours it out of the bar again.
+ * coordinates), top rows first. Used only when no Works drum follows to take
+ * the code on.
  */
 export function frameToBar(capacity: number, frame: HTMLElement, bar: HTMLElement) {
   const src = pageBox(frame)
