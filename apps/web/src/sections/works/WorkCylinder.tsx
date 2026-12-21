@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { ViewTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react'
 import { useReducedMotion } from 'motion/react'
 import { glyphRegistry } from '@/components/glyph-stage/registry'
+import { MORPH_CLASS, projectMorph, workSlugOf } from '@/lib/morph'
 
 export interface CylinderItem {
   id: string
@@ -54,6 +55,8 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
   const stripRefs = useRef<(HTMLDivElement | null)[]>([])
   const railRef = useRef<HTMLDivElement>(null)
   const [front, setFront] = useState(0)
+  // The strip facing the visitor: the one that grows into the case study when opened.
+  const [frontSlot, setFrontSlot] = useState(0)
 
   const slots = useMemo(() => {
     if (!items.length) return []
@@ -126,6 +129,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       if (slot !== lastFront) {
         lastFront = slot
         setFront(slots[slot])
+        setFrontSlot(slot)
       }
     }
 
@@ -322,9 +326,11 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
         <div className="n-cyl__drum">
           {slots.map((itemIndex, slot) => {
             const item = items[itemIndex]
+            // The project repeats round the drum; only its front strip carries the shared name.
+            const slug = slot === frontSlot && item.internal ? workSlugOf(item.href) : null
             return (
+              <ViewTransition key={slot} name={slug ? projectMorph(slug) : undefined} share={MORPH_CLASS} default="none">
               <div
-                key={slot}
                 ref={(el) => { stripRefs.current[slot] = el }}
                 className="n-cyl__strip"
                 aria-hidden="true"
@@ -340,6 +346,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
                 </span>
                 <span className="n-cyl__shade" />
               </div>
+              </ViewTransition>
             )
           })}
         </div>

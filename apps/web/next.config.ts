@@ -14,8 +14,11 @@ const nextConfig: NextConfig = {
   // English and Arabic each have their own root layout (app/(en), app/(ar))
   // so the server HTML carries the right lang/dir; unmatched URLs then need
   // app/global-not-found.tsx.
+  // viewTransition: page changes run inside React <ViewTransition> boundaries,
+  // so a project picture grows into the case study it opens (lib/morph.ts).
   experimental: {
     globalNotFound: true,
+    viewTransition: true,
   },
 
   // Localhost covers automated QA; the optional LAN host enables phone testing.

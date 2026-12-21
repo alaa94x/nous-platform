@@ -833,3 +833,34 @@ button { font-family: inherit; background: none; border: none; }
   from { opacity: 1; transform: none; }
   to { opacity: .3; transform: perspective(1400px) rotateX(8deg) scale(.9); }
 }
+
+/* ── Page transitions (View Transitions) ─────────────────────
+   Pages change inside React <ViewTransition> boundaries (lib/morph.ts).
+   Named pairs morph: a project picture into its case-study hero, the next
+   project's card into the next hero, the contact panel into the brief.
+   Everything else cross-fades, the new page rising a little. Reduced motion
+   and the admin's "off" motion mode change pages instantly. */
+::view-transition-group(.n-morph) {
+  animation-duration: .72s;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(.n-morph),
+::view-transition-new(.n-morph) {
+  animation-duration: .72s;
+  animation-timing-function: var(--ease-drawer);
+  /* Both pictures cover the box, so the morph never squashes them. */
+  height: 100%;
+  object-fit: cover;
+}
+::view-transition-old(root) { animation: n-page-out .24s var(--ease-out) both; }
+::view-transition-new(root) { animation: n-page-in .42s var(--ease-out) .12s both; }
+@keyframes n-page-out { to { opacity: 0; } }
+@keyframes n-page-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+html:has(.n-page[data-motion="off"])::view-transition-group(*),
+html:has(.n-page[data-motion="off"])::view-transition-old(*),
+html:has(.n-page[data-motion="off"])::view-transition-new(*) { animation: none !important; }

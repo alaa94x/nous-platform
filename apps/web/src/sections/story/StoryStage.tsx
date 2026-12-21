@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { ViewTransition, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react/dist/ssr'
+import { MORPH_CLASS, projectMorph } from '@/lib/morph'
 
 export interface StoryChapter {
   /** past: a project delivered from Amman. now: Doha, the story's ending. */
@@ -156,14 +157,17 @@ export default function StoryStage({ chapters, labels, rtl, prefix }: {
             <motion.div key={chapter.name} className="n-pix__layer" {...layer}>
               <Link href={href(chapter) ?? '#'} className="n-pix__open" aria-label={`${labels.cta}: ${chapter.name}`}>
                 {chapter.image && (
-                  <Image
-                    src={chapter.image}
-                    alt={chapter.imageAlt ?? ''}
-                    fill
-                    sizes="(max-width: 860px) 100vw, 58vw"
-                    priority={active === 0}
-                    className="n-pix__img"
-                  />
+                  // The shown chapter's picture grows into its case study's hero.
+                  <ViewTransition name={chapter.slug ? projectMorph(chapter.slug) : undefined} share={MORPH_CLASS} default="none">
+                    <Image
+                      src={chapter.image}
+                      alt={chapter.imageAlt ?? ''}
+                      fill
+                      sizes="(max-width: 860px) 100vw, 58vw"
+                      priority={active === 0}
+                      className="n-pix__img"
+                    />
+                  </ViewTransition>
                 )}
                 <span className="n-pix__scrim" aria-hidden="true" />
                 <span className="n-pix__bar">

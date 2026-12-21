@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ViewTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft, ArrowRight, Brain, Browsers, Check, CheckCircle, CircleNotch, Clock, Cloud, DeviceMobile,
   PenNib, Question, ShoppingBagOpen, WarningCircle, WhatsappLogo,
 } from '@phosphor-icons/react'
 import { getAttribution, track } from '@/lib/analytics'
+import { CONTACT_MORPH, MORPH_CLASS } from '@/lib/morph'
 import { serviceSlug } from '@/lib/service-slugs'
 import type { Locale } from '@/i18n/config'
 import CountryPicker, { COUNTRY_CODES } from './CountryPicker'
@@ -381,11 +382,14 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           </div>
         </form>
 
+        {/* P2: the home page's contact panel lands here, its glyphs carried on by the brief's field. */}
+        <ViewTransition name={CONTACT_MORPH} share={MORPH_CLASS} default="none">
         <aside className="n-card n-brief" aria-label={copy.summary}>
           <h2 className="n-h3">{copy.summary}</h2>
           <BriefSpec locale={locale} values={brief} done={doneCount} />
           <div className="n-brief__wa"><a href={waHref} target="_blank" rel="noopener noreferrer" className="n-wa"><WhatsappLogo size={18} aria-hidden="true" /><span>{copy.talkLead} <span className="n-wa__cta">{copy.talk}</span></span></a></div>
         </aside>
+        </ViewTransition>
       </div>
       <FormStyles />
     </section>

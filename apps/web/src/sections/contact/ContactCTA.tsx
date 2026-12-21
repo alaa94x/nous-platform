@@ -1,7 +1,9 @@
+import { ViewTransition } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, EnvelopeSimple, Phone, WhatsappLogo } from '@phosphor-icons/react/dist/ssr'
 import { getDictionary } from '@/i18n/dictionaries'
 import type { Locale } from '@/i18n/config'
+import { CONTACT_MORPH, MORPH_CLASS } from '@/lib/morph'
 
 interface ContactCTAProps {
   contactEmail?: string
@@ -25,6 +27,8 @@ export default function ContactCTA({ contactEmail = 'we@nous.qa', phone = '+9747
   return (
     <section id="contact" className="n-section n-cta" lang={locale} dir={dictionary.direction} aria-labelledby="contact-title">
       <div className="n-container">
+        {/* P2: the panel grows into the brief on the contact page. */}
+        <ViewTransition name={CONTACT_MORPH} share={MORPH_CLASS} default="none">
         <div className="n-cta__panel" data-reveal="copy">
           <h2 id="contact-title" className="n-h2">{title ?? `${dictionary.contact.titleTop} ${dictionary.contact.titleBottom}`}</h2>
           <p className="n-lead">{support ?? dictionary.contact.body}</p>
@@ -59,6 +63,7 @@ export default function ContactCTA({ contactEmail = 'we@nous.qa', phone = '+9747
           )}
           {responseNote && <p className="n-small">{responseNote}</p>}
         </div>
+        </ViewTransition>
       </div>
 
       <style>{`
