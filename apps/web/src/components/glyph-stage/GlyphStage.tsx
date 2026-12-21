@@ -23,6 +23,10 @@ const PHONE = { capacity: 450, dpr: 1.5 }
 export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
   const ref = useRef<HTMLCanvasElement>(null)
 
+  // The admin's motion mode also governs page transitions (globals.css). It stays on
+  // <html> after leaving the home page, so the next page changes honour it too.
+  useEffect(() => { document.documentElement.dataset['motion'] = mode }, [mode])
+
   useEffect(() => {
     const canvas = ref.current
     if (!canvas || mode !== 'standard') return

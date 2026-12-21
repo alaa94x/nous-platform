@@ -1,13 +1,14 @@
 'use client'
 
-import { ViewTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { ViewTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import Image from 'next/image'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react'
 import { useReducedMotion } from 'motion/react'
 import { glyphRegistry } from '@/components/glyph-stage/registry'
-import { MORPH_CLASS, projectMorph, workSlugOf } from '@/lib/morph'
+import { MORPH_CLASS, armMorph, morphStore, projectMorph, workSlugOf } from '@/lib/morph'
 
 export interface CylinderItem {
   id: string
@@ -57,6 +58,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
   const [front, setFront] = useState(0)
   // The strip facing the visitor: the one that grows into the case study when opened.
   const [frontSlot, setFrontSlot] = useState(0)
+  const morphSource = useSyncExternalStore(morphStore.subscribe, morphStore.get, morphStore.server)
 
   const slots = useMemo(() => {
     if (!items.length) return []
@@ -275,7 +277,8 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
 
   const open = (item: CylinderItem) => {
     if (!item.href) return
-    if (item.internal) router.push(item.href)
+    // The name has to be on the strip before the router takes the snapshot.
+    if (item.internal) { flushSync(() => armMorph('drum')); router.push(item.href) }
     else window.open(item.href, '_blank', 'noopener,noreferrer')
   }
 
@@ -327,7 +330,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
           {slots.map((itemIndex, slot) => {
             const item = items[itemIndex]
             // The project repeats round the drum; only its front strip carries the shared name.
-            const slug = slot === frontSlot && item.internal ? workSlugOf(item.href) : null
+            const slug = slot === frontSlot && item.internal && morphSource === 'drum' ? workSlugOf(item.href) : null
             return (
               <ViewTransition key={slot} name={slug ? projectMorph(slug) : undefined} share={MORPH_CLASS} default="none">
               <div
@@ -382,7 +385,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
             <div className="n-chips">{current.tags.slice(0, 3).map((tag) => <span className="n-chip" key={tag}>{tag}</span>)}</div>
           )}
           {current.href && (current.internal ? (
-            <Link href={current.href} className="n-link">
+            <Link href={current.href} className="n-link" onPointerDown={() => armMorph('drum')} onFocus={() => armMorph('drum')}>
               {labels.caseStudy}<LinkArrow size={16} weight="regular" aria-hidden="true" />
             </Link>
           ) : (

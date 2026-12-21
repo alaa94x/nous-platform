@@ -861,6 +861,7 @@ button { font-family: inherit; background: none; border: none; }
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
-html:has(.n-page[data-motion="off"])::view-transition-group(*),
-html:has(.n-page[data-motion="off"])::view-transition-old(*),
-html:has(.n-page[data-motion="off"])::view-transition-new(*) { animation: none !important; }
+/* Set on <html> by the home page (GlyphStage) and kept across client navigation. */
+html[data-motion="off"]::view-transition-group(*),
+html[data-motion="off"]::view-transition-old(*),
+html[data-motion="off"]::view-transition-new(*) { animation: none !important; }

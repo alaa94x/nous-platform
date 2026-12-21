@@ -1,12 +1,12 @@
 'use client'
 
-import { ViewTransition, useEffect, useRef, useState } from 'react'
+import { ViewTransition, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react/dist/ssr'
-import { MORPH_CLASS, projectMorph } from '@/lib/morph'
+import { MORPH_CLASS, armMorph, morphStore, projectMorph } from '@/lib/morph'
 
 export interface StoryChapter {
   /** past: a project delivered from Amman. now: Doha, the story's ending. */
@@ -47,6 +47,7 @@ export default function StoryStage({ chapters, labels, rtl, prefix }: {
   prefix: string
 }) {
   const [active, setActive] = useState(0)
+  const morphSource = useSyncExternalStore(morphStore.subscribe, morphStore.get, morphStore.server)
   const reduce = useReducedMotion()
   const router = useRouter()
   const rows = useRef<Array<HTMLButtonElement | null>>([])
@@ -155,10 +156,10 @@ export default function StoryStage({ chapters, labels, rtl, prefix }: {
             </motion.div>
           ) : (
             <motion.div key={chapter.name} className="n-pix__layer" {...layer}>
-              <Link href={href(chapter) ?? '#'} className="n-pix__open" aria-label={`${labels.cta}: ${chapter.name}`}>
+              <Link href={href(chapter) ?? '#'} className="n-pix__open" onPointerDown={() => armMorph('story')} onFocus={() => armMorph('story')} aria-label={`${labels.cta}: ${chapter.name}`}>
                 {chapter.image && (
                   // The shown chapter's picture grows into its case study's hero.
-                  <ViewTransition name={chapter.slug ? projectMorph(chapter.slug) : undefined} share={MORPH_CLASS} default="none">
+                  <ViewTransition name={chapter.slug && morphSource === 'story' ? projectMorph(chapter.slug) : undefined} share={MORPH_CLASS} default="none">
                     <Image
                       src={chapter.image}
                       alt={chapter.imageAlt ?? ''}
