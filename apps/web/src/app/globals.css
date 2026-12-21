@@ -795,3 +795,41 @@ button { font-family: inherit; background: none; border: none; }
   visibility: hidden;
 }
 .n-stage[data-on] { visibility: visible; }
+
+/* ── Section transitions (CSS) ─────────────────────────────
+   Two scroll-driven moves for the quieter home boundaries, used where the
+   glyph stage does not run (docs: components/glyph-stage).
+   [data-arrive="depth"]  rises out of depth as it enters the viewport.
+                          --arrive-i staggers siblings that enter together.
+   [data-depart="fold"]   a section whose .n-container tilts back, shrinks and
+                          dims as it leaves, while the next one rises over it.
+   Transform and opacity only, no layout change. Browsers without scroll-driven
+   animations, reduced motion and the admin's "off" motion mode keep the
+   page still. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .n-page:not([data-motion="off"]) [data-arrive="depth"] {
+      animation: n-arrive-depth linear both;
+      animation-timeline: view();
+      animation-range:
+        entry calc(var(--arrive-i, 0) * 7%)
+        entry calc(85% + var(--arrive-i, 0) * 7%);
+      transform-origin: 50% 0%;
+    }
+    .n-page:not([data-motion="off"]) [data-depart="fold"] { view-timeline: --n-depart block; }
+    .n-page:not([data-motion="off"]) [data-depart="fold"] > .n-container {
+      animation: n-depart-fold linear both;
+      animation-timeline: --n-depart;
+      animation-range: exit 15% exit 100%;
+      transform-origin: 50% 100%;
+    }
+  }
+}
+@keyframes n-arrive-depth {
+  from { opacity: 0; transform: perspective(1200px) translate3d(0, 56px, -160px) rotateX(14deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes n-depart-fold {
+  from { opacity: 1; transform: none; }
+  to { opacity: .3; transform: perspective(1400px) rotateX(8deg) scale(.9); }
+}

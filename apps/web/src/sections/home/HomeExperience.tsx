@@ -88,7 +88,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
   }
 
   return (
-    <div className="n-page" lang={locale} dir={dictionary.direction}>
+    <div className="n-page" lang={locale} dir={dictionary.direction} data-motion={motionMode}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
       <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />

@@ -35,7 +35,7 @@ export default function HowWeWork({ locale = 'en', title, subtitle, engagementTi
     <section id="how-we-work" className="n-section n-process" data-still={still || undefined} lang={locale} dir={dictionary.direction} aria-labelledby="process-title">
       <div className="n-container">
         <header className="n-head" data-reveal="copy">
-          <h2 id="process-title" className="n-h2">{title ?? dictionary.process.title}</h2>
+          <h2 id="process-title" className="n-h2" data-arrive="depth">{title ?? dictionary.process.title}</h2>
           <p className="n-lead">{subtitle ?? dictionary.process.subtitle}</p>
         </header>
 

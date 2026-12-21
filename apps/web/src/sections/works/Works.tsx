@@ -43,7 +43,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
   })
 
   return (
-    <section id="works" className="n-section" lang={locale} dir={dictionary.direction} aria-labelledby="works-title">
+    <section id="works" className="n-section" data-depart="fold" lang={locale} dir={dictionary.direction} aria-labelledby="works-title">
       <div className="n-container">
         <header className="n-head" data-reveal="copy">
           <h2 id="works-title" className="n-h2">{title ?? dictionary.works.title}</h2>
