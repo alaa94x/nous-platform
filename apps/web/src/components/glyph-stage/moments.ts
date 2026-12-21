@@ -64,7 +64,8 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
     if (m <= 0 || m >= 1) {
       // At rest: the hero (or the words) hold the symbols, and the next lift-off takes a fresh snapshot.
       if (m <= 0) loaded = false
-      if (visible) { engine.clear(); show(false); visible = false }
+      // Only the moment that owns the engine may hide it: another may already be drawing.
+      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
       return
     }
     if (!loaded || owner !== me) {
@@ -74,7 +75,8 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
       loaded = true
       owner = me
     }
-    if (!visible) { show(true); visible = true }
+    show(true)
+    visible = true
     engine.render(m, fadeIn)
   }
 
@@ -149,7 +151,7 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
     if (m <= 0 || m >= 1) {
       if (m <= 0) landAt = null
       reveal(m)
-      if (visible) { engine.clear(); show(false); visible = false }
+      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
       return
     }
     if (!landAt || owner !== me) {
@@ -160,7 +162,8 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
       owner = me
     }
     reveal(m)
-    if (!visible) { show(true); visible = true }
+    show(true)
+    visible = true
     engine.render(m, smooth(0, 0.05, m))
   }
 
@@ -186,7 +189,7 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
       glyphRegistry.drum?.hold(false)
       glyphRegistry.drum?.setReveal(null)
       delete works.dataset['stage']
-      if (visible) { engine.clear(); show(false) }
+      if (visible && owner === me) { engine.clear(); show(false) }
     },
     setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
   }
