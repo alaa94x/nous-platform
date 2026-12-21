@@ -116,9 +116,9 @@ export default function Capabilities({ services, locale = 'en', title, subtitle 
                 style={{ '--reveal-delay': `${index * 50}ms` } as React.CSSProperties}
               >
                 {slug ? (
-                  <Link href={`${prefix}/services/${slug}`} className="n-svc__row">{content}</Link>
+                  <Link href={`${prefix}/services/${slug}`} className="n-svc__row" data-arrive="depth">{content}</Link>
                 ) : (
-                  <div className="n-svc__row">{content}</div>
+                  <div className="n-svc__row" data-arrive="depth">{content}</div>
                 )}
               </li>
             )

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react'
 import { useReducedMotion } from 'motion/react'
+import { glyphRegistry } from '@/components/glyph-stage/registry'
 
 export interface CylinderItem {
   id: string
@@ -77,6 +78,8 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     let openWidth = 0
     let visible = false
     let hovered = false
+    // The glyph stage holds the drum still while symbols fly into its strips.
+    let held = false
     let lastTouch = -IDLE_MS
     let lastAuto = performance.now()
     let lastFront = -1
@@ -129,7 +132,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (autoSpin && !reduceMotion && !hovered && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
+      if (autoSpin && !reduceMotion && !hovered && !held && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
         lastAuto = now
         target -= side * stepDeg
       }
@@ -203,6 +206,28 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       },
     }
 
+    glyphRegistry.drum = {
+      strips: () => {
+        const out = []
+        for (let i = 0; i < count; i++) {
+          const el = stripRefs.current[i]
+          if (!el) continue
+          const r = el.getBoundingClientRect()
+          out.push({ x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height, angle: angleOf(i) })
+        }
+        return out
+      },
+      hold: (on) => { held = on },
+      setReveal: (reveal) => {
+        for (let i = 0; i < count; i++) {
+          const el = stripRefs.current[i]
+          if (!el) continue
+          if (reveal) el.style.setProperty('--reveal', reveal(i).toFixed(3))
+          else el.style.removeProperty('--reveal')
+        }
+      },
+    }
+
     const onEnter = () => { hovered = true }
     const onLeave = () => { hovered = false }
     const resize = new ResizeObserver(() => {
@@ -230,6 +255,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     }
 
     return () => {
+      glyphRegistry.drum = null
       cancelAnimationFrame(frame)
       resize.disconnect()
       seen.disconnect()
@@ -286,6 +312,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       <div
         ref={stageRef}
         className="n-cyl__stage"
+        data-arrive="depth"
         role="group"
         aria-roledescription="carousel"
         aria-label={labels.region}

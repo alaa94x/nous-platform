@@ -43,7 +43,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
   })
 
   return (
-    <section id="works" className="n-section" lang={locale} dir={dictionary.direction} aria-labelledby="works-title">
+    <section id="works" className="n-section" data-depart="fold" lang={locale} dir={dictionary.direction} aria-labelledby="works-title">
       <div className="n-container">
         <header className="n-head" data-reveal="copy">
           <h2 id="works-title" className="n-h2">{title ?? dictionary.works.title}</h2>
@@ -98,6 +98,10 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
           -webkit-tap-highlight-color: transparent;
         }
         .n-cyl__img { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--open); transform: translateX(-50%); }
+        /* The glyph stage draws each picture in from the top once its symbols land (--reveal 0..1). */
+        .n-cyl__img { clip-path: inset(0 0 calc((1 - var(--reveal, 1)) * 100%) 0); }
+        /* Where the glyph stage carries T4 the drum does not also rise; everywhere else (phones, calm mode) it does. */
+        #works[data-stage] .n-cyl__stage { animation: none; }
         .n-cyl__strip img { pointer-events: none; }
         .n-cyl__shade {
           position: absolute;

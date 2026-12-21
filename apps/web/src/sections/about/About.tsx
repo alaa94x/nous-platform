@@ -116,6 +116,18 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
           to { opacity: 1; transform: none; }
         }
         @keyframes n-mf-ink { from { color: var(--n-ink); } to { color: var(--n-mark); } }
+        /* With the glyph stage running, the words light up as al-Khwarizmi's
+           symbols land on them: the stage sets --lit (0..1) per word and
+           data-marked once the line is complete. */
+        .n-mf[data-stage] .n-mf__w {
+          animation: none !important;
+          filter: none !important;
+          opacity: calc(.16 + .84 * var(--lit, 0)) !important;
+          transform: translateY(calc((1 - var(--lit, 0)) * .3em)) !important;
+          transition: opacity .25s linear, transform .45s var(--ease-out) !important;
+        }
+        .n-mf[data-stage] .n-mf__mark { animation: none !important; color: var(--n-ink); transition: color .9s var(--ease-out) !important; }
+        .n-mf[data-stage][data-marked] .n-mf__mark { color: var(--n-mark); }
         .n-about[data-still] .n-mf__mark { color: var(--n-mark) !important; }
         .n-about[data-still] .n-mf__w, .n-about[data-still] .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
         @media (prefers-reduced-motion: reduce) {

@@ -74,6 +74,9 @@ export default function ContactCTA({ contactEmail = 'we@nous.qa', phone = '+9747
             radial-gradient(ellipse 60% 80% at 50% 0%, color-mix(in srgb, var(--n-card) 70%, transparent), transparent 70%),
             var(--n-tint);
         }
+        /* The glyph stage's field settles into the panel's edge (T8). */
+        .n-cta__panel { transition: box-shadow .6s var(--ease-out); }
+        .n-cta__panel[data-settled] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--n-mark) 55%, transparent); }
         .n-cta__panel .n-h2 { max-width: 16ch; }
         .n-cta__panel .n-lead { margin-inline: auto; }
         .n-cta__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
