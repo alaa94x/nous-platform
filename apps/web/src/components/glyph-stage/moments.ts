@@ -2,7 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
-import { heroToWords, storyToDrum } from './formations'
+import { heroToWords, barToDrum } from './formations'
 
 export interface MomentContext {
   engine: GlyphEngine
@@ -113,14 +113,14 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
 }
 
 /**
- * T4, Story to Works. The symbols rise over the story frame as a grid of
- * code, then stack into columns on the strips of the Works drum that face
- * the visitor; each strip's picture draws in from the top as its column
- * lands. The drum holds still while this runs. Desktop only: phones keep the
+ * T4, into Works. The symbols pour out of the floating bar and stack into
+ * columns on the strips of the Works drum that face the visitor; each
+ * strip's picture draws in from the top as its column lands. Scrolling back
+ * pours them into the bar again. The drum holds still while this runs. Desktop only: phones keep the
  * CSS rise (Works.tsx), and so does any page where this never starts.
  */
 export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
-  const from = document.getElementById('story-stage')
+  const from = document.querySelector<HTMLElement>('.n-cmd')
   const works = document.getElementById('works')
   const stage = works?.querySelector<HTMLElement>('.n-cyl__stage')
   if (!from || !works || !stage || !glyphRegistry.drum) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
@@ -155,9 +155,9 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
       return
     }
     if (!landAt || owner !== me) {
-      const set = storyToDrum(engine.capacity, rtl, from, stripStart, span)
+      const set = barToDrum(engine.capacity, rtl, from, stripStart, span)
       if (!set) { glyphRegistry.drum?.setReveal(null); return }
-      engine.load(set.flights, { fontPx: 14, span, depth: 260, swing: 40 })
+      engine.load(set.flights, { fontPx: 14, span, depth: 220, swing: 30, fromFixed: true })
       landAt = set.landAt
       owner = me
     }

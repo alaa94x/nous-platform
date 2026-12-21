@@ -38,6 +38,8 @@ export interface Look {
   /** How far toward the viewer the arc lifts, and how wide it swings (px). */
   depth: number
   swing: number
+  /** Start points are viewport coordinates (a fixed element, such as the floating bar), not page ones. */
+  fromFixed?: boolean
 }
 
 const PALETTE = {
@@ -87,6 +89,7 @@ export function createEngine(canvas: HTMLCanvasElement, capacity: number, maxDpr
     uFocal: { value: 900 },
     uDepth: { value: 380 },
     uSwing: { value: 90 },
+    uFromFixed: { value: 0 },
     uCols: { value: atlas.cols },
     uCount: { value: atlas.count },
     uAtlas: { value: texture },
@@ -151,6 +154,7 @@ export function createEngine(canvas: HTMLCanvasElement, capacity: number, maxDpr
     uniforms.uSpan.value = look.span
     uniforms.uDepth.value = look.depth
     uniforms.uSwing.value = look.swing
+    uniforms.uFromFixed.value = look.fromFixed ? 1 : 0
   }
   /** Draw one frame at this progress; `fadeIn` crossfades the 3D layer in over the 2D one. */
   const render = (mix: number, fadeIn: number) => {
