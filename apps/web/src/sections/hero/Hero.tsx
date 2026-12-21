@@ -291,7 +291,15 @@ export default function Hero({
           filter: url(#n-hero-pixel);
         }
         .n-hero__title > span { display: block; }
-        .n-hero[dir="rtl"] .n-hero__title { font-size: clamp(1.75rem, 3.5vw, 3rem); }
+        /* Arabic gets the same treatment: a geometric Kufi (Space Mono has no Arabic) under the same mosaic. */
+        .n-hero[dir="rtl"] .n-hero__title {
+          font-family: var(--font-kufi), var(--font-display-ar);
+          font-weight: 400;
+          font-size: clamp(1.6rem, 3.3vw, 2.8rem);
+          line-height: 1.45;
+          letter-spacing: 0;
+          filter: url(#n-hero-pixel);
+        }
         .n-hero__quiet { color: color-mix(in srgb, var(--n-ink) 55%, transparent); }
         .n-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 
@@ -316,7 +324,7 @@ export default function Hero({
 }
            .n-hero__copy { gap: 18px; }
           /* Smaller blocks at phone sizes, so the letters stay readable. */
-          .n-hero[dir="ltr"] .n-hero__title { filter: url(#n-hero-pixel-sm); }
+          .n-hero .n-hero__title, .n-hero[dir="rtl"] .n-hero__title { filter: url(#n-hero-pixel-sm); }
           /* Centred on the face, not the box: the turban's tail would pull him off centre. */
           .n-hero__portrait { inset-inline-start: 50%; top: 56px; width: var(--pw); height: auto; }
           .n-hero__glow--chest { opacity: .45; }

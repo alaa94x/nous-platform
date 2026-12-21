@@ -3,7 +3,7 @@
 // locale so the server HTML already carries the right lang and dir: search
 // engines read Arabic pages as Arabic without waiting for JavaScript.
 import type { ReactNode } from 'react'
-import { Alexandria, IBM_Plex_Sans_Arabic, Instrument_Sans, Space_Mono } from 'next/font/google'
+import { Alexandria, IBM_Plex_Sans_Arabic, Instrument_Sans, Noto_Kufi_Arabic, Space_Mono } from 'next/font/google'
 import AnalyticsInit from '@/components/analytics/AnalyticsInit'
 import WebVitals from '@/components/WebVitals'
 import { ORG_ID, SITE_URL } from '@/lib/seo'
@@ -28,6 +28,14 @@ const alexandria = Alexandria({
   subsets: ['arabic', 'latin'],
   variable: '--font-alexandria',
   display: 'swap',
+})
+
+// Geometric Kufi: the Arabic counterpart of Space Mono, for the hero headline.
+const kufi = Noto_Kufi_Arabic({
+  subsets: ['arabic'],
+  variable: '--font-kufi',
+  display: 'swap',
+  weight: ['400'],
 })
 
 // Highly readable Arabic body face; Alexandria carries the display voice.
@@ -142,7 +150,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
       data-theme="dark"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${instrumentSans.variable} ${alexandria.variable} ${spaceMono.variable} ${ibmPlexArabic.variable}`}
+      className={`${instrumentSans.variable} ${alexandria.variable} ${spaceMono.variable} ${ibmPlexArabic.variable} ${kufi.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
