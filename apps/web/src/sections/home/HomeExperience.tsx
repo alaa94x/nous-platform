@@ -15,6 +15,7 @@ import { getDictionary } from '@/i18n/dictionaries'
 import type { Locale } from '@/i18n/config'
 import type { HomePageData } from '@/lib/home-data'
 import MotionObserver from '@/components/motion/MotionObserver'
+import GlyphStage from '@/components/glyph-stage/GlyphStage'
 import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 
 interface HomeExperienceProps {
@@ -90,6 +91,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
     <div className="n-page" lang={locale} dir={dictionary.direction}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
+      <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />
       {shown('faq') && (
         <script
           type="application/ld+json"

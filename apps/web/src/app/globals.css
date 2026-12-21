@@ -779,3 +779,19 @@ button { font-family: inherit; background: none; border: none; }
   transform: scale(1) translateX(0) !important;
   animation: dot-ping 1.2s ease-in-out 0.3s 3 !important;
 }
+
+/* ── Glyph stage ───────────────────────────────────────────
+   The fixed WebGL canvas that carries al-Khwarizmi's symbols between home
+   sections (components/glyph-stage). Layer scale: sections 0-3, glyph stage
+   60, command bar 300, skip link 9999. It sits over the sections so a symbol
+   can leave the hero exactly where it was drawn; it never takes a pointer. */
+:root { --z-stage: 60; }
+.n-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-stage);
+  pointer-events: none;
+  visibility: hidden;
+}
+.n-stage[data-on] { visibility: visible; }

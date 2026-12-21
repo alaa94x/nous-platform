@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { GLYPH_SETS as SETS, isArabicDigit } from '@/lib/glyphs'
 
 // The hero's symbols, behind the brief: al-Khwarizmi's numerals and algebra
 // mixed with code. `noise` is how unfinished the brief is (1 empty, 0 done):
 // the field thins out and slows down as the visitor answers, so the panel
 // visibly settles into the spec in front of it.
 
-const SETS = ['٠١٢٣٤٥٦٧٨٩x²√=+−٣٧x', 'x=()+−<>01x=', '{}<>/;=01[]&|01']
 const CW = 14
 const CH = 22
 
@@ -54,7 +54,7 @@ export default function GlyphField({ noise }: { noise: number }) {
           const set = SETS[Math.floor(hash(i + 7, j + 3) * SETS.length)]
           const step = reduce ? 0 : Math.floor(t * (0.6 + shown * 2.4) * (0.4 + r))
           const ch = set[Math.floor(r * 97 + step) % set.length]
-          const arabic = ch >= '٠' && ch <= '٩'
+          const arabic = isArabicDigit(ch)
           ctx.font = arabic ? `500 15px ${ar || 'sans-serif'}, sans-serif` : `13px ${mono || 'monospace'}, monospace`
           const lime = hash(i + 31, j + 17) < 0.35
           const a = 0.1 + (1 - r / density) * 0.22

@@ -3,6 +3,8 @@
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from 'motion/react'
 import type { FieldMotionMode } from './NameMorph'
+import { ALGEBRA, BRIDGE, CODE, GLYPH_INDEX, isArabicDigit } from '@/lib/glyphs'
+import { glyphRegistry, type GlyphCell } from '@/components/glyph-stage/registry'
 
 interface HeroPortraitProps {
   mode: FieldMotionMode
@@ -33,9 +35,6 @@ const SHOULDER = { u: 0.27, v: 0.71, r: 0.09 }
  * (the Hindu-Arabic numerals he carried west, and the algebra of al-jabr), then
  * the signs that algebra and code share, and at the edges the code it became.
  */
-const ALGEBRA = '٠١٢٣٤٥٦٧٨٩x²√=+−٣٧x'
-const BRIDGE = 'x=()+−<>01x='
-const CODE = '{}<>/;=01[]&|01'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 function hash(i: number, j: number) {
@@ -147,7 +146,16 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     let font = '600 13px ui-monospace, monospace'
     let arFont = '500 16px sans-serif'
     let copyLimit = Infinity
+    let fontPx = 15
     const isDark = () => document.documentElement.dataset.theme !== 'light'
+    // The symbols drawn in the last frame, so the glyph stage can lift them off exactly where they are.
+    let cellCap = 0
+    let cellCount = 0
+    let cellX = new Float32Array(0)
+    let cellY = new Float32Array(0)
+    let cellA = new Float32Array(0)
+    let cellG = new Uint8Array(0)
+    let cellT = new Uint8Array(0)
 
     const paintSilhouette = () => {
       if (!ready) return
@@ -207,7 +215,17 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       glyphs.height = Math.floor(bh * dpr)
       gctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-space-mono').trim()
-      font = `400 ${compact ? 14 : 15}px ${mono || 'ui-monospace'}, ui-monospace, monospace`
+      fontPx = compact ? 14 : 15
+      font = `400 ${fontPx}px ${mono || 'ui-monospace'}, ui-monospace, monospace`
+      const cap = (Math.ceil(bw / 10) + 1) * (Math.ceil(bh / 18) + 1)
+      if (cap > cellCap) {
+        cellCap = cap
+        cellX = new Float32Array(cap)
+        cellY = new Float32Array(cap)
+        cellA = new Float32Array(cap)
+        cellG = new Uint8Array(cap)
+        cellT = new Uint8Array(cap)
+      }
       // The mono face has no Arabic digits: draw them in the site's Arabic face, a touch larger.
       // On phones the code fades out above the headline, so it never runs under the text.
       const copy = host.querySelector('.n-hero__copy')
@@ -219,6 +237,7 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     const frame = () => {
       t += 1
       gctx.clearRect(0, 0, bw, bh)
+      cellCount = 0
       if (!ready) return
       const dark = isDark()
       // Glyphs sit in tight rows like lines of type, as on a screen.
@@ -276,7 +295,15 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
             ? warm ? '238,250,206' : cool ? '226,236,255' : '204,196,255'
             : warm ? '30,24,96' : cool ? '40,36,110' : '70,52,170'
           gctx.fillStyle = `rgba(${color},${clamp01(s * breathe * 1.35)})`
-          const arabic = ch >= '٠' && ch <= '٩'
+          if (cellCount < cellCap) {
+            cellX[cellCount] = x
+            cellY[cellCount] = y
+            cellA[cellCount] = clamp01(s * breathe * 1.35)
+            cellG[cellCount] = GLYPH_INDEX.get(ch) ?? 0
+            cellT[cellCount] = warm ? 0 : cool ? 1 : 2
+            cellCount++
+          }
+          const arabic = isArabicDigit(ch)
           if (arabic) gctx.font = arFont
           gctx.fillText(ch, x, y)
           if (arabic) gctx.font = font
@@ -421,7 +448,23 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       host.addEventListener('pointercancel', onLeave)
     }
 
+    glyphRegistry.hero = {
+      snapshot: () => {
+        const box = glyphs.getBoundingClientRect()
+        const ox = box.left + window.scrollX
+        const oy = box.top + window.scrollY
+        const cells: GlyphCell[] = []
+        for (let n = 0; n < cellCount; n++) {
+          cells.push({ x: ox + cellX[n], y: oy + cellY[n], g: cellG[n], a: cellA[n], tone: cellT[n] })
+        }
+        return { cells, fontPx }
+      },
+      setFade: (value) => { glyphs.style.opacity = value >= 1 ? '' : String(value) },
+    }
+
     return () => {
+      glyphRegistry.hero = null
+      glyphs.style.opacity = ''
       cancelled = true
       cancelAnimationFrame(raf)
       ro.disconnect()
