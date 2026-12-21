@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight } from '@phosphor-icons/react'
+import { ArrowUpRight, Quotes } from '@phosphor-icons/react'
 
 export interface Voice {
   quote: string
@@ -23,13 +23,26 @@ interface VoicesStageProps {
   seconds?: number
 }
 
+/* Card colors, all from the brand palette (indigo, lime, violet). They stay
+   the same in light and dark mode so each client keeps its color. */
+const SWATCHES = [
+  { bg: '#1E1B4B', ink: '#F4F3FA' },
+  { bg: '#A3E635', ink: '#1E1B4B' },
+  { bg: '#4B3FA6', ink: '#F4F3FA' },
+  { bg: '#E2DDFB', ink: '#1E1B4B' },
+]
+
 /**
- * One client at a time: their words beside the work we did for them.
- * The switcher advances by itself, timed by the lime line under the active
- * client (a CSS animation, so hovering or focusing the stage pauses it).
- * Every quote stays in the DOM, stacked in one grid cell, so the height
- * never jumps and all of them remain readable to search and assistive tech.
- * With reduced motion nothing advances by itself.
+ * Pennants: one open card holds a client's words, the others fold into
+ * narrow pills with the client's name running up the side. Clicking a pill
+ * opens it and folds the rest.
+ *
+ * Desktop: a horizontal row; the open card takes all the width the pills leave.
+ * Phones (<= 760px): the same row turned on its side. Pills stack as
+ * full-width bars and the open one unfolds downward, like an accordion.
+ * Autoplay only runs on desktop, where opening a card never changes the
+ * section's height; on phones it would move the page under the reader.
+ * Every quote stays in the DOM for search and assistive tech.
  */
 export default function VoicesStage({ voices, isAr, autoplay = true, seconds = 8 }: VoicesStageProps) {
   const [active, setActive] = useState(0)
@@ -50,176 +63,245 @@ export default function VoicesStage({ voices, isAr, autoplay = true, seconds = 8
 
   const next = () => setActive(i => (i + 1) % voices.length)
   const pick = (i: number) => { setActive(i); setPicked(true) }
+  const seeLabel = isAr ? 'شاهد المشروع' : 'See the project'
 
   return (
     <div
       ref={ref}
-      className="n-voices"
+      className="n-pen"
       data-auto={(autoplay && !picked && voices.length > 1) || undefined}
-      style={{ '--voices-dur': `${seconds}s` } as React.CSSProperties}
+      style={{ '--pen-n': voices.length, '--voices-dur': `${seconds}s` } as React.CSSProperties}
     >
-      <div className="n-voices__media" aria-hidden="true">
-        {voices.map((v, i) => (
-          <div key={v.company} className="n-voices__shot" data-on={i === active || undefined}>
-            {v.image
-              ? <Image src={v.image} alt="" fill sizes="(max-width: 860px) 100vw, 46vw" className="n-voices__img" />
-              : <span className="n-voices__fallback">{v.company}</span>}
-          </div>
-        ))}
-      </div>
+      {voices.map((v, i) => {
+        const on = i === active
+        const sw = SWATCHES[i % SWATCHES.length]!
+        const panelId = `pen-panel-${i}`
+        return (
+          <div
+            key={v.company}
+            className="n-pen__item"
+            data-on={on || undefined}
+            data-arrive="depth"
+            style={{ '--pen-bg': sw.bg, '--pen-ink': sw.ink, '--arrive-i': i } as React.CSSProperties}
+          >
+            <button
+              type="button"
+              className="n-pen__tab"
+              aria-expanded={on}
+              aria-controls={panelId}
+              aria-hidden={on || undefined}
+              tabIndex={on ? -1 : 0}
+              onClick={() => pick(i)}
+            >
+              <span className="n-pen__label">{v.company}</span>
+              <span className="n-pen__dot" aria-hidden="true">
+                {v.image && <Image src={v.image} alt="" fill sizes="40px" />}
+              </span>
+            </button>
 
-      <div className="n-voices__copy">
-        <div className="n-voices__quotes">
-          {voices.map((v, i) => (
-            <figure key={v.company} className="n-voices__quote" data-on={i === active || undefined} aria-hidden={i !== active} inert={i !== active}>
-              <blockquote><p>{isAr ? v.quote : `“${v.quote}”`}</p></blockquote>
-              <figcaption>
-                <strong>{v.author}</strong>
-                <span>{v.company}</span>
-                {v.href && (
-                  v.internal
-                    ? <Link href={v.href} className="n-link">{isAr ? 'شاهد المشروع' : 'See the project'}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-                    : <a href={v.href} className="n-link" target="_blank" rel="noopener noreferrer">{isAr ? 'شاهد المشروع' : 'See the project'}<ArrowUpRight size={16} aria-hidden="true" /></a>
-                )}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-
-        {voices.length > 1 && (
-          <div className="n-voices__tabs" role="group" aria-label={isAr ? 'اختر العميل' : 'Choose a client'}>
-            {voices.map((v, i) => (
-              <button
-                key={v.company}
-                type="button"
-                className="n-voices__tab"
-                aria-pressed={i === active}
-                onClick={() => pick(i)}
-              >
-                <span className="n-voices__thumb">
-                  {v.image && <Image src={v.image} alt="" fill sizes="48px" />}
-                </span>
-                <span className="n-voices__name">{v.company}</span>
-                {i === active && <span key={active} className="n-voices__timer" onAnimationEnd={next} />}
-              </button>
-            ))}
+            <div className="n-pen__wrap">
+              <figure id={panelId} className="n-pen__panel" aria-hidden={!on} inert={!on}>
+                <Quotes className="n-pen__mark" size={34} weight="fill" aria-hidden="true" mirrored={isAr} />
+                <blockquote><p>{v.quote}</p></blockquote>
+                <figcaption className="n-pen__foot">
+                  {on && <span key={active} className="n-pen__timer" onAnimationEnd={next} aria-hidden="true" />}
+                  <span className="n-pen__shot" aria-hidden="true">
+                    {v.image
+                      ? <Image src={v.image} alt="" fill sizes="56px" />
+                      : <span>{v.company.slice(0, 1)}</span>}
+                  </span>
+                  <span className="n-pen__who">
+                    <strong>{v.author}</strong>
+                    <span>{v.company}</span>
+                  </span>
+                  {v.href && (
+                    v.internal
+                      ? <Link href={v.href} className="n-pen__link">{seeLabel}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+                      : <a href={v.href} className="n-pen__link" target="_blank" rel="noopener noreferrer">{seeLabel}<ArrowUpRight size={16} aria-hidden="true" /></a>
+                  )}
+                </figcaption>
+              </figure>
+            </div>
           </div>
-        )}
-      </div>
+        )
+      })}
 
       <style>{`
-        .n-voices {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-          gap: clamp(32px, 5vw, 72px);
+        .n-pen {
+          --pen-tab: 64px;
+          --pen-gap: 8px;
+          --pen-pad: clamp(24px, 3vw, 40px);
+          --pen-ease: cubic-bezier(.62, .02, .28, 1);
+          --pen-dur: .6s;
+          container-type: inline-size;
+          display: flex;
           align-items: center;
-        }
-        .n-voices__media {
-          position: relative;
-          aspect-ratio: 4 / 3.4;
-          border-radius: var(--n-r-md);
-          overflow: hidden;
-          background: var(--n-strong);
-          box-shadow: var(--n-shadow);
-        }
-        .n-voices__shot {
-          position: absolute; inset: 0;
-          opacity: 0; transform: scale(1.04);
-          transition: opacity .7s var(--ease-out), transform 1.2s var(--ease-out);
-        }
-        .n-voices__shot[data-on] { opacity: 1; transform: none; }
-        .n-voices__img { object-fit: cover; }
-        .n-voices__fallback {
-          position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
-          font-family: var(--font-display); font-size: var(--t-h2); color: var(--lime-300);
+          gap: var(--pen-gap);
+          height: clamp(440px, 40vw, 520px);
         }
 
-        .n-voices__copy { display: grid; gap: 40px; }
-        .n-voices__quotes { display: grid; }
-        .n-voices__quote {
-          grid-area: 1 / 1;
-          display: grid; align-content: start; gap: 28px;
-          margin: 0;
-          opacity: 0; transform: translateY(12px);
-          transition: opacity .5s var(--ease-out), transform .6s var(--ease-out);
+        /* ── Item: a pill when folded, a card when open ─────────────── */
+        .n-pen__item {
+          position: relative;
+          flex: 0 0 var(--pen-tab);
+          height: calc(100% - 72px);
+          border-radius: calc(var(--pen-tab) / 2);
+          overflow: hidden;
+          background: var(--pen-bg);
+          color: var(--pen-ink);
+          transition:
+            flex-grow var(--pen-dur) var(--pen-ease),
+            height .35s var(--ease-out),
+            border-radius var(--pen-dur) var(--pen-ease);
         }
-        .n-voices__quote[data-on] { opacity: 1; transform: none; transition-delay: .12s; }
-        .n-voices__quote blockquote { margin: 0; }
-        .n-voices__quote blockquote p {
-          margin: 0;
+        @media (hover: hover) { .n-pen__item:not([data-on]):hover { height: calc(100% - 48px); } }
+        .n-pen__item[data-on] {
+          flex-grow: 1;
+          height: 100%;
+          border-radius: var(--n-r-md);
+          transition:
+            flex-grow var(--pen-dur) var(--pen-ease),
+            height var(--pen-dur) var(--pen-ease),
+            border-radius var(--pen-dur) var(--pen-ease);
+        }
+        [data-theme="dark"] .n-pen__item { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+
+        /* ── Folded face: vertical name, project dot at the foot ───── */
+        .n-pen__tab {
+          position: absolute; inset: 0;
+          display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+          padding: 24px 0 12px;
+          color: inherit; cursor: pointer;
+          transition: opacity .25s var(--ease-out) .25s;
+        }
+        .n-pen__item[data-on] .n-pen__tab { opacity: 0; pointer-events: none; transition-delay: 0s; }
+        .n-pen__tab:focus-visible { outline: 2px solid var(--n-accent); outline-offset: -4px; border-radius: inherit; }
+        .n-pen__label {
+          flex: 1; min-height: 0;
+          writing-mode: vertical-rl; transform: rotate(180deg);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          font-size: var(--t-small); font-weight: 600; letter-spacing: .01em;
+        }
+        [dir="rtl"] .n-pen__label { font-family: var(--font-display-ar); letter-spacing: 0; }
+        .n-pen__dot {
+          position: relative; flex: none;
+          width: 40px; height: 40px; border-radius: 50%; overflow: hidden;
+          background: rgb(0 0 0 / .14);
+        }
+        .n-pen__dot img, .n-pen__shot img { object-fit: cover; }
+
+        /* ── Open face: pinned to the start edge at full open width so the
+              growing card reveals it instead of reflowing the text ───── */
+        .n-pen__wrap {
+          position: absolute; inset-block: 0; inset-inline-start: 0;
+          width: calc(100cqw - (var(--pen-n) - 1) * (var(--pen-tab) + var(--pen-gap)));
+        }
+        .n-pen__item:not([data-on]) .n-pen__wrap { pointer-events: none; }
+        .n-pen__panel {
+          height: 100%; margin: 0;
+          display: grid; grid-template-rows: auto 1fr auto; gap: 20px;
+          padding: var(--pen-pad);
+          opacity: 0; transform: translateY(8px);
+          transition: opacity .2s ease, transform .2s ease;
+        }
+        .n-pen__item[data-on] .n-pen__panel {
+          opacity: 1; transform: none;
+          transition: opacity .35s var(--ease-out) .22s, transform .45s var(--ease-out) .22s;
+        }
+        .n-pen__mark { opacity: .9; }
+        .n-pen__panel blockquote { margin: 0; align-self: center; }
+        .n-pen__panel blockquote p {
+          margin: 0; max-width: 34ch;
           font-family: var(--font-display);
-          font-size: clamp(22px, 2.1vw, 28px);
-          font-weight: 500;
-          line-height: 1.35;
-          letter-spacing: -.02em;
-          color: var(--n-ink);
+          font-size: clamp(22px, 2.3vw, 32px);
+          font-weight: 500; line-height: 1.3; letter-spacing: -.02em;
           text-wrap: pretty;
         }
-        [dir="rtl"] .n-voices__quote blockquote p { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.7; }
-        .n-voices__quote figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-        .n-voices__quote strong { font-size: var(--t-body); font-weight: 600; color: var(--n-ink); }
-        .n-voices__quote figcaption > span { font-size: var(--t-body); color: var(--n-muted); }
-        .n-voices__quote .n-link { margin-inline-start: auto; }
+        [dir="rtl"] .n-pen__panel blockquote p { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.65; }
 
-        .n-voices__tabs {
-          display: grid;
-          grid-template-columns: repeat(${voices.length}, minmax(0, 1fr));
-          gap: 8px;
-          padding-top: 20px;
-          border-top: 1px solid var(--n-line);
-        }
-        .n-voices__tab {
+        .n-pen__foot {
           position: relative;
-          display: flex; align-items: center; gap: 12px;
-          min-height: 64px; padding: 8px 10px 12px;
-          border-radius: var(--n-r-sm);
-          color: var(--n-muted);
-          text-align: start; cursor: pointer;
-          transition: background .25s var(--ease-out), color .25s var(--ease-out);
+          display: flex; align-items: center; gap: 14px;
+          padding-top: 20px;
         }
-        .n-voices__tab:hover { background: var(--n-tint); color: var(--n-ink); }
-        .n-voices__tab[aria-pressed="true"] { color: var(--n-ink); }
-        .n-voices__tab:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
-        .n-voices__thumb {
-          position: relative; flex: 0 0 auto;
-          width: 44px; height: 44px; border-radius: var(--n-r-sm); overflow: hidden;
-          background: var(--n-tint);
-          filter: grayscale(1); opacity: .6;
-          transition: filter .3s var(--ease-out), opacity .3s var(--ease-out);
+        .n-pen__foot::before, .n-pen__timer {
+          content: ""; position: absolute; top: 0; inset-inline: 0; height: 1px;
+          background: currentColor;
         }
-        .n-voices__thumb img { object-fit: cover; }
-        .n-voices__tab[aria-pressed="true"] .n-voices__thumb,
-        .n-voices__tab:hover .n-voices__thumb { filter: none; opacity: 1; }
-        .n-voices__name { font-size: var(--t-small); font-weight: 500; line-height: 1.3; }
+        .n-pen__foot::before { opacity: .25; }
+        .n-pen__timer { height: 2px; top: -.5px; transform: scaleX(0); transform-origin: left center; }
+        [dir="rtl"] .n-pen__timer { transform-origin: right center; }
+        .n-pen[data-auto] .n-pen__timer { animation: n-pen-timer var(--voices-dur, 8s) linear both; }
+        .n-pen[data-auto]:not([data-seen]) .n-pen__timer,
+        .n-pen[data-auto]:hover .n-pen__timer,
+        .n-pen[data-auto]:focus-within .n-pen__timer { animation-play-state: paused; }
+        @keyframes n-pen-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-        /* The lime line under the active client. When the stage auto-advances it
-           grows over the reading time; otherwise it simply marks the choice. */
-        .n-voices__timer {
-          position: absolute; bottom: 0; inset-inline: 10px;
-          height: 2px; border-radius: 2px;
-          background: var(--lime-300);
-          transform-origin: left center;
+        .n-pen__shot {
+          position: relative; flex: none;
+          width: 52px; height: 52px; border-radius: 12px; overflow: hidden;
+          display: grid; place-items: center;
+          background: rgb(0 0 0 / .14);
+          font-weight: 600;
         }
-        [dir="rtl"] .n-voices__timer { transform-origin: right center; }
-        .n-voices[data-auto] .n-voices__timer { animation: n-voices-timer var(--voices-dur, 8s) linear both; }
-        .n-voices[data-auto]:not([data-seen]) .n-voices__timer,
-        .n-voices[data-auto]:hover .n-voices__timer,
-        .n-voices[data-auto]:focus-within .n-voices__timer { animation-play-state: paused; }
-        @keyframes n-voices-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .n-pen__who { display: grid; gap: 2px; min-width: 0; }
+        .n-pen__who strong { font-size: var(--t-body); font-weight: 600; }
+        .n-pen__who span { font-size: var(--t-small); opacity: .75; }
+        .n-pen__link {
+          margin-inline-start: auto;
+          display: inline-flex; align-items: center; gap: 6px;
+          min-height: 44px; padding: 0 16px;
+          border-radius: 999px;
+          border: 1px solid currentColor;
+          font-size: var(--t-small); font-weight: 600; white-space: nowrap;
+          color: inherit;
+          transition: background .2s var(--ease-out), color .2s var(--ease-out);
+        }
+        @media (hover: hover) { .n-pen__link:hover { background: var(--pen-ink); color: var(--pen-bg); } }
+        .n-pen__link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+        [dir="rtl"] .n-pen__link svg { transform: scaleX(-1); }
 
-        @media (max-width: 860px) {
-          .n-voices { grid-template-columns: 1fr; gap: 28px; }
-          .n-voices__media { aspect-ratio: 4 / 3; }
-          .n-voices__copy { gap: 28px; }
-          .n-voices__quote { gap: 20px; }
-          .n-voices__quote blockquote p { font-size: 19px; }
-          .n-voices__quote .n-link { margin-inline-start: 0; flex-basis: 100%; }
-          .n-voices__tab { flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 6px 12px; }
-          .n-voices__timer { inset-inline: 6px; }
+        /* ── Phones: the row turns on its side ──────────────────────── */
+        @media (max-width: 760px) {
+          .n-pen {
+            --pen-tab: 60px;
+            --pen-pad: 22px;
+            flex-direction: column; align-items: stretch;
+            height: auto;
+          }
+          .n-pen__item,
+          .n-pen__item[data-on],
+          .n-pen__item:not([data-on]):hover {
+            flex: none; height: auto;
+            display: grid;
+            grid-template-rows: var(--pen-tab) 0fr;
+            transition:
+              grid-template-rows var(--pen-dur) var(--pen-ease),
+              border-radius var(--pen-dur) var(--pen-ease);
+          }
+          .n-pen__item[data-on] { grid-template-rows: 0px 1fr; }
+          .n-pen__tab {
+            position: relative; inset: auto;
+            flex-direction: row; justify-content: space-between;
+            min-height: 0; overflow: hidden;
+            padding: 0 10px 0 24px;
+            text-align: start;
+          }
+          [dir="rtl"] .n-pen__tab { padding: 0 24px 0 10px; }
+          .n-pen__label { writing-mode: horizontal-tb; transform: none; font-size: var(--t-body); }
+          .n-pen__wrap { position: relative; inset: auto; width: auto; min-height: 0; overflow: hidden; }
+          .n-pen__panel { height: auto; gap: 18px; }
+          .n-pen__panel blockquote p { font-size: 20px; }
+          .n-pen__foot { flex-wrap: wrap; }
+          .n-pen__link { margin-inline-start: 0; flex-basis: 100%; justify-content: center; }
+          /* No autoplay on phones: a card opening by itself would shift the page. */
+          .n-pen[data-auto] .n-pen__timer { animation: none; }
         }
+
         @media (prefers-reduced-motion: reduce) {
-          .n-voices__shot, .n-voices__quote { transition: none; transform: none; }
-          .n-voices[data-auto] .n-voices__timer { animation: none; }
+          .n-pen__item, .n-pen__item[data-on], .n-pen__tab, .n-pen__panel,
+          .n-pen__item[data-on] .n-pen__panel { transition: none !important; transform: none; }
+          .n-pen[data-auto] .n-pen__timer { animation: none; }
         }
       `}</style>
     </div>
