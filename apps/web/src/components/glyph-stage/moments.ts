@@ -2,6 +2,7 @@ import type { gsap as GSAP } from 'gsap'
 import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger'
 import type { GlyphEngine } from './engine'
 import { glyphRegistry } from './registry'
+import { settleable, type MomentState } from './settle'
 import { heroToWords, barToFrame, frameToBar, frameToDrum, barToField } from './formations'
 
 export interface MomentContext {
@@ -16,6 +17,8 @@ export interface MomentContext {
 
 /** The moment whose flights are in the engine now; another must load its own before drawing. */
 let owner: object | null = null
+/** While a moment finishes by itself it never takes the engine from one that is drawing. */
+const yields = (me: object, settling: boolean) => settling && owner !== null && owner !== me
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const smooth = (a: number, b: number, v: number) => {
@@ -27,10 +30,11 @@ const smooth = (a: number, b: number, v: number) => {
  * T1, hero to Why Nous. Scrolling the hero away lifts the lit symbols off
  * al-Khwarizmi's face and carries them, in depth, onto the words of the
  * manifesto; each word lights up as its symbols land and dissolve into it.
- * Scrubbed by scroll, never pinned. Scrolling back runs it in reverse and
+ * Follows the scroll, never pinned, and finishes
+ * by itself when the visitor stops (settle.ts). Scrolling back runs it in reverse and
  * hands the symbols back to the hero's own canvas.
  */
-export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentContext) {
+export function heroToManifesto({ engine, gsap, ScrollTrigger, rtl, mobile, show }: MomentContext) {
   const hero = document.getElementById('hero')
   const line = document.querySelector<HTMLElement>('.n-mf')
   if (!hero || !line) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
@@ -41,7 +45,6 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
   const litAt = (i: number) => wordStart(i) + span * 0.8
 
   line.dataset['stage'] = 'on'
-  const state = { mix: 0 }
   const me = {}
   let loaded = false
   let visible = false
@@ -56,8 +59,7 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
     else delete line.dataset['marked']
   }
 
-  const draw = () => {
-    const m = state.mix
+  const draw = ({ mix: m, veil, settling }: MomentState) => {
     lightWords(m)
     const fadeIn = smooth(0, 0.035, m)
     glyphRegistry.hero?.setFade(1 - fadeIn)
@@ -65,9 +67,10 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
       // At rest: the hero (or the words) hold the symbols, and the next lift-off takes a fresh snapshot.
       if (m <= 0) loaded = false
       // Only the moment that owns the engine may hide it: another may already be drawing.
-      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+      if (visible) { visible = false; if (owner === me) { owner = null; engine.clear(); show(false) } }
       return
     }
+    if (yields(me, settling)) return
     if (!loaded || owner !== me) {
       const set = heroToWords(engine.capacity, rtl, words, wordStart, span)
       if (!set) return
@@ -77,38 +80,38 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
     }
     show(true)
     visible = true
-    engine.render(m, fadeIn)
+    engine.render(m, fadeIn * veil)
   }
 
-  const tween = gsap.to(state, {
-    mix: 1,
-    ease: 'none',
-    onUpdate: draw,
-    scrollTrigger: {
+  const link = settleable({
+    gsap,
+    ScrollTrigger,
+    trigger: {
       trigger: hero,
       start: 'top+=40 top',
       endTrigger: line,
       end: 'center 62%',
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onRefresh: () => { loaded = false },
     },
+    draw,
+    onRefresh: () => { loaded = false },
+    // Still on the hero, the line not in view yet: the symbols go back to the face.
+    goal: () => (line.getBoundingClientRect().top > window.innerHeight * 0.85 ? 0 : 1),
   })
-  draw()
+  draw(link.state)
 
   return {
     dispose: () => {
-      tween.scrollTrigger?.kill()
-      tween.kill()
+      link.dispose()
       glyphRegistry.hero?.setFade(1)
       delete line.dataset['stage']
       delete line.dataset['marked']
       words.forEach(w => w.style.removeProperty('--lit'))
+      owner = null
       engine.clear()
       show(false)
     },
     /** Debug only: hold the moment at a given progress. */
-    setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
+    setMix: link.hold,
   }
 }
 
@@ -119,7 +122,7 @@ export function heroToManifesto({ engine, gsap, rtl, mobile, show }: MomentConte
  * lands. Scrolling back returns it to the frame. The drum holds still while this runs. Desktop only: phones keep the
  * CSS rise (Works.tsx), and so does any page where this never starts.
  */
-export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
+export function storyToWorks({ engine, gsap, ScrollTrigger, rtl, show }: MomentContext) {
   const from = document.getElementById('story-stage')
   const works = document.getElementById('works')
   const stage = works?.querySelector<HTMLElement>('.n-cyl__stage')
@@ -129,7 +132,6 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
   const spread = 0.4
   const stripStart = (k: number, n: number) => 0.06 + (n > 1 ? k / (n - 1) : 0) * spread
   works.dataset['stage'] = 'on'
-  const state = { mix: 0 }
   const me = {}
   let landAt: (number | null)[] | null = null
   let visible = false
@@ -145,15 +147,15 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
     })
   }
 
-  const draw = () => {
-    const m = state.mix
+  const draw = ({ mix: m, veil, settling }: MomentState) => {
     glyphRegistry.drum?.hold(m < 1)
     if (m <= 0 || m >= 1) {
       if (m <= 0) landAt = null
       reveal(m)
-      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+      if (visible) { visible = false; if (owner === me) { owner = null; engine.clear(); show(false) } }
       return
     }
+    if (landAt && yields(me, settling)) { reveal(m); return }
     if (!landAt || owner !== me) {
       const set = frameToDrum(engine.capacity, rtl, from, stripStart, span)
       if (!set) { glyphRegistry.drum?.setReveal(null); return }
@@ -164,34 +166,31 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
     reveal(m)
     show(true)
     visible = true
-    engine.render(m, smooth(0, 0.05, m))
+    engine.render(m, smooth(0, 0.05, m) * veil)
   }
 
-  const tween = gsap.to(state, {
-    mix: 1,
-    ease: 'none',
-    onUpdate: draw,
-    scrollTrigger: {
+  const link = settleable({
+    gsap,
+    ScrollTrigger,
+    trigger: {
       trigger: stage,
       start: 'top 92%',
       end: 'center 52%',
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onRefresh: () => { landAt = null },
     },
+    draw,
+    onRefresh: () => { landAt = null },
   })
-  draw()
+  draw(link.state)
 
   return {
     dispose: () => {
-      tween.scrollTrigger?.kill()
-      tween.kill()
+      link.dispose()
       glyphRegistry.drum?.hold(false)
       glyphRegistry.drum?.setReveal(null)
       delete works.dataset['stage']
-      if (visible && owner === me) { engine.clear(); show(false) }
+      if (visible && owner === me) { owner = null; engine.clear(); show(false) }
     },
-    setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
+    setMix: link.hold,
   }
 }
 
@@ -202,7 +201,7 @@ export function storyToWorks({ engine, gsap, rtl, show }: MomentContext) {
  * Works drum. Only when no drum follows (no projects) does a second leg lift
  * the code off the frame and gather it back into the bar. Desktop only.
  */
-export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
+export function capabilitiesToStory({ engine, gsap, ScrollTrigger, show }: MomentContext) {
   const frame = document.getElementById('story-stage')
   const bar = document.querySelector<HTMLElement>('.n-cmd')
   // Where the drum follows, T4 takes the code on from the frame; otherwise it goes back to the bar.
@@ -213,8 +212,6 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
   const rowStart = (v: number) => 0.04 + v * 0.42
   frame.dataset['stage'] = 'on'
 
-  const build = { mix: 0 }
-  const back = { mix: 0 }
   const meBuild = {}
   const meBack = {}
   let buildLoaded = false
@@ -222,11 +219,10 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
   let visible = false
 
   const hide = (me: object) => {
-    if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+    if (visible) { visible = false; if (owner === me) { owner = null; engine.clear(); show(false) } }
   }
 
-  const drawBuild = () => {
-    const m = build.mix
+  const drawBuild = ({ mix: m, veil, settling }: MomentState) => {
     // The frame draws in behind the rows as they land: top first, like the grid.
     if (m >= 1) frame.style.removeProperty('--reveal')
     else frame.style.setProperty('--reveal', smooth(rowStart(0) + span * 0.85, rowStart(1) + span, m).toFixed(3))
@@ -235,6 +231,7 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
       hide(meBuild)
       return
     }
+    if (yields(meBuild, settling)) return
     if (!buildLoaded || owner !== meBuild) {
       const flights = barToFrame(engine.capacity, bar, frame, rowStart)
       engine.load(flights, { fontPx: 14, span, depth: 240, swing: 40, fromFixed: true })
@@ -243,16 +240,16 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
     }
     show(true)
     visible = true
-    engine.render(m, smooth(0, 0.04, m))
+    engine.render(m, smooth(0, 0.04, m) * veil)
   }
 
-  const drawBack = () => {
-    const m = back.mix
+  const drawBack = ({ mix: m, veil, settling }: MomentState) => {
     if (m <= 0 || m >= 1) {
       if (m <= 0) backLoaded = false
       hide(meBack)
       return
     }
+    if (yields(meBack, settling)) return
     if (!backLoaded || owner !== meBack) {
       engine.load(frameToBar(engine.capacity, frame, bar), { fontPx: 14, span, depth: 200, swing: 30, toFixed: true })
       backLoaded = true
@@ -260,52 +257,45 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
     }
     show(true)
     visible = true
-    engine.render(m, 1)
+    engine.render(m, veil)
   }
 
-  const tBuild = gsap.to(build, {
-    mix: 1,
-    ease: 'none',
-    onUpdate: drawBuild,
-    scrollTrigger: {
+  const build = settleable({
+    gsap,
+    ScrollTrigger,
+    trigger: {
       trigger: frame,
       start: 'top 95%',
       end: 'center 72%',
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onRefresh: () => { buildLoaded = false },
     },
+    draw: drawBuild,
+    onRefresh: () => { buildLoaded = false },
   })
-  const tBack = handOn ? null : gsap.to(back, {
-    mix: 1,
-    ease: 'none',
-    onUpdate: drawBack,
-    scrollTrigger: {
+  const back = handOn ? null : settleable({
+    gsap,
+    ScrollTrigger,
+    trigger: {
       trigger: frame,
       start: 'bottom 85%',
       end: 'bottom 30%',
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onRefresh: () => { backLoaded = false },
     },
+    draw: drawBack,
+    onRefresh: () => { backLoaded = false },
   })
-  drawBuild()
+  drawBuild(build.state)
 
   return {
     dispose: () => {
-      for (const t of [tBuild, tBack]) { t?.scrollTrigger?.kill(); t?.kill() }
+      build.dispose()
+      back?.dispose()
       frame.style.removeProperty('--reveal')
       delete frame.dataset['stage']
-      if (visible && (owner === meBuild || owner === meBack)) { engine.clear(); show(false) }
+      if (visible && (owner === meBuild || owner === meBack)) { owner = null; engine.clear(); show(false) }
     },
     /** Debug: 0..1 builds the frame, 1..2 carries the code back to the bar. */
     setMix: (v: number) => {
-      tBuild.scrollTrigger?.disable(false)
-      tBack?.scrollTrigger?.disable(false)
-      build.mix = Math.min(1, Math.max(0, v))
-      back.mix = Math.min(1, Math.max(0, v - 1))
-      if (v <= 1) drawBuild()
-      else drawBack()
+      if (v <= 1) { back?.hold(0); build.hold(v) }
+      else { build.hold(1); back?.hold(v - 1) }
     },
   }
 }
@@ -316,26 +306,25 @@ export function capabilitiesToStory({ engine, gsap, show }: MomentContext) {
  * panel reaches the middle of the screen. The panel's edge takes the accent
  * as the field settles. Runs on phones too, with their smaller budget.
  */
-export function intoContact({ engine, gsap, mobile, show }: MomentContext) {
+export function intoContact({ engine, gsap, ScrollTrigger, mobile, show }: MomentContext) {
   const panel = document.querySelector<HTMLElement>('#contact .n-cta__panel')
   const bar = document.querySelector<HTMLElement>('.n-cmd')
   if (!panel || !bar) return { dispose: () => {}, setMix: (() => {}) as (v: number) => void }
 
   const span = 0.42
-  const state = { mix: 0 }
   const me = {}
   let loaded = false
   let visible = false
 
-  const draw = () => {
-    const m = state.mix
+  const draw = ({ mix: m, veil, settling }: MomentState) => {
     if (m > 0.9) panel.dataset['settled'] = ''
     else delete panel.dataset['settled']
     if (m <= 0 || m >= 1) {
       if (m <= 0) loaded = false
-      if (visible) { visible = false; if (owner === me) { engine.clear(); show(false) } }
+      if (visible) { visible = false; if (owner === me) { owner = null; engine.clear(); show(false) } }
       return
     }
+    if (yields(me, settling)) return
     if (!loaded || owner !== me) {
       const flights = barToField(engine.capacity, bar, panel)
       if (!flights) return
@@ -345,32 +334,29 @@ export function intoContact({ engine, gsap, mobile, show }: MomentContext) {
     }
     show(true)
     visible = true
-    engine.render(m, 1)
+    engine.render(m, veil)
   }
 
-  const tween = gsap.to(state, {
-    mix: 1,
-    ease: 'none',
-    onUpdate: draw,
-    scrollTrigger: {
+  const link = settleable({
+    gsap,
+    ScrollTrigger,
+    trigger: {
       trigger: panel,
       start: 'top 95%',
       end: 'center 55%',
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onRefresh: () => { loaded = false },
     },
+    draw,
+    onRefresh: () => { loaded = false },
   })
-  draw()
+  draw(link.state)
 
   return {
     dispose: () => {
-      tween.scrollTrigger?.kill()
-      tween.kill()
+      link.dispose()
       delete panel.dataset['settled']
-      if (visible && owner === me) { engine.clear(); show(false) }
+      if (visible && owner === me) { owner = null; engine.clear(); show(false) }
     },
-    setMix: (v: number) => { tween.scrollTrigger?.disable(false); state.mix = v; draw() },
+    setMix: link.hold,
   }
 }
 

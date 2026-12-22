@@ -813,14 +813,14 @@ button { font-family: inherit; background: none; border: none; }
       animation-timeline: view();
       animation-range:
         entry calc(var(--arrive-i, 0) * 7%)
-        entry calc(85% + var(--arrive-i, 0) * 7%);
+        entry calc(55% + var(--arrive-i, 0) * 7%);
       transform-origin: 50% 0%;
     }
     .n-page:not([data-motion="off"]) [data-depart="fold"] { view-timeline: --n-depart block; }
     .n-page:not([data-motion="off"]) [data-depart="fold"] > .n-container {
       animation: n-depart-fold linear both;
       animation-timeline: --n-depart;
-      animation-range: exit 15% exit 100%;
+      animation-range: exit 40% exit 100%;
       transform-origin: 50% 100%;
     }
   }
@@ -831,7 +831,7 @@ button { font-family: inherit; background: none; border: none; }
 }
 @keyframes n-depart-fold {
   from { opacity: 1; transform: none; }
-  to { opacity: .3; transform: perspective(1400px) rotateX(8deg) scale(.9); }
+  to { opacity: .55; transform: perspective(1400px) rotateX(8deg) scale(.9); }
 }
 
 /* ── Page transitions (View Transitions) ─────────────────────
