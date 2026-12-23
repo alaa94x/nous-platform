@@ -239,8 +239,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       // The first report arrives for every section at once.
       setPresent(sections.map((el) => `#${el.id}`))
       for (const entry of entries) {
-        if (entry.isIntersecting) seen.add(entry.target.id)
-        else seen.delete(entry.target.id)
+        const id = entry.target.closest('section')?.id ?? entry.target.id
+        if (entry.isIntersecting) seen.add(id)
+        else seen.delete(id)
       }
       // Above every section (the hero) there is no current one.
       const current = sectionHashes.find((hash) => seen.has(hash.slice(1)))
@@ -250,7 +251,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       // A new section folds the bar back into its card.
       setExpanded(false)
     }, { rootMargin: '-50% 0px -50% 0px' })
-    sections.forEach((el) => observer.observe(el))
+    // A section that takes over from a pinned one marks where it really begins.
+    sections.forEach((el) => observer.observe(el.querySelector('[data-section-span]') ?? el))
     return () => observer.disconnect()
   }, [sectionHashes, withBar])
 
@@ -329,7 +331,9 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     if (item.hash) {
       const target = document.querySelector(item.hash)
       // Sections live on the homepage; from other pages, go there first.
-      if (target) target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+      // Through the home page's world it is a cut: a smooth scroll would race past every station on the way.
+      const cut = reduceMotion || document.documentElement.dataset['world'] === 'on'
+      if (target) target.scrollIntoView({ behavior: cut ? 'instant' : 'smooth', block: 'start' })
       else router.push(`${home}${item.hash}`)
       return
     }
