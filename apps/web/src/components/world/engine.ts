@@ -1,11 +1,11 @@
 import { dustVertex, solidFragment, solidVertex, symbolFragment, symbolVertex } from './shaders'
 import { makeShape, VERTEX, type Shape } from './shapes'
 import { FOLLOW, SETTLE } from './pace'
+import { aboutX, aboutY, buildPath, clamp, DISTANCE, ease, FOV, glance, globeSize, mul, seen, TALL, type BeatPlan, type Pose } from './path'
+import { createGlobe } from './globe'
 import type { ShapeName } from './stations'
 
-/** What stands on the page at one beat, and where: centre and height as fractions of the window. */
-export interface Place { x: number; y: number; size: number }
-export interface BeatPlan { shape: ShapeName; station: number; place: Place }
+export type { BeatPlan }
 
 export interface WorldSetup {
   canvas: HTMLCanvasElement | OffscreenCanvas
@@ -34,10 +34,10 @@ export type WorldMessage =
 /** What the scene tells the page: how far it has really come, and trouble. */
 export type WorldReport = { type: 'ready' } | { type: 'at'; beat: number } | { type: 'failed' }
 
-const FOV = (34 * Math.PI) / 180
-const DISTANCE = 6
-/** Height of the window at the picture's distance, in world units. */
-const TALL = 2 * DISTANCE * Math.tan(FOV / 2)
+/** The way as the shaders get it: this many places on it, from a little behind the visitor to well ahead. */
+const MARKS = 40
+const BEHIND = 4
+const REACH = 32
 /** Every object is about this tall in its own units. */
 const UNIT = 2.4
 
@@ -46,8 +46,6 @@ const THEMES = {
   light: { inks: ['#8576EA', '#2B2166', '#F3F0FF', '#6A2BE0', '#FFC27A', '#8B7BF0'], edge: '#7C3AED', fly: '#5A48C2', hot: '#7C3AED' },
 }
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-const ease = (t: number) => t * t * (3 - 2 * t)
 
 function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const p = gl.createProgram()!
@@ -67,16 +65,13 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   return { p, at }
 }
 
-/** Turned about y then x, scaled, and moved: column by column. */
-function placed(x: number, y: number, z: number, scale: number, yaw: number, pitch: number) {
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch)
-  return new Float32Array([
-    cy * scale, sx * sy * scale, -cx * sy * scale, 0,
-    0, cx * scale, sx * scale, 0,
-    sy * scale, -sx * cy * scale, cx * cy * scale, 0,
-    x, y, z, 1,
-  ])
-}
+/** A thing as the camera sees it, for the shaders: there the visitor's eye is at DISTANCE on z. */
+const matrix = ({ r, p }: Pose, scale: number) => new Float32Array([
+  r[0] * scale, r[1] * scale, r[2] * scale, 0,
+  r[3] * scale, r[4] * scale, r[5] * scale, 0,
+  r[6] * scale, r[7] * scale, r[8] * scale, 0,
+  p[0], p[1], p[2] + DISTANCE, 1,
+])
 
 /**
  * The home page's one scene. It knows nothing of the page: it is told how far
@@ -92,6 +87,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   const ringed = phone ? 56 : 96
   let count = full
   let { width, height, dpr, beats, light } = setup
+  let path = buildPath(beats, width, height, phone, rtl)
+  const threads = phone ? 24 : 44
   /** Lowered when the device cannot keep up. */
   let quality = 1
 
@@ -123,7 +120,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
 
   // ── Pictures, each fetched a little before it is due ──────────────────
-  interface Model { vao: WebGLVertexArrayObject; indices: number; type: number; points: WebGLBuffer }
+  let globe: ReturnType<typeof createGlobe> | null = null
+  interface Model { vao: WebGLVertexArrayObject | null; indices: number; type: number; points: WebGLBuffer }
   const models = new Map<ShapeName, Model>()
   const asked = new Set<ShapeName>()
   const upload = (s: Shape): Model => {
@@ -142,6 +140,11 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   const need = (name: ShapeName | undefined, tries = 2) => {
     if (!name || asked.has(name)) return
     asked.add(name)
+    if (name === 'globe') {
+      globe = createGlobe(gl, (v, f) => program(gl, v, f), full)
+      models.set(name, { vao: null, indices: 0, type: 0, points: buffer(globe.points) })
+      return
+    }
     makeShape(name, full, phone).then((s) => { if (!gone) { models.set(name, upload(s)); wake() } }, () => {
       if (tries > 0) setTimeout(() => { asked.delete(name); need(name, tries - 1) }, 1500)
       else if (!gone) report({ type: 'failed' })
@@ -166,26 +169,24 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   let told = -1
   const pointer = { x: 0, y: 0, on: 0, tx: 0, ty: 0, to: 0 }
 
-  const model = (index: number, towards: number) => {
-    const plan = beats[index - 1]!
+  const model = (index: number, camera: Pose) => {
     const px = TALL / height
-    const wide = (TALL * width) / height
-    const brain = plan.shape === 'brain'
-    const scale = (plan.place.size * TALL) / UNIT
-    let x = (plan.place.x - 0.5) * wide
-    let y = (0.5 - plan.place.y) * TALL + lift * px + Math.sin(time * 0.7) * 0.025
-    let z = 0
-    if (towards > 0) {
-      // Going on: it comes up to the visitor and past. The mind is gone into, straight through the middle.
-      const k = clamp(towards / 0.6) ** 2
-      z = 8.5 * k
-      if (brain) { const c = 1 - ease(clamp(towards / 0.5)) * 0.92; x *= c; y *= c }
-    } else if (towards < 0) {
-      // Coming up: out of the far end of the passage.
-      z = -19 * (1 - Math.sin((clamp((towards + 1 - 0.2) / 0.76) * Math.PI) / 2))
+    const at = seen(camera, path.thing(index))
+    // The page scrolls it away at its own distance, so it goes with the copy.
+    at.p[1] += lift * px * (index >= path.globe ? -at.p[2] / DISTANCE : 1)
+    if (!index) return matrix(at, 1)
+    const plan = beats[index - 1]!
+    if (plan.shape === 'globe') {
+      // Small while it is far, so that it is a light in the distance before it is a world.
+      const grown = 0.36 + 0.64 * ease(clamp(beat - path.globe + 1))
+      return matrix({ r: mul(mul(aboutX(-pointer.y * 0.03), aboutY(pointer.x * 0.04)), at.r), p: at.p }, globeSize(phone) * grown)
     }
+    const brain = plan.shape === 'brain'
+    // Seen a second time it is the same thing, no larger.
+    const own = index > 1 && beats[index - 2]!.shape === plan.shape ? beats[index - 2]! : plan
+    at.p[1] += Math.sin(time * 0.7 + index) * 0.025
     const yaw = (rtl ? (brain ? 1 : 0.88) : 0) + Math.sin(time * 0.42) * (brain ? 0.16 : 0.09) + pointer.x * 0.2
-    return placed(x, y, z, scale, yaw, -pointer.y * 0.12 + 0.03)
+    return matrix({ r: mul(at.r, mul(aboutX(-pointer.y * 0.12 + 0.03), aboutY(yaw))), p: at.p }, (own.place.size * TALL) / UNIT)
   }
 
   const frame = (dt: number) => {
@@ -236,12 +237,17 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     const mix = beat - a
     const A = a > 0 ? models.get(beats[a - 1]!.shape) : undefined
     const B = mix > 0 ? models.get(beats[a]!.shape) : undefined
-    const twin = mix > 0 && a > 0 && beats[a - 1]!.shape === beats[a]!.shape
-    const atA = a > 0 ? model(a, twin ? 0 : mix) : placed(0, 0, 0, 1, 0, 0)
+    const camera = path.camera(beat)
+    const atA = model(a, camera)
+    // The same picture seen from another place: the visitor moves, and nothing is rewritten.
     const same = !!A && A === B
-    const atB = mix > 0 ? model(a + 1, same ? 0 : mix - 1) : atA
-    // The same picture seen from another place: it moves, and nothing is rewritten.
-    if (same) for (let i = 0; i < 16; i++) atA[i] = atA[i]! + (atB[i]! - atA[i]!) * ease(mix)
+    const atB = mix > 0 ? model(a + 1, camera) : atA
+    const here = path.along(beat)
+    const marks = new Float32Array(MARKS * 3)
+    for (let i = 0; i < MARKS; i++) {
+      const p = glance(camera, path.way(here - BEHIND + (i * REACH) / (MARKS - 1)))
+      marks.set([p[0], p[1] + lift * TALL / height * 0.12, p[2] + DISTANCE], i * 3)
+    }
 
     // ── Solids ──
     gl.enable(gl.DEPTH_TEST)
@@ -258,15 +264,39 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.uniform1f(solid.at('uAlpha'), fade)
     // The mind wakes from its first beat to its second.
     gl.uniform1f(solid.at('uAwake'), clamp(beat - 1))
-    const draw = (m: Model, at: Float32Array, written: number, read: number) => {
+    let quietly = false
+    const draw = (m: Model, at: Float32Array, written: number, read: number, strength = 1) => {
+      if (!m.vao) return
+      gl.uniform1f(solid.at('uAlpha'), fade * strength)
       gl.uniformMatrix4fv(solid.at('uModel'), false, at)
       gl.uniform2f(solid.at('uShow'), written, read)
-      gl.uniform1f(solid.at('uDepth'), clamp((-at[14]! - 6) / 11))
+      gl.uniform1f(solid.at('uDepth'), clamp((-at[14]! - 5) / 20) * 0.75)
       gl.bindVertexArray(m.vao)
       gl.drawElements(gl.TRIANGLES, m.indices, m.type, 0)
     }
     if (A) draw(A, atA, 9, same || mix === 0 ? -9 : ((mix - (beats[a - 1]!.shape === 'brain' ? 0.24 : 0.1)) / 0.42) * 1.2 - 0.1)
     if (B && !same) draw(B, atB, ((mix - 0.4) / 0.52) * 1.2 - 0.1, -9)
+
+    // What comes after shows already, small and faint, off in its own direction.
+    const hint = (index: number, strength: number) => {
+      const m = strength > 0.01 && index <= beats.length ? models.get(beats[index - 1]!.shape) : undefined
+      if (m && index > 1 && beats[index - 2]!.shape !== beats[index - 1]!.shape && index !== path.globe) draw(m, model(index, camera), 9, -9, strength)
+    }
+    if (!phone && a > 0) {
+      hint(a + 1, 0.42 * (1 - ease(clamp((mix - 0.3) / 0.25))))
+      hint(a + 2, 0.42 * ease(clamp((mix - 0.62) / 0.34)))
+    }
+    if (globe && beat > path.globe - (phone ? 1 : 1.4)) {
+      const at = beat - path.globe
+      globe.draw({
+        view, model: model(path.globe, camera), at, time, light,
+        alpha: fade * (at < 0 ? Math.max(0.6 * ease(clamp((at + 1.4) / 0.4)) * (phone ? 0 : 1), ease(clamp((at + 0.72) / 0.5))) : 1),
+        side: phone ? 0 : rtl ? -1 : 1,
+        floor: 1 - 2 * beats[path.globe - 1]!.place.y - beats[path.globe - 1]!.place.size - 0.1 + (2 * lift) / height,
+        dot: px * 0.03, line: Math.max(1.6, px * 0.011), screen: [w, h],
+      })
+      if (at >= 0) quietly = true
+    }
 
     // ── Symbols ──
     gl.depthMask(false)
@@ -290,6 +320,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
       gl.uniformMatrix4fv(symbol.at('uTo'), false, inFlight ? atB : atA)
       gl.uniform3fv(symbol.at('uInk'), inks)
       gl.uniform1f(symbol.at('uMix'), inFlight ? mix : 0)
+      gl.uniform3fv(symbol.at('uWay'), marks)
+      gl.uniform2f(symbol.at('uRiver'), path.along(a) + 5 - here, path.along(Math.min(a + 1, beats.length)) + 5 - here)
       gl.uniform1f(symbol.at('uDir'), rtl ? -1 : 1)
       gl.uniform1f(symbol.at('uHero'), offHero ? 1 : 0)
       gl.uniform1f(symbol.at('uPx'), px)
@@ -307,8 +339,10 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.useProgram(dust.p)
     gl.bindVertexArray(motesVao)
     gl.uniformMatrix4fv(dust.at('uView'), false, view)
-    // Half the passage from one thing to the next, a little with every scroll, and a slow walk when nothing moves.
-    gl.uniform1f(dust.at('uTravel'), a * 0.5 + ease(mix) * 0.5 + (y / height) * 0.05 + time * 0.0045)
+    gl.uniform3fv(dust.at('uWay'), marks)
+    // They stand along the way itself; a little moves with every scroll, and slowly when nothing else does.
+    gl.uniform1f(dust.at('uTravel'), here / 26 + (y / height) * 0.03 + time * 0.0045)
+    gl.uniform1f(dust.at('uThread'), quietly || a >= beats.length ? 0 : threads)
     gl.uniform1f(dust.at('uSpeed'), Math.min(1, Math.abs(drift) * 1.6))
     gl.uniform1f(dust.at('uRing'), ringed)
     gl.uniform1f(dust.at('uTime'), time)
@@ -364,7 +398,7 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
 
   return {
     tell(m: WorldMessage) {
-      if (m.type === 'size') ({ width, height, dpr, beats } = m)
+      if (m.type === 'size') { ({ width, height, dpr, beats } = m); path = buildPath(beats, width, height, phone, rtl) }
       else if (m.type === 'theme') light = m.light
       else if (m.type === 'beat') { target = m.beat; settle = m.settle; y = m.y; lift = m.lift }
       else if (m.type === 'pointer') { pointer.tx = m.x; pointer.ty = m.y; pointer.to = m.on ? 1 : 0 }

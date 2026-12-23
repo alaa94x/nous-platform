@@ -11,12 +11,13 @@ import Station from './Station'
  * written by symbols out of the one before. Half a screen of scroll each; a
  * name in the list goes straight to its own.
  */
-export default function WorldServices({ services, locale, title, subtitle, joins }: {
+export default function WorldServices({ services, locale, title, subtitle, joins, hands }: {
   services: Service[]
   locale: Locale
   title: string
   subtitle: string
   joins: boolean
+  hands: boolean
 }) {
   const panels = servicePanels(services, locale)
   const isAr = locale === 'ar'
@@ -25,7 +26,7 @@ export default function WorldServices({ services, locale, title, subtitle, joins
   const suffix = isAr ? '-ar' : ''
 
   return (
-    <Station id="capabilities" title="capabilities-title" shapes={panels.map(p => p.mark)} joins={joins} lang={locale} dir={getDictionary(locale).direction}>
+    <Station id="capabilities" title="capabilities-title" shapes={panels.map(p => p.mark)} joins={joins} hands={hands} lang={locale} dir={getDictionary(locale).direction}>
       <div className="n-container w-svc">
         <div className="w-copy w-svc__side">
           <h2 id="capabilities-title" className="n-h2 w-svc__title" data-depth="">{title}</h2>
@@ -34,8 +35,8 @@ export default function WorldServices({ services, locale, title, subtitle, joins
             {panels.map((p, i) => (
               <li key={p.id}>
                 <button type="button" data-beat={i} data-on={i === 0 ? '' : undefined} aria-current={i === 0 || undefined}>
-                  <span className="w-svc__full">{p.name}</span>
-                  <span className="w-svc__short">{p.short}</span>
+                  <span className="w-svc__full w-here">{p.name}</span>
+                  <span className="w-svc__short w-here">{p.short}</span>
                 </button>
               </li>
             ))}
@@ -106,8 +107,7 @@ export default function WorldServices({ services, locale, title, subtitle, joins
               color: var(--n-muted); transition: color .3s ease, transform .45s var(--ease-out);
             }
             & [dir="rtl"] .w-svc__list button { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.45; }
-            & .w-svc__list button[data-on] { color: var(--n-ink); transform: translateX(calc(18px * var(--w-dir))); }
-            @media (hover: hover) and (pointer: fine) { & .w-svc__list button:hover { color: var(--n-ink); } }
+            @media (hover: hover) and (pointer: fine) { & .w-svc__list button:not([data-on]):hover { color: var(--n-ink); } }
             /* The list already names the service here; the heading stays for screen readers. */
             @media (min-width: 861px) {
               & .w-svc__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -124,9 +124,9 @@ export default function WorldServices({ services, locale, title, subtitle, joins
               & .w-svc__plain { font-size: 1rem; }
               & .w-svc__list { grid-row: 4; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; margin-top: 4px; }
               & .w-svc__full { display: none; }
-              & .w-svc__short { display: inline; }
+              & .w-svc__short { display: inline-block; }
               & .w-svc__list button { font-family: inherit; font-size: 1rem; letter-spacing: 0; text-align: center; border-radius: var(--n-r-sm); }
-              & .w-svc__list button[data-on] { transform: none; color: var(--n-mark); background: var(--n-tint); }
+              & .w-svc__short { padding: 5px 12px; }
               @media (max-height: 700px) { & .w-svc__outcomes { display: none; } }
             }
           }

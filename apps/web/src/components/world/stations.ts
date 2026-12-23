@@ -16,11 +16,14 @@ export const ENTER = 1
 /** Share of a step's stretch in which the picture changes; the rest of it stands. */
 export const CHANGE = 0.66
 
-export type ShapeName = 'brain' | 'chat' | 'laptop' | 'phone' | 'shop' | 'cloud' | 'design'
+export type ShapeName = 'brain' | 'chat' | 'laptop' | 'phone' | 'shop' | 'cloud' | 'design' | 'globe'
+
+/** A step on the globe is a flight already under way, so it needs less. */
+export const stepOf = (shape: ShapeName | undefined) => (shape === 'globe' ? 0.5 : PACE.step)
 
 /** How many screens a station stays pinned. `hands` when another station follows it directly. */
-export const travelOf = (steps: number, hands: boolean) =>
-  PACE.arrive + (steps - 0.5) * PACE.step + PACE.hold + (hands ? PACE.leave : 0)
+export const travelOf = (steps: number, hands: boolean, step: number) =>
+  PACE.arrive + (steps - 0.5) * step + PACE.hold + (hands ? PACE.leave : 0)
 
 export interface Station {
   /** Page position where it pins, and how far it stays pinned, px. */
@@ -28,6 +31,8 @@ export interface Station {
   travel: number
   steps: number
   hands: boolean
+  /** Screens of scroll for each step (stepOf). */
+  step: number
 }
 
 /** Page positions and the beat reached there. Beat 0 is the hero, then one per step of every station. */
@@ -37,16 +42,16 @@ export function buildTrack(stations: Station[]): Track {
   const track: Track = [{ y: 40, beat: 0 }]
   let beat = 1
   for (const s of stations) {
-    const screen = s.travel / travelOf(s.steps, s.hands)
+    const screen = s.travel / travelOf(s.steps, s.hands, s.step)
     // The first is reached through the hero, and stands by the time it pins.
     let y = s.start + (beat === 1 ? 0 : PACE.arrive * screen)
     track.push({ y, beat })
     // The first step only stands: arriving was its change.
-    y = s.start + (PACE.arrive + PACE.step * 0.5) * screen
+    y = s.start + (PACE.arrive + s.step * 0.5) * screen
     track.push({ y, beat })
     for (let i = 1; i < s.steps; i++) {
-      track.push({ y: y + PACE.step * CHANGE * screen, beat: beat + i })
-      y += PACE.step * screen
+      track.push({ y: y + s.step * CHANGE * screen, beat: beat + i })
+      y += s.step * screen
       track.push({ y, beat: beat + i })
     }
     beat += s.steps

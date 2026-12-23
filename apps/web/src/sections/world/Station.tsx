@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { ENTER, PACE, travelOf, type ShapeName } from '@/components/world/stations'
+import { ENTER, PACE, stepOf, travelOf, type ShapeName } from '@/components/world/stations'
 
 /**
  * One station of the home page's world. Its height is the scroll its steps
@@ -30,7 +30,7 @@ export default function Station({ id, title, shapes, joins, hands, lang, dir, ch
       data-joins={joins || undefined}
       data-hands={hands || undefined}
       data-on=""
-      style={{ '--w-travel': travelOf(shapes.length, !!hands).toFixed(3) } as CSSProperties}
+      style={{ '--w-travel': travelOf(shapes.length, !!hands, stepOf(shapes[0])).toFixed(3) } as CSSProperties}
     >
       {joins && <span className="w-span" data-section-span="" aria-hidden="true" />}
       <div className="w-stage">{children}</div>
@@ -53,6 +53,16 @@ export const STATION_CSS = `
   .w-figure { position: relative; }
   .w-still { display: none; }
   .w-st [data-beat][hidden] { display: none; }
+
+  /* You are here: the name is struck through with a marker, from its first letter on. */
+  .w-here { position: relative; display: inline-block; isolation: isolate; }
+  .w-here::before {
+    content: ''; position: absolute; z-index: -1; inset: .04em -.34em; border-radius: var(--n-r-sm);
+    background: var(--lime-300); transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.16, 1, .3, 1);
+  }
+  [dir="rtl"] .w-here::before { transform-origin: right; }
+  [data-beat][data-on] .w-here { color: #0B0819; }
+  [data-beat][data-on] .w-here::before { transform: none; }
 
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     /* The way in: the hero stays where it is, and scrolling goes into the light on his face. */
@@ -77,5 +87,5 @@ export const STATION_CSS = `
     ${PIN} .w-st[data-on] .w-copy :is(a, button), ${PIN} .w-st[data-on] .w-part[data-on] :is(a, p, h3, li) { pointer-events: auto; }
     ${PIN} .w-st[data-on] .w-part:not([data-on]) :is(a, p, h3, li) { pointer-events: none; }
   }
-  html[data-world="pictures"] .w-still[data-on] { display: block; }
+  html[data-world="pictures"] .w-st[data-on] .w-still[data-on] { display: block; }
 `
