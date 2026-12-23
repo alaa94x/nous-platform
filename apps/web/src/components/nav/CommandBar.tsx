@@ -40,6 +40,9 @@ const DRAFT_KEY = 'nous-contact-draft'
 /** Scroll distance, in px, over which the NOUS lockup shrinks and stretches into the bar. */
 const LOGO_RUNWAY = 240
 
+/** The round buttons that stand outside the bar's end: the theme switch always, the close button before it when folded. */
+const SIDE = 44 + 8
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
@@ -82,10 +85,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
   const lastY = useRef(0)
   const scrollDir = useRef<1 | -1>(1)
   const compactWidth = useRef(0)
-  const compactShift = useRef(0)
   const logoBtnRef = useRef<HTMLButtonElement>(null)
   const hereRef = useRef<HTMLButtonElement>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
   /** Which of the shortcut sections this page actually has. */
   const [present, setPresent] = useState<string[]>([])
   const hasSections = present.length > 0
@@ -116,6 +117,15 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     ]
   }, [value, base, ctaLabel, copy.briefLabel])
 
+  /** Where the docked bar stands: it and the round buttons outside it are centred together. */
+  const berth = useCallback(() => {
+    const W = window.innerWidth
+    const side = compactWidth.current ? SIDE * 2 : SIDE
+    const full = Math.min(640, W - 24 - side)
+    const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
+    return { ew, ex: (W - ew) / 2 - ((dictionary.direction === 'rtl' ? -1 : 1) * side) / 2 }
+  }, [dictionary.direction])
+
   /** The NOUS lockup shrinks and stretches into the floating bar. */
   const applyLogo = useCallback((t: number) => {
     const bar = barRef.current
@@ -130,10 +140,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
     const sh = Math.max(56, b.height + 20)
     const sx = rtl ? b.right + 18 - sw : b.left - 18
     const sy = b.top + b.height / 2 - sh / 2
-    const full = mobile ? W - 24 : Math.min(640, W - 24)
-    const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
-    // The folded card and its close button sit outside it, centred together.
-    const ex = (W - ew) / 2 - (rtl ? -1 : 1) * compactShift.current
+    const { ew, ex } = berth()
     if (mobile) {
       // On phones the bar lives at the bottom, within thumb reach. The lockup stays in the
       // header and fades with it, while the bar rises from below the screen edge.
@@ -190,7 +197,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
       setOpen(false)
       if (document.activeElement === inputRef.current) inputRef.current?.blur()
     }
-  }, [dictionary.direction, reduceMotion])
+  }, [berth, dictionary.direction, reduceMotion])
 
   const apply = useCallback((y: number) => {
     if (y !== lastY.current) scrollDir.current = y > lastY.current ? 1 : -1
@@ -265,25 +272,20 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
 
   // The folded card is as wide as its widest section name, so the bar keeps one size while names change.
   useLayoutEffect(() => {
-    if (compact && logoBtnRef.current && hereRef.current && closeRef.current) {
+    if (compact && logoBtnRef.current && hereRef.current) {
       const gap = barRef.current ? parseFloat(getComputedStyle(barRef.current).columnGap) || 14 : 14
       compactWidth.current = 14 + logoBtnRef.current.offsetWidth + gap + hereRef.current.offsetWidth + 7
-      compactShift.current = (closeRef.current.offsetWidth + 8) / 2
     } else {
       compactWidth.current = 0
-      compactShift.current = 0
     }
     // Docked, the bar sits at its end place: set the new width straight away.
     const bar = barRef.current
     if (bar && docked) {
-      const W = window.innerWidth
-      const full = W <= 760 ? W - 24 : Math.min(640, W - 24)
-      const ew = compactWidth.current ? Math.min(compactWidth.current, full) : full
-      const rtl = dictionary.direction === 'rtl'
-      bar.style.left = `${(W - ew) / 2 - (rtl ? -1 : 1) * compactShift.current}px`
+      const { ew, ex } = berth()
+      bar.style.left = `${ex}px`
       bar.style.width = `${ew}px`
     }
-  }, [compact, docked, sectionLabels, dictionary.direction])
+  }, [berth, compact, docked, sectionLabels])
 
   const unfold = () => {
     setExpanded(true)
@@ -447,7 +449,6 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
               </span>
             </button>
             <button
-              ref={closeRef}
               type="button"
               className="n-cmd__unfold"
               hidden={!compact}
@@ -458,6 +459,8 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
             </button>
           </>
         )}
+        {/* The header's switch leaves with the header; this one takes its place outside the bar. */}
+        <ThemeToggle locale={locale} className="n-theme--dot n-cmd__theme" />
         <form
           className="n-cmd__form"
           onSubmit={(event) => {
@@ -638,7 +641,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         .n-cmd__word { font-family: var(--font-display); font-size: calc(20px + 10px * var(--big)); line-height: 1; font-weight: 600; letter-spacing: calc(-.01em - .02em * var(--big)); opacity: var(--wm, 0); }
         .n-cmd[data-word="off"] .n-cmd__word { display: none; }
         .n-cmdtop__brand[aria-hidden="true"] { visibility: hidden; }
-        .n-cmd[data-docked="true"]:focus-within::before { box-shadow: 0 0 0 3px rgba(163, 230, 53, .4), 0 14px 34px -10px rgba(10, 8, 34, .45); }
+        .n-cmd[data-docked="true"]:has(input:focus)::before { box-shadow: 0 0 0 3px rgba(163, 230, 53, .4), 0 14px 34px -10px rgba(10, 8, 34, .45); }
         .n-cmd__logo {
           position: relative; display: grid; place-items: center; flex: none; width: 52px; height: 40px;
           border: 0; border-radius: 999px; background: transparent; cursor: pointer;
@@ -685,7 +688,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         /* The close button floats just outside the folded card, in the same frosted material. */
         .n-cmd__unfold {
           position: absolute; top: 50%; inset-inline-start: calc(100% + 8px);
-          display: grid; place-items: center; width: 40px; height: 40px;
+          display: grid; place-items: center; width: 44px; height: 44px;
           border: 1px solid rgba(163, 230, 53, .45); border-radius: 999px;
           background: color-mix(in oklab, var(--n-bar) 84%, transparent);
           -webkit-backdrop-filter: blur(18px) saturate(150%);
@@ -695,6 +698,14 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           transform: translateY(-50%);
           transition: border-color .2s var(--ease-out), background-color .2s var(--ease-out), color .2s var(--ease-out), transform .15s var(--ease-out);
         }
+        /* The theme switch stands outside the bar's end, and steps aside for the close button when the bar folds. */
+        .n-cmd .n-cmd__theme {
+          position: absolute; top: calc(50% - 22px); inset-inline-start: calc(100% + 8px);
+          opacity: 0; visibility: hidden; transform: scale(.6);
+          transition: transform .5s cubic-bezier(.16, 1, .3, 1), opacity .25s ease, visibility 0s linear .25s, border-color .3s ease;
+        }
+        .n-cmd[data-docked="true"] .n-cmd__theme { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+        .n-cmd[data-docked="true"][data-compact="true"] .n-cmd__theme { transform: translateX(calc(var(--dir, 1) * ${SIDE}px)); }
         .n-cmd__unfold svg { transition: transform .35s cubic-bezier(.16, 1, .3, 1); }
         .n-cmd__unfold:active { transform: translateY(-50%) scale(.94); }
         .n-cmd__here:active { transform: scale(.98); }
@@ -758,8 +769,16 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
           }
           ${withBar ? 'body { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }' : ''}
         }
+        /* The narrowest phones: the folded card gives up some air so all three fit. */
+        @media (max-width: 350px) {
+          .n-cmd[data-compact="true"] { gap: 6px; padding-inline-start: 8px; }
+          .n-cmd[data-compact="true"] .n-cmd__logo { padding-inline: 0; }
+          .n-cmd[data-compact="true"] .n-cmd__logo svg { width: 32px; }
+          .n-cmd[data-compact="true"] .n-cmd__here { padding-inline: 8px 6px; }
+          .n-cmd__here-name { font-size: 14px; }
+        }
         @media (prefers-reduced-motion: reduce) {
-          .n-cmd, .n-cmd[data-docked="true"] { transition: none; }
+          .n-cmd, .n-cmd[data-docked="true"], .n-cmd .n-cmd__theme { transition: none; }
         }
       `}</style>
     </>
