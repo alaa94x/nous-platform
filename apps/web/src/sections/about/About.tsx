@@ -1,7 +1,8 @@
-import { CursorClick, Eye, Plus, UsersThree } from '@phosphor-icons/react/dist/ssr'
+import { Plus } from '@phosphor-icons/react/dist/ssr'
 import { getDictionary } from '@/i18n/dictionaries'
 import Manifesto from './Manifesto'
 import NameToGrid from './NameToGrid'
+import { aboutFacts } from './facts'
 import type { Locale } from '@/i18n/config'
 
 export const faqs = getDictionary('en').faq.items
@@ -29,22 +30,7 @@ export default function WhoWeAre({ locale = 'en', title, origin, originHighlight
   const originText = origin || dictionary.about.origin
   const mark = originHighlight || dictionary.about.originHighlight
   const [before, ...rest] = originText.split(mark)
-  const builtInFacts = isAr
-    ? [
-        { Icon: CursorClick, value: 'صُنع ليُستخدم', label: 'التسليم سهل. الامتحان أن يُستخدم.' },
-        { Icon: UsersThree, value: 'طاولة واحدة', label: 'من يرسم الخطة ينفّذها بيده' },
-        { Icon: Eye, value: 'جرّب بنفسك', label: 'نسخ حيّة بين يديك، لا تقارير على مكتبك' },
-      ]
-    : [
-        { Icon: CursorClick, value: 'Built to be used', label: 'Adoption is the goal, not delivery' },
-        { Icon: UsersThree, value: 'One table', label: 'The people who plan it build it' },
-        { Icon: Eye, value: 'Proof, not reports', label: 'Live previews you can click' },
-      ]
-  const facts = builtInFacts.map((fact, i) => ({
-    ...fact,
-    value: factOverrides?.[i]?.title || fact.value,
-    label: factOverrides?.[i]?.text || fact.label,
-  }))
+  const facts = aboutFacts(isAr, factOverrides)
 
   return (
     <section id="about" className="n-section n-about" data-still={still || undefined} lang={locale} dir={dictionary.direction} aria-labelledby="about-title">
