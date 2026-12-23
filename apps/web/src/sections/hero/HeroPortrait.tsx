@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useReducedMotion } from 'motion/react'
 import type { FieldMotionMode } from './NameMorph'
 import { ALGEBRA, BRIDGE, CODE, GLYPH_INDEX, isArabicDigit } from '@/lib/glyphs'
+import { buildFolds, CLOTH, turnOffset } from './turbanFolds'
 import { glyphRegistry, type GlyphCell } from '@/components/glyph-stage/registry'
 
 interface HeroPortraitProps {
@@ -72,6 +73,7 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number) {
   }
   return out
 }
+const clampTurn = (v: number) => Math.max(-1, Math.min(1, v))
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 /** Where the head is: features (detail layer, code) show only here. */
 const HEAD = { u: 0.457, v: 0.284, r: 0.12 }
@@ -97,6 +99,34 @@ function body(u: number, v: number) {
   return Math.max(neck, near, chest, back)
 }
 
+/** Where the turban and its tail are, 0..1 over the frame, softened at the edge. */
+function clothMask(rtl: boolean) {
+  const mask = new Float32Array(FW * FH)
+  const off = document.createElement('canvas')
+  off.width = FW
+  off.height = FH
+  const ctx = off.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return mask
+  if (rtl) ctx.setTransform(-1, 0, 0, 1, FW, 0)
+  for (const outline of CLOTH) {
+    ctx.beginPath()
+    for (const [x, y] of outline) ctx.lineTo(x + OX, y + OY)
+    ctx.fill()
+  }
+  const data = ctx.getImageData(0, 0, FW, FH).data
+  for (let n = 0; n < mask.length; n++) {
+    // The tail sinks into the robe instead of ending on its cut edge.
+    const v = Math.floor(n / FW) / FH
+    mask[n] = (data[n * 4 + 3] / 255) * clamp01((0.6 - v) / 0.2)
+  }
+  return boxBlur(mask, FW, FH, 2)
+}
+
+/** The furthest the head turns toward the pointer, in radians (about 4 and 2 degrees). */
+const TURN = { yaw: 0.07, pitch: 0.035 }
+/** Seconds the light takes to run over the turban, from the brow to the end of the tail. */
+const SWEEP = 8
+
 function spot(u: number, v: number, c: { u: number; v: number; r: number }) {
   const du = u - c.u
   const dv = v - c.v
@@ -106,13 +136,15 @@ function spot(u: number, v: number, c: { u: number; v: number; r: number }) {
 /**
  * The hero's portrait: al-Khwarizmi out of focus, a dark figure in blue fog
  * with light on his face, and code symbols surfacing where the light is. A
- * slow scan and the pointer bring more of him out as code. The figure is
+ * slow scan and the pointer bring more of him out as code. Threads of light
+ * trace the folds of his turban, on a surface that turns a little in 3D. The figure is
  * drawn from the stamp's colours: warm (skin, robe) reads as figure, the
  * blue sky as fog. Still under reduced motion.
  */
 export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
   const silRef = useRef<HTMLCanvasElement>(null)
   const detailRef = useRef<HTMLCanvasElement>(null)
+  const foldRef = useRef<HTMLCanvasElement>(null)
   const glyphRef = useRef<HTMLCanvasElement>(null)
   const reduceMotion = useReducedMotion()
   const still = reduceMotion || mode !== 'standard'
@@ -120,12 +152,14 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
   useEffect(() => {
     const sil = silRef.current
     const detail = detailRef.current
+    const foldCanvas = foldRef.current
     const glyphs = glyphRef.current
     const host = glyphs?.closest('section') as HTMLElement | null
     const sctx = sil?.getContext('2d')
     const dctx = detail?.getContext('2d')
+    const fctx = foldCanvas?.getContext('2d')
     const gctx = glyphs?.getContext('2d')
-    if (!sil || !detail || !glyphs || !host || !sctx || !dctx || !gctx) return
+    if (!foldCanvas || !fctx || !sil || !detail || !glyphs || !host || !sctx || !dctx || !gctx) return
 
     let fig = new Float32Array(0)
     let lum = new Float32Array(0)
@@ -133,6 +167,10 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     let shadeL = new Float32Array(0)
     let rim = new Float32Array(0)
     let feat = new Float32Array(0)
+    let cloth = new Float32Array(0)
+    const folds = buildFolds()
+    // Where the head is turned now; it eases toward the pointer, or sways when there is none.
+    const turn = { yaw: 0, pitch: 0 }
     let ready = false
     let cancelled = false
     let raf = 0
@@ -147,6 +185,7 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     let arFont = '500 16px sans-serif'
     let copyLimit = Infinity
     let fontPx = 15
+    const halo = host.querySelector<HTMLElement>('.n-hero__halo')
     const isDark = () => document.documentElement.dataset.theme !== 'light'
     // The symbols drawn in the last frame, so the glyph stage can lift them off exactly where they are.
     let cellCap = 0
@@ -171,6 +210,9 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       const lo = dark ? [2, 1, 8] : [22, 14, 60]
       // Warm light where the face is lit, and a cool rim where his outline turns toward the light.
       const warmLit = dark ? [168, 132, 120] : [214, 190, 200]
+      // The turban sits just above the shadow: enough to round the head, never a lit object of its own.
+      const clothShade = dark ? [18, 13, 52] : [92, 80, 170]
+      const clothLit = dark ? [84, 74, 160] : [178, 168, 236]
       const rimCol = dark ? [176, 164, 255] : [250, 248, 255]
       for (let n = 0; n < fig.length; n++) {
         const x = n % FW
@@ -182,18 +224,23 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
         const body = clamp01(tone * tone * 0.4 + (shadeL[n] - 0.7) * 0.9)
         const faceLight = spot(fu, fv, FACE_LIGHT)
         let c = mix(shade, lit, body)
+        // Cloth takes the light from its outline; toward the far side it falls away, which rounds the head.
+        const side = clamp01((0.68 - fu) / 0.4)
+        const clothTone = clamp01((shadeL[n] - 0.35) * 0.7 + tone * 0.25) * (0.3 + 0.9 * side)
+        c = mix(c, mix(clothShade, clothLit, clothTone), cloth[n] * (dark ? 0.9 : 0.75))
         c = mix(c, warmLit, faceLight * faceLight * clamp01(0.2 + tone) * 0.7)
-        c = mix(c, rimCol, rim[n] * 0.7)
+        const edge = rim[n] * (1 - 0.72 * Math.min(1, cloth[n] * 1.6))
+        c = mix(c, rimCol, edge * 0.7)
         img.data[n * 4] = c[0]
         img.data[n * 4 + 1] = c[1]
         img.data[n * 4 + 2] = c[2]
         img.data[n * 4 + 3] = Math.round(fig[n] * strength * 255)
         const d = high[n]
         // Features only on the head; the body stays one soft dark mass.
-        const onHead = clamp01(spot(fu, fv, HEAD) * 1.6)
+        const onHead = clamp01(spot(fu, fv, HEAD) * 1.6) * (1 - cloth[n]) * (1 - blob(fu, fv, 0.425, 0.32, 0.16, 0.17, 0.3)) // not on the cloth (the postmark blots it) nor the face (the light hides it)
         const detA = clamp01(Math.abs(d) * 5) * fig[n] * onHead * (d > 0 ? 0.45 : 0.75)
         // The rim lives on this sharper layer, so the edge toward the light stays crisp enough to read.
-        const rimA = rim[n] * 0.9
+        const rimA = edge * 0.9
         const [dr, dg, db] = rimA > detA ? rimCol : d > 0 ? hi : lo
         det.data[n * 4] = dr
         det.data[n * 4 + 1] = dg
@@ -202,6 +249,21 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       }
       sctx.putImageData(img, 0, 0)
       dctx.putImageData(det, 0, 0)
+
+      dctx.save()
+      if (rtl) dctx.setTransform(-1, 0, 0, 1, FW, 0)
+      dctx.translate(OX, OY)
+      dctx.lineCap = 'round'
+      // The shadow each fold drops on the wrap below it, which gives the cloth its thickness.
+      dctx.strokeStyle = dark ? 'rgba(10,6,40,.3)' : 'rgba(58,44,140,.18)'
+      dctx.lineWidth = 5
+      for (const fold of folds) {
+        if (fold.weight > 0.84 && fold.delay > 0.2) continue // the outline has nothing below it
+        dctx.beginPath()
+        for (let i = 2; i < fold.x.length - 2; i++) dctx.lineTo(fold.x[i] + 2, fold.y[i] + 4)
+        dctx.stroke()
+      }
+      dctx.restore()
     }
 
     const resize = () => {
@@ -214,6 +276,10 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       glyphs.width = Math.floor(bw * dpr)
       glyphs.height = Math.floor(bh * dpr)
       gctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const foldDpr = Math.min(dpr, 1.5)
+      foldCanvas.width = Math.floor(bw * foldDpr)
+      foldCanvas.height = Math.floor(bh * foldDpr)
+      fctx.setTransform(foldDpr, 0, 0, foldDpr, 0, 0)
       const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-space-mono').trim()
       fontPx = compact ? 14 : 15
       font = `400 ${fontPx}px ${mono || 'ui-monospace'}, ui-monospace, monospace`
@@ -234,8 +300,80 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       arFont = `500 ${compact ? 16 : 17}px ${ar || 'sans-serif'}, sans-serif`
     }
 
+    /** Turns the head: the planes slide by their depth, so he stands apart from the fog. */
+    const turnHead = (now: number) => {
+      if (still) return
+      const box = host.getBoundingClientRect()
+      const held = pointer.on && !pointer.touch
+      const dir = rtl ? -1 : 1
+      const yaw = held ? clampTurn((pointer.x / box.width - 0.5) * 2) * dir : Math.sin(now * 0.45) * 0.6
+      const pitch = held ? clampTurn((pointer.y / box.height - 0.5) * 2) : Math.sin(now * 0.31 + 1) * 0.5
+      turn.yaw += (yaw * TURN.yaw - turn.yaw) * 0.045
+      turn.pitch += (pitch * TURN.pitch - turn.pitch) * 0.045
+      const x = (turn.yaw / TURN.yaw) * dir
+      const y = turn.pitch / TURN.pitch
+      sil.style.translate = `${(x * 4).toFixed(2)}px ${(y * 2).toFixed(2)}px`
+      detail.style.translate = `${(x * 8).toFixed(2)}px ${(y * 4).toFixed(2)}px`
+      if (halo) halo.style.translate = `${(x * -6).toFixed(2)}px ${(y * -3).toFixed(2)}px`
+    }
+
+    /** The folds as soft light on the cloth, brighter where it faces the light. Kept faint: the turban should be felt, not outlined. */
+    const drawFolds = (now: number) => {
+      fctx.clearRect(0, 0, bw, bh)
+      const dark = isDark()
+      const scale = bw / FW
+      const cycle = still ? -1 : (now % SWEEP) / SWEEP
+      const wide = Math.max(4.5, scale * 4)
+      const fine = Math.max(2, scale * 1.5)
+      fctx.lineCap = 'butt'
+      fctx.globalCompositeOperation = dark ? 'lighter' : 'source-over'
+      for (const fold of folds) {
+        if (!fold.weight) continue
+        const last = fold.x.length - 1
+        let ax = 0
+        let ay = 0
+        for (let i = 0; i <= last; i++) {
+          const [ox, oy] = turnOffset(fold.x[i], fold.z[i], turn.yaw, turn.pitch)
+          const fx = fold.x[i] + ox + OX
+          const x = (rtl ? FW - fx : fx) * scale
+          const y = (fold.y[i] + oy + OY) * scale
+          if (i > 0) {
+            const p = i / last
+            const ends = clamp01(Math.min(p, 1 - p) * 5)
+            const light = fold.light[i]
+            // The travelling light: a short bright stretch that runs along each fold in turn.
+            const head = (cycle - fold.delay) / 0.3
+            const pulse = cycle < 0 ? 0 : Math.exp(-((p - head) ** 2) / 0.03)
+            const a = ends * fold.weight * clamp01((copyLimit - y) / 60) * (0.04 + 0.12 * light * light + 0.06 * pulse)
+            if (a > 0.01) {
+              const warm = spot(fold.x[i] / FW + OX / FW, (fold.y[i] + OY) / FH, FACE_LIGHT)
+              const color = dark
+                ? mix(mix([176, 164, 255], [255, 206, 170], warm * 0.7), [244, 242, 255], clamp01(pulse) * 0.5)
+                : mix([58, 44, 140], [214, 206, 255], clamp01(pulse) * 0.6)
+              fctx.beginPath()
+              fctx.moveTo(ax, ay)
+              fctx.lineTo(x, y)
+              fctx.strokeStyle = `rgba(${color},${clamp01(a * (dark ? 0.12 : 0.07))})`
+              fctx.lineWidth = wide
+              fctx.stroke()
+              fctx.strokeStyle = `rgba(${color},${clamp01(a * (dark ? 0.2 : 0.16))})`
+              fctx.lineWidth = fine * (0.7 + 0.6 * fold.z[i] + 0.5 * pulse)
+              fctx.stroke()
+            }
+          }
+          ax = x
+          ay = y
+        }
+      }
+    }
+
     const frame = () => {
       t += 1
+      if (ready) {
+        const now = performance.now() / 1000
+        turnHead(now)
+        drawFolds(now)
+      }
       gctx.clearRect(0, 0, bw, bh)
       cellCount = 0
       if (!ready) return
@@ -329,6 +467,7 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
       const data = octx.getImageData(0, 0, CROP.w, CROP.h).data
       fig = new Float32Array(FW * FH)
       lum = new Float32Array(FW * FH)
+      cloth = clothMask(rtl)
       for (let y = 0; y < FH; y++) {
         for (let x = 0; x < FW; x++) {
           // In Arabic the whole figure is mirrored, so he turns toward the copy.
@@ -351,7 +490,7 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
             head = warmth * edge
             l = (0.3 * r + 0.59 * g + 0.11 * b) / 255
           }
-          fig[n] = Math.max(head, body(sx / FW, y / FH))
+          fig[n] = Math.max(head, cloth[n], body(sx / FW, y / FH))
           lum[n] = l * head
         }
       }
@@ -482,9 +621,11 @@ export default function HeroPortrait({ mode, rtl }: HeroPortraitProps) {
     <div className="n-hero__portrait" aria-hidden="true">
       <span className="n-hero__halo" />
       <canvas ref={silRef} className="n-hero__sil" />
-      <canvas ref={detailRef} className="n-hero__detail" />
-      <span className="n-hero__glow n-hero__glow--face" />
       <span className="n-hero__glow n-hero__glow--chest" />
+      <canvas ref={detailRef} className="n-hero__detail" />
+      {/* The light covers his face; the folds stay over it, so the turban still reads. */}
+      <span className="n-hero__glow n-hero__glow--face" />
+      <canvas ref={foldRef} className="n-hero__folds" />
       <canvas ref={glyphRef} className="n-hero__glyphs" />
     </div>
   )

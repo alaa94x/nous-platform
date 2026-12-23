@@ -35,13 +35,11 @@ export interface Look {
   fontPx: number
   /** Share of the progress each symbol spends in flight. */
   span: number
-  /** How far toward the viewer the arc lifts, and how wide it swings (px). */
-  depth: number
+  /** How wide the stream turns about its own line, and how far that line bows sideways (px). */
   swing: number
-  /** Start points are viewport coordinates (a fixed element, such as the floating bar), not page ones. */
-  fromFixed?: boolean
-  /** End points are viewport coordinates too. */
-  toFixed?: boolean
+  bow: number
+  /** The symbols' size when they land, against their size on the face. */
+  land: number
 }
 
 const PALETTE = {
@@ -89,10 +87,11 @@ export function createEngine(canvas: HTMLCanvasElement, capacity: number, maxDpr
     uIn: { value: 0 },
     uSize: { value: quadFor(15) },
     uFocal: { value: 900 },
-    uDepth: { value: 380 },
     uSwing: { value: 90 },
-    uFromFixed: { value: 0 },
-    uToFixed: { value: 0 },
+    uBow: { value: 0 },
+    uLand: { value: 1 },
+    uStart: { value: [0, 0] },
+    uCore: { value: [0, 0] },
     uCols: { value: atlas.cols },
     uCount: { value: atlas.count },
     uAtlas: { value: texture },
@@ -155,10 +154,18 @@ export function createEngine(canvas: HTMLCanvasElement, capacity: number, maxDpr
     geometry.instanceCount = n
     uniforms.uSize.value = quadFor(look.fontPx)
     uniforms.uSpan.value = look.span
-    uniforms.uDepth.value = look.depth
     uniforms.uSwing.value = look.swing
-    uniforms.uFromFixed.value = look.fromFixed ? 1 : 0
-    uniforms.uToFixed.value = look.toFixed ? 1 : 0
+    uniforms.uBow.value = look.bow
+    uniforms.uLand.value = look.land
+    // The line the stream turns about: from the middle of where they start to the middle of where they land.
+    const middle = (x: 'fromX' | 'toX', y: 'fromY' | 'toY') => {
+      let sx = 0
+      let sy = 0
+      for (let i = 0; i < n; i++) { sx += flights[i]![x]; sy += flights[i]![y] }
+      return [sx / Math.max(1, n), sy / Math.max(1, n)]
+    }
+    uniforms.uStart.value = middle('fromX', 'fromY')
+    uniforms.uCore.value = middle('toX', 'toY')
   }
   /** Draw one frame at this progress; `fadeIn` crossfades the 3D layer in over the 2D one. */
   const render = (mix: number, fadeIn: number) => {

@@ -42,7 +42,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'Stitched',
     nameAr: 'ستيتشد',
     tagline: 'A Shopify store for a Doha abaya label.',
-    taglineAr: 'متجر Shopify لعلامة عبايات من الدوحة.',
+    taglineAr: 'عبايات من الدوحة، في متجر يليق بها.',
     year: '2024',
     tags: ['E-Commerce', 'Shopify', 'Fashion'],
     externalUrl: 'https://stitched.qa',
@@ -53,7 +53,7 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'ستيتشد علامة من الدوحة تصمم العبايات والقفاطين المحتشمة، وتطرحها في مجموعات موسمية لرمضان والعيد والشتاء. صممت نوس وبنت متجرها الإلكتروني على Shopify.',
     challenge:
       'The label sells in drops, so the store had to make each new edit easy to launch and easy to shop, with prices and checkout in Qatari riyals and a way to keep customers coming back between seasons.',
-    challengeAr: 'تطرح العلامة قطعها على دفعات، فكان على المتجر أن يجعل إطلاق كل مجموعة جديدة وتصفحها سهلاً، مع أسعار ودفع بالريال القطري، وطريقة تُبقي العملاء على تواصل بين موسم وآخر.',
+    challengeAr: 'العلامة تتجدّد مع كل موسم، فكان المطلوب متجراً يُطلق المجموعة الجديدة بلا عناء، ويسهل تصفحها، ويبيع بالريال القطري، ولا يدع العميل ينساها بين موسم وآخر.',
     solution:
       'We built the store on Shopify with collections for each seasonal edit, so the team can add pieces and launch a new edit without a developer. Prices and checkout are in QAR, and an email signup keeps customers updated on new arrivals.',
     solutionAr: 'بنينا المتجر على Shopify مع مجموعة لكل موسم، ليضيف الفريق القطع ويطلق المجموعات الجديدة دون الحاجة إلى مطوّر. الأسعار والدفع بالريال القطري، ونموذج الاشتراك بالبريد يُبقي العملاء على اطلاع بكل جديد.',
@@ -74,7 +74,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'Elite Collection',
     nameAr: 'إيليت كولكشن',
     tagline: 'Qatari footwear, crafted in Italy.',
-    taglineAr: 'أحذية قطرية، مصنوعة في إيطاليا.',
+    taglineAr: 'تصميم قطري، وصنعة إيطالية.',
     year: '2024',
     tags: ['Footwear', 'Bilingual', 'Web App'],
     externalUrl: 'https://elitecollections.qa',
@@ -85,7 +85,7 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'إيليت كولكشن علامة أحذية قطرية تأسست عام 2018. تُصمَّم أحذيتها في قطر وتُصنع في إيطاليا، وتُباع في فرعين: اللؤلؤة والريان. صممت نوس وبنت موقعها الإلكتروني.',
     challenge:
       'The brand needed a site that carries the feel of its stores, works fully in Arabic and English, and gets visitors the practical answers they need: sizing, care, and how to reach the right branch.',
-    challengeAr: 'احتاجت العلامة موقعاً ينقل إحساس متاجرها، ويعمل بالكامل بالعربية والإنجليزية، ويعطي الزائر ما يحتاجه فعلاً: المقاسات، والعناية بالحذاء، والوصول إلى الفرع المناسب.',
+    challengeAr: 'أرادت العلامة موقعاً تشعر فيه أنك داخل محلّها، بالعربية والإنجليزية كاملتين، ويعطيك ما جئت لأجله: مقاسك، وكيف تعتني بحذائك، وأقرب فرع إليك.',
     solution:
       'We built a custom Angular web app with complete Arabic and English versions, size and care guides, and a contact page that lists both stores with opening hours, maps, call and WhatsApp.',
     solutionAr: 'بنينا تطبيق ويب مخصصاً بـ Angular بنسختين كاملتين عربية وإنجليزية، مع دليل للمقاسات ودليل للعناية، وصفحة تواصل تعرض الفرعين مع مواعيد العمل والخرائط والاتصال والواتساب.',
@@ -106,7 +106,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'The Seventh Sense',
     nameAr: 'الحاسة السابعة',
     tagline: 'A bilingual Shopify store for a Qatari organic body care brand.',
-    taglineAr: 'متجر Shopify بالعربية والإنجليزية لعلامة قطرية للعناية الطبيعية بالجسم.',
+    taglineAr: 'طقس عناية قطري، في متجر يتكلم العربية والإنجليزية.',
     year: '2026',
     tags: ['Wellness', 'Shopify', 'Bilingual'],
     externalUrl: 'https://the-seventhsense.com',
@@ -117,7 +117,7 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'الحاسة السابعة علامة قطرية للعناية الطبيعية والعضوية بالجسم، تُطوَّر منتجاتها في قطر وتُصنع في المملكة المتحدة. تضم مجموعتها زيت الجسم ورذاذ الجسم ومقشر الجسم ومجموعة سفر، وتُباع أونلاين داخل قطر. صممت نوس وبنت متجر العلامة على Shopify باللغتين العربية والإنجليزية.',
     challenge:
       'The brand sells a calm, ritual-led idea of self-care, so the store had to feel unhurried while still making buying easy. It also had to read naturally in Arabic as well as English, show prices in Qatari riyals, and let the team update products and pages on its own.',
-    challengeAr: 'تقوم العلامة على فكرة العناية الهادئة كطقس يومي، فكان على المتجر أن يعكس هذا الهدوء وأن يبقى الشراء منه سهلاً. وكان لازماً أن يُقرأ بالعربية بشكل طبيعي كما بالإنجليزية، وأن تظهر الأسعار بالريال القطري، وأن يتمكن الفريق من تحديث المنتجات والصفحات بنفسه.',
+    challengeAr: 'العلامة تدعو إلى عناية هادئة تصير طقساً يومياً، فكان على المتجر أن يحمل هذا الهدوء دون أن يصعّب الشراء. ولا بد أن تُقرأ العربية فيه بسلاسة الإنجليزية، وأن تظهر الأسعار بالريال القطري، وأن يتمكن الفريق من تحديث المنتجات والصفحات بنفسه.',
     solution:
       "We built a custom Shopify theme with a soft, editorial layout: long-form brand copy, product cards with size and price, and a featured bundle on the home page. The whole store runs in English and Arabic with a right-to-left layout, checkout is in QAR, an Our Story page lays out the brand's timeline, and a newsletter signup grows its mailing list. Everything is managed from Shopify's admin.",
     solutionAr: 'بنينا قالب Shopify مخصصاً بتصميم هادئ ومريح للقراءة: نصوص تحكي قصة العلامة، وبطاقات منتجات تعرض الحجم والسعر، ومساحة بارزة لمجموعة السفر في الصفحة الرئيسية. يعمل المتجر كاملاً بالعربية والإنجليزية مع اتجاه من اليمين إلى اليسار، والدفع بالريال القطري، وصفحة «قصتنا» تعرض مسيرة العلامة، ونموذج اشتراك بالنشرة البريدية. ويُدار كل شيء من لوحة تحكم Shopify.',
@@ -139,7 +139,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'Stepler',
     nameAr: 'ستيبلر',
     tagline: 'A walking app that turns steps into rewards.',
-    taglineAr: 'تطبيق يحوّل خطوات المشي إلى مكافآت.',
+    taglineAr: 'امشِ، وخطواتك تردّ لك الجميل.',
     year: '2020',
     tags: ['Health', 'Mobile App', 'Rewards'],
     externalUrl: 'https://www.steplerapp.com',
@@ -152,10 +152,10 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'ستيبلر تطبيق يحوّل المشي اليومي إلى مكافآت. تتحول الخطوات إلى نقاط وألماس يستبدلها المستخدم بعروض من العلامات التجارية وبطاقات هدايا ومبالغ نقدية، ويمشي معه ملايين الناس في عدة دول. عمل فريقنا في عمّان على الهندسة البرمجية للمنتج.',
     challenge:
       'A rewards app only works if people trust it. Step data has to sync cleanly from the phone\'s health platform, rewards have to feel fair, and the shop has to convert, for a large audience in several markets.',
-    challengeAr: 'تطبيق المكافآت لا ينجح إلا إذا وثق به الناس. يجب أن تُنقل بيانات الخطوات بدقة من منصة الصحة في الهاتف، وأن تبدو المكافآت عادلة، وأن يبيع المتجر فعلاً، لجمهور كبير في عدة أسواق.',
+    challengeAr: 'تطبيق المكافآت رأس ماله الثقة. يجب أن تُنقل بيانات الخطوات بدقة من منصة الصحة في الهاتف، وأن تبدو المكافآت عادلة، وأن يبيع المتجر فعلاً، لجمهور كبير في عدة أسواق.',
     solution:
       'We worked across the full loop, from step tracking to rewards: reliable health-data integrations, engagement features such as challenges, leaderboards and reports, and the polish expected from a well-rated app on the App Store and Google Play.',
-    solutionAr: 'عملنا على الدورة كاملة، من تتبّع الخطوات إلى المكافآت: ربط موثوق ببيانات الصحة، وميزات تفاعل مثل التحديات ولوحات المتصدرين والتقارير، والإتقان الذي يتوقعه المستخدم من تطبيق عالي التقييم على App Store وGoogle Play.',
+    solutionAr: 'اشتغلنا على الرحلة كلها، من أول خطوة حتى المكافأة: ربط موثوق ببيانات الصحة، وميزات تفاعل مثل التحديات ولوحات المتصدرين والتقارير، والإتقان الذي يتوقعه المستخدم من تطبيق عالي التقييم على App Store وGoogle Play.',
     results: [
       { metric: 'Users', value: 'Millions', note: 'walkers in several countries' },
       { metric: 'The loop', value: 'Steps to rewards', note: 'points, offers and cash-out' },
@@ -173,7 +173,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'CureCurve Medical AI',
     nameAr: 'كيوركيرف',
     tagline: 'Software for AI-driven, personalised medical care.',
-    taglineAr: 'برمجيات لرعاية طبية شخصية يقودها الذكاء الاصطناعي.',
+    taglineAr: 'ذكاء اصطناعي يفصّل الرعاية على مقاس كل مريض.',
     year: '2021',
     tags: ['Health', 'AI', 'Medical'],
     externalUrl: 'https://curecurve.de',
@@ -186,10 +186,10 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'كيوركيرف شركة ألمانية للذكاء الاصطناعي الطبي، تجمع التقنية مع الخبرة السريرية لخدمة المرضى والأطباء وشركاء علوم الحياة. ساهم فريقنا في عمّان في هندسة منتجاتها الصحية الرقمية، ومنها مسارات رعاية شخصية مثل eLina لمرضى القلب.',
     challenge:
       'Medical software has to be clear and trustworthy. Ambitious AI only matters if doctors and patients can actually use the tools every day.',
-    challengeAr: 'البرمجيات الطبية يجب أن تكون واضحة وموثوقة. ولا قيمة لطموح الذكاء الاصطناعي إذا لم يستطع الأطباء والمرضى استخدام الأدوات كل يوم.',
+    challengeAr: 'في الطب، الغموض ليس خياراً. ومهما كان الذكاء الاصطناعي طموحاً، فلا قيمة له إن لم يستعمله الطبيب والمريض كل يوم.',
     solution:
       'We worked on the product screens that make personalised care pathways approachable, for patients, for medical professionals and for institutional partners, turning research ambition into interfaces people can use.',
-    solutionAr: 'عملنا على واجهات المنتج التي تجعل مسارات الرعاية الشخصية سهلة الفهم، للمرضى وللكوادر الطبية وللمؤسسات الشريكة، فتحوّل طموح البحث إلى أدوات يستخدمها الناس فعلاً.',
+    solutionAr: 'عملنا على واجهات المنتج التي تجعل مسارات الرعاية الشخصية سهلة الفهم، للمرضى وللكوادر الطبية وللمؤسسات الشريكة، فخرج ما في الأبحاث أدواتٍ يستعملها الناس فعلاً.',
     results: [
       { metric: 'Users', value: '2 sides', note: 'patients and clinicians' },
       { metric: 'Care', value: 'Personalised', note: 'AI and data-driven pathways' },
@@ -207,7 +207,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'Fibbl',
     nameAr: 'فيبل',
     tagline: '3D product views and virtual try-on for online stores.',
-    taglineAr: 'عرض المنتجات ثلاثي الأبعاد والتجربة الافتراضية للمتاجر الإلكترونية.',
+    taglineAr: 'جرّب المنتج قبل أن تلمسه: عرض ثلاثي الأبعاد وتجربة افتراضية للمتاجر.',
     year: '2022',
     tags: ['3D', 'AR', 'E-Commerce'],
     externalUrl: 'https://fibbl.com',
@@ -220,10 +220,10 @@ const SEED: Record<string, CaseStudyProject> = {
     overviewAr: 'تقدّم فيبل لعلامات الأحذية والإكسسوارات نسخاً ثلاثية الأبعاد واقعية من منتجاتها: عارض ثلاثي الأبعاد، وتجربة افتراضية، وواقع معزز، وصور منتجات، وإعلانات، كلها من مسح ثلاثي الأبعاد واحد. عمل فريقنا في عمّان على الهندسة البرمجية المتكاملة خلفها.',
     challenge:
       'Shoppers need to feel a product before they buy it online. 3D and AR only pay off when they load fast, track steadily and plug into real stores and ad campaigns, not when they stay as demos.',
-    challengeAr: 'يحتاج المتسوق أن يشعر بالمنتج قبل أن يشتريه أونلاين. ولا يحقق العرض ثلاثي الأبعاد والواقع المعزز نتيجة إلا إذا كان سريعاً وثابتاً ومرتبطاً بالمتاجر والحملات الإعلانية الحقيقية، لا مجرد عرض تجريبي.',
+    challengeAr: 'المتسوق أونلاين يشتري بعينه ما اعتاد أن يلمسه بيده. والعرض ثلاثي الأبعاد لا يبيع إن كان بطيئاً أو متقطعاً أو معزولاً عن المتجر والإعلان. التجربة الاستعراضية وحدها لا تكفي.',
     solution:
       'We worked on the distribution layer, so that one true-to-life 3D model powers product pages, try-on, marketing content and dynamic ads. Brands can roll out 3D across markets without rebuilding each channel.',
-    solutionAr: 'عملنا على طبقة التوزيع، ليغذّي نموذج ثلاثي الأبعاد واحد صفحات المنتجات والتجربة الافتراضية والمحتوى التسويقي والإعلانات. وهكذا تطلق العلامات العرض ثلاثي الأبعاد في أسواق متعددة دون إعادة بناء كل قناة.',
+    solutionAr: 'تولّينا الطريق من النموذج إلى المتجر، ليغذّي نموذج ثلاثي الأبعاد واحد صفحات المنتجات والتجربة الافتراضية والمحتوى التسويقي والإعلانات. وهكذا تطلق العلامات العرض ثلاثي الأبعاد في أسواق متعددة دون إعادة بناء كل قناة.',
     results: [
       { metric: 'One asset', value: 'Many uses', note: 'pages, try-on, ads' },
       { metric: 'Try-on', value: 'AR', note: 'less doubt before buying' },
@@ -241,7 +241,7 @@ const SEED: Record<string, CaseStudyProject> = {
     name: 'Technetics Group',
     nameAr: 'تكنيتكس',
     tagline: 'Engineering document and calculation systems for the nuclear industry.',
-    taglineAr: 'أنظمة للوثائق الهندسية والحسابات في قطاع الطاقة النووية.',
+    taglineAr: 'وثائق وحسابات لصناعة نووية لا تقبل «تقريباً».',
     year: '2024-2026',
     tags: ['Nuclear', 'Engineering', 'Automation'],
     externalUrl: 'https://technetics.com',
@@ -257,7 +257,7 @@ const SEED: Record<string, CaseStudyProject> = {
     challengeAr: 'في الهندسة النووية تُفحص كل وثيقة وتُراجع وتُوقَّع، ويجب أن يكون كل حساب دقيقاً. كان على البرمجيات أن تسرّع هذه العملية دون أن تتساهل في أي خطوة منها.',
     solution:
       'We built a system that generates engineering documents and routes them through review and signature, and tools for calculating reactor parts, so engineers spend less time on paperwork and more on the work itself.',
-    solutionAr: 'بنينا نظاماً يُنشئ الوثائق الهندسية ويمرّرها عبر المراجعة والتوقيع، وأدوات لحساب قطع المفاعلات، ليقضي المهندسون وقتاً أقل في الأوراق ووقتاً أكثر في العمل نفسه.',
+    solutionAr: 'بنينا نظاماً يُنشئ الوثائق الهندسية ويمرّرها عبر المراجعة والتوقيع، وأدوات لحساب قطع المفاعلات، فعاد المهندسون من مطاردة الأوراق إلى الهندسة نفسها.',
     results: [
       { metric: 'Documents', value: 'Generated', note: 'with review and signature built in' },
       { metric: 'Calculations', value: 'Reactor parts', note: 'where precision is required' },

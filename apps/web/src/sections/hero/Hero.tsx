@@ -103,8 +103,8 @@ export default function Hero({
           --fog-mid: #1C1650;
           --fog-lift: #3A2F92;
           --fog-core: rgba(84, 66, 190, .5);
-          --fig-glow-a: rgba(196, 255, 110, .95);
-          --fig-glow-b: rgba(255, 142, 64, .7);
+          --fig-glow-a: rgba(190, 246, 104, .78);
+          --fig-glow-b: rgba(255, 142, 64, .62);
           --fig-glow-d: rgba(255, 96, 128, .22);
           --fig-glow-c: rgba(150, 132, 255, .45);
           position: relative;
@@ -113,7 +113,7 @@ export default function Hero({
           align-items: center;
           min-height: min(100dvh, 860px);
           padding-block: 112px 72px;
-          --halo: rgba(112, 92, 236, .55);
+          --halo: rgba(112, 92, 236, .6);
           --mist: rgba(140, 124, 236, .2);
           overflow: hidden;
           color: var(--n-ink);
@@ -201,10 +201,11 @@ export default function Hero({
           pointer-events: none;
         }
         [dir="rtl"] .n-hero__portrait { transform: translateX(43.6%); }
-        .n-hero__sil, .n-hero__detail, .n-hero__glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
-        .n-hero__sil { filter: blur(clamp(18px, 2.6vw, 34px)); transform: scale(1.06); }
+        .n-hero__sil, .n-hero__detail, .n-hero__folds, .n-hero__glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .n-hero__folds { filter: blur(2.5px); }
+        .n-hero__sil { filter: blur(clamp(15px, 2.2vw, 30px)); transform: scale(1.05); }
         /* Close to focus, never in it: his features read, but only just. */
-        .n-hero__detail { filter: blur(clamp(7px, .9vw, 12px)); opacity: .62; }
+        .n-hero__detail { filter: blur(clamp(6px, .8vw, 11px)); opacity: .66; }
         [data-theme="light"] .n-hero__detail { opacity: .45; }
         .n-hero__glow {
           position: absolute;
@@ -215,11 +216,11 @@ export default function Hero({
         }
         [data-theme="light"] .n-hero__glow { mix-blend-mode: normal; }
         .n-hero__glow--face {
-          left: 43.6%; /* FACE in HeroPortrait */
+          left: 42.8%; /* FACE in HeroPortrait, a little toward the near eye so the light covers it */
           top: 32.25%;
           width: 50%;
-          aspect-ratio: 1.15;
-          background: radial-gradient(closest-side, var(--fig-glow-a) 0%, var(--fig-glow-a) 24%, var(--fig-glow-b) 54%, var(--fig-glow-d) 78%, transparent 100%);
+          aspect-ratio: 1;
+          background: radial-gradient(closest-side, var(--fig-glow-a) 0%, var(--fig-glow-a) 36%, var(--fig-glow-b) 62%, var(--fig-glow-d) 80%, transparent 100%);
         }
         /* Second light: cool, from below the copy, on his near shoulder (SHOULDER in HeroPortrait). */
         .n-hero__glow--chest {
@@ -229,7 +230,7 @@ export default function Hero({
           aspect-ratio: 1.1;
           background: radial-gradient(closest-side, rgba(226, 236, 255, .62) 0%, rgba(206, 214, 255, .4) 30%, var(--fig-glow-c) 58%, transparent 100%);
         }
-        [dir="rtl"] .n-hero__glow--face { left: 56.4%; }
+        [dir="rtl"] .n-hero__glow--face { left: 57.2%; }
         [dir="rtl"] .n-hero__glow--chest { left: 73%; }
         [dir="rtl"] .n-hero__halo { left: 54%; }
         @media (prefers-reduced-motion: no-preference) {
@@ -280,6 +281,8 @@ export default function Hero({
         /* On wide screens the copy steps out of the container toward the screen edge (mirrors in Arabic). */
         .n-hero__copy { margin-inline-start: calc(-1 * clamp(0px, ((100vw - var(--n-container)) / 2 - 48px) * .5, 140px)); }
         [data-theme="dark"] .n-hero .n-lead { color: rgba(232, 228, 255, .78); }
+        /* Tablets and small laptops: the lead ends before the light on his face. */
+        @media (min-width: 961px) and (max-width: 1320px) { .n-hero .n-lead { max-width: 38vw; } }
         .n-hero__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
         /* English headline in the mono face: it reads as the code around it learning to speak. */
         .n-hero[dir="ltr"] .n-hero__title {
@@ -328,6 +331,11 @@ export default function Hero({
           /* Centred on the face, not the box: the turban's tail would pull him off centre. */
           .n-hero__portrait { inset-inline-start: 50%; top: 56px; width: var(--pw); height: auto; }
           .n-hero__glow--chest { opacity: .45; }
+          /* Light theme: his robe thins out under the copy, so the dark text keeps its contrast. */
+          [data-theme="light"] .n-hero__sil {
+            -webkit-mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, .22) 60%, transparent 92%);
+            mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, .22) 60%, transparent 92%);
+          }
         }
         @media (max-width: 480px) {
           .n-hero__actions { margin-top: 4px; }

@@ -23,22 +23,13 @@ export interface GlyphSource {
   setFade(value: number): void
 }
 
-/** One strip of the Works drum as it stands on screen now, in page coordinates. */
-export interface DrumStrip {
-  x: number
-  y: number
-  w: number
-  h: number
-  /** Degrees from the front, -180..180. */
-  angle: number
+/** The grid in Why Nous, which the hero's symbols come to build, and which becomes the mind. */
+export interface GridTarget {
+  element: HTMLElement
+  /** Where each of its cubes stands, in page coordinates, and when it is due, 0 first and 1 last. */
+  points(): Array<{ x: number; y: number; when: number }>
+  /** The move's progress, and how much of the grid has landed, both 0..1. */
+  arrive(mix: number, landed: number): void
 }
 
-export interface DrumTarget {
-  strips(): DrumStrip[]
-  /** Stop the drum turning by itself, so strips stay where the symbols are headed. */
-  hold(on: boolean): void
-  /** How much of each strip's picture shows (0..1), by strip index; null shows them all. */
-  setReveal(reveal: ((index: number) => number) | null): void
-}
-
-export const glyphRegistry: { hero: GlyphSource | null; drum: DrumTarget | null } = { hero: null, drum: null }
+export const glyphRegistry: { hero: GlyphSource | null; grid: GridTarget | null } = { hero: null, grid: null }

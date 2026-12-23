@@ -35,6 +35,7 @@ export default async function ContactRoute({ locale }: { locale: Locale }) {
         contactEmail={settings['contact_email']}
         whatsapp={whatsapp}
         locale={locale}
+        motionMode={settings['hero_motion_mode'] === 'calm' || settings['hero_motion_mode'] === 'off' ? settings['hero_motion_mode'] : 'standard'}
       />
     </InnerShell>
   )

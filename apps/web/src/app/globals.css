@@ -796,6 +796,21 @@ button { font-family: inherit; background: none; border: none; }
 }
 .n-stage[data-on] { visibility: visible; }
 
+/* The home page's quiet background (components/ambient/GlyphDust): behind
+   every section, over the page colour. It dims while the stage's symbols fly. */
+.n-page:has(> .n-dust) { isolation: isolate; }
+.n-dust {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100lvh;
+  pointer-events: none;
+  transition: opacity .5s ease;
+}
+.n-stage[data-on] ~ .n-dust { opacity: .35; }
+
 /* ── Section transitions (CSS) ─────────────────────────────
    Two scroll-driven moves for the quieter home boundaries, used where the
    glyph stage does not run (docs: components/glyph-stage).
@@ -813,14 +828,14 @@ button { font-family: inherit; background: none; border: none; }
       animation-timeline: view();
       animation-range:
         entry calc(var(--arrive-i, 0) * 7%)
-        entry calc(85% + var(--arrive-i, 0) * 7%);
+        entry calc(55% + var(--arrive-i, 0) * 7%);
       transform-origin: 50% 0%;
     }
     .n-page:not([data-motion="off"]) [data-depart="fold"] { view-timeline: --n-depart block; }
     .n-page:not([data-motion="off"]) [data-depart="fold"] > .n-container {
       animation: n-depart-fold linear both;
       animation-timeline: --n-depart;
-      animation-range: exit 15% exit 100%;
+      animation-range: exit 40% exit 100%;
       transform-origin: 50% 100%;
     }
   }
@@ -831,5 +846,37 @@ button { font-family: inherit; background: none; border: none; }
 }
 @keyframes n-depart-fold {
   from { opacity: 1; transform: none; }
-  to { opacity: .3; transform: perspective(1400px) rotateX(8deg) scale(.9); }
+  to { opacity: .55; transform: perspective(1400px) rotateX(8deg) scale(.9); }
 }
+
+/* ── Page transitions (View Transitions) ─────────────────────
+   Pages change inside React <ViewTransition> boundaries (lib/morph.ts).
+   Named pairs morph: a project picture into its case-study hero, the next
+   project's card into the next hero, the contact panel into the brief.
+   Everything else cross-fades, the new page rising a little. Reduced motion
+   and the admin's "off" motion mode change pages instantly. */
+::view-transition-group(.n-morph) {
+  animation-duration: .72s;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(.n-morph),
+::view-transition-new(.n-morph) {
+  animation-duration: .72s;
+  animation-timing-function: var(--ease-drawer);
+  /* Both pictures cover the box, so the morph never squashes them. */
+  height: 100%;
+  object-fit: cover;
+}
+::view-transition-old(root) { animation: n-page-out .24s var(--ease-out) both; }
+::view-transition-new(root) { animation: n-page-in .42s var(--ease-out) .12s both; }
+@keyframes n-page-out { to { opacity: 0; } }
+@keyframes n-page-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+/* Set on <html> by the home page (GlyphStage) and kept across client navigation. */
+html[data-motion="off"]::view-transition-group(*),
+html[data-motion="off"]::view-transition-old(*),
+html[data-motion="off"]::view-transition-new(*) { animation: none !important; }

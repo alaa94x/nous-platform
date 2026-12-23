@@ -1,6 +1,7 @@
 import { CursorClick, Eye, Plus, UsersThree } from '@phosphor-icons/react/dist/ssr'
 import { getDictionary } from '@/i18n/dictionaries'
 import Manifesto from './Manifesto'
+import NameToGrid from './NameToGrid'
 import type { Locale } from '@/i18n/config'
 
 export const faqs = getDictionary('en').faq.items
@@ -8,24 +9,31 @@ export const faqs = getDictionary('en').faq.items
 interface AboutProps {
   locale?: Locale
   title?: string
+  /** Where the company's name comes from: the line above the statement. */
+  origin?: string
+  /** The name inside that line, shown in the logo-mark colour. */
+  originHighlight?: string
   body?: string
   note?: string
   /** Phrase inside the statement that gets the lime stroke. */
   highlight?: string
   /** Overrides for the three facts, by position. Empty entries keep the built-in text. */
   facts?: Array<{ title?: string; text?: string }>
-  /** Turns off the scroll-linked words and stroke; the statement shows complete. */
+  /** Turns the section's motion off: the statement and the scene show complete. */
   still?: boolean
 }
 
-export default function WhoWeAre({ locale = 'en', title, body, note, highlight, facts: factOverrides, still }: AboutProps) {
+export default function WhoWeAre({ locale = 'en', title, origin, originHighlight, body, note, highlight, facts: factOverrides, still }: AboutProps) {
   const dictionary = getDictionary(locale)
   const isAr = locale === 'ar'
+  const originText = origin || dictionary.about.origin
+  const mark = originHighlight || dictionary.about.originHighlight
+  const [before, ...rest] = originText.split(mark)
   const builtInFacts = isAr
     ? [
-        { Icon: CursorClick, value: 'مصمم ليُستخدم', label: 'الهدف أن يُستخدم، لا أن يُسلَّم' },
-        { Icon: UsersThree, value: 'طاولة واحدة', label: 'من يخطط هو من يبني' },
-        { Icon: Eye, value: 'نتائج لا تقارير', label: 'نسخ حية تجربها بنفسك' },
+        { Icon: CursorClick, value: 'صُنع ليُستخدم', label: 'التسليم سهل. الامتحان أن يُستخدم.' },
+        { Icon: UsersThree, value: 'طاولة واحدة', label: 'من يرسم الخطة ينفّذها بيده' },
+        { Icon: Eye, value: 'جرّب بنفسك', label: 'نسخ حيّة بين يديك، لا تقارير على مكتبك' },
       ]
     : [
         { Icon: CursorClick, value: 'Built to be used', label: 'Adoption is the goal, not delivery' },
@@ -43,12 +51,17 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
       <div className="n-container">
         <h2 id="about-title" className="n-sr">{title ?? dictionary.about.title}</h2>
 
-        <Manifesto
-          text={body ?? dictionary.about.body}
-          highlight={highlight ?? (isAr ? 'يُستخدم فعلاً' : 'gets used')}
-        />
-
-        <p className="n-lead n-about__note" data-reveal="copy">{note ?? dictionary.about.note}</p>
+        <div className="n-about__lead">
+          <p className="n-lead n-about__origin" data-reveal="copy">
+            {before}{rest.length > 0 && <><span className="n-about__name">{mark}</span>{rest.join(mark)}</>}
+          </p>
+          <Manifesto
+            text={body ?? dictionary.about.body}
+            highlight={highlight ?? (isAr ? 'يُستخدم فعلاً' : 'gets used')}
+          />
+          <NameToGrid rtl={isAr} still={still ?? false} replayLabel={dictionary.about.replay} />
+          <p className="n-lead n-about__note" data-reveal="copy">{note ?? dictionary.about.note}</p>
+        </div>
 
         <ul className="n-about__facts" data-reveal-group>
           {facts.map(({ Icon, value, label }) => (
@@ -90,44 +103,9 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
         /* Fallback: the colour comes in once, after the words are in. */
         .n-mf[data-armed] .n-mf__mark { transition: color .9s var(--ease-out) var(--mark-delay); }
         .n-mf[data-armed]:not([data-in]) .n-mf__mark { color: inherit; }
-        /* Where supported, the colour follows the scroll: it starts once the
-           line is fully on screen and is complete as it reaches mid-screen. */
-        @supports (animation-timeline: view()) {
-          .n-mf { view-timeline: --n-mf block; }
-          /* Words light up one after another as the line scrolls in. */
-          .n-mf .n-mf__w, .n-mf[data-armed] .n-mf__w {
-            transition: none;
-            animation: n-mf-word linear both;
-            animation-timeline: --n-mf;
-            animation-range:
-              cover calc(14% + var(--i) / var(--n) * 26%)
-              cover calc(20% + var(--i) / var(--n) * 26%);
-          }
-          /* Then the key phrase takes its colour. */
-          .n-mf .n-mf__mark, .n-mf[data-armed] .n-mf__mark {
-            transition: none;
-            animation: n-mf-ink linear both;
-            animation-timeline: --n-mf;
-            animation-range: cover 40% cover 56%;
-          }
-        }
-        @keyframes n-mf-word {
-          from { opacity: .16; transform: translateY(.3em); }
-          to { opacity: 1; transform: none; }
-        }
-        @keyframes n-mf-ink { from { color: var(--n-ink); } to { color: var(--n-mark); } }
-        /* With the glyph stage running, the words light up as al-Khwarizmi's
-           symbols land on them: the stage sets --lit (0..1) per word and
-           data-marked once the line is complete. */
-        .n-mf[data-stage] .n-mf__w {
-          animation: none !important;
-          filter: none !important;
-          opacity: calc(.16 + .84 * var(--lit, 0)) !important;
-          transform: translateY(calc((1 - var(--lit, 0)) * .3em)) !important;
-          transition: opacity .25s linear, transform .45s var(--ease-out) !important;
-        }
-        .n-mf[data-stage] .n-mf__mark { animation: none !important; color: var(--n-ink); transition: color .9s var(--ease-out) !important; }
-        .n-mf[data-stage][data-marked] .n-mf__mark { color: var(--n-mark); }
+        /* While the scene beside it plays, the phrase waits for the mind. */
+        .n-about:has(.n-n2g[data-playing]) .n-mf .n-mf__mark { color: inherit; transition: color .3s ease; }
+        .n-about:has(.n-n2g[data-done]) .n-mf .n-mf__mark { transition: color .9s var(--ease-out); }
         .n-about[data-still] .n-mf__mark { color: var(--n-mark) !important; }
         .n-about[data-still] .n-mf__w, .n-about[data-still] .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
         @media (prefers-reduced-motion: reduce) {
@@ -135,7 +113,25 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
           .n-mf__w, .n-mf__mark { transition: none !important; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
         }
 
-        .n-about__note { margin-top: 28px; }
+        /* The name's story and the statement on the start side, the scene filling the other half. */
+        .n-about__lead {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-rows: auto auto 1fr;
+          column-gap: clamp(24px, 4vw, 64px);
+        }
+        .n-about__lead > :not(.n-n2g) { grid-column: 1; }
+        .n-about__origin { margin: 0 0 24px; max-width: 46ch; }
+        .n-about__name { color: var(--n-mark); font-weight: 600; white-space: nowrap; }
+        .n-about__note { margin-top: 28px; max-width: 46ch; }
+        .n-n2g {
+          grid-column: 2; grid-row: 1 / -1; align-self: center;
+          position: relative; display: block; width: 100%; height: clamp(380px, 58vh, 560px);
+          margin: 0; padding: 0; border: 0; border-radius: var(--n-r-md); background: none; color: var(--n-mark);
+          cursor: pointer; -webkit-tap-highlight-color: transparent;
+        }
+        .n-n2g:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 4px; }
+        .n-n2g canvas { display: block; width: 100%; height: 100%; }
         .n-about__facts {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -154,6 +150,9 @@ export default function WhoWeAre({ locale = 'en', title, body, note, highlight, 
           background: var(--n-tint); color: var(--n-accent);
         }
         @media (max-width: 860px) {
+          .n-about__lead { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+          .n-about__origin { margin-bottom: 18px; }
+          .n-n2g { grid-column: 1; grid-row: auto; height: 290px; margin-top: 20px; }
           .n-about__facts { grid-template-columns: 1fr; gap: 24px; margin-top: 40px; padding-top: 28px; }
           .n-about__note { margin-top: 20px; }
         }
@@ -179,7 +178,7 @@ export function FAQ({ locale = 'en', title, intro, items }: FAQProps) {
       <div className="n-container n-faq__grid">
         <div className="n-faq__head" data-reveal="copy">
           <h2 id="faq-title" className="n-h2">{title ?? dictionary.faq.title}</h2>
-          <p className="n-lead">{intro ?? (isAr ? 'إجابات مباشرة قبل أن نبدأ.' : 'Direct answers before we begin.')}</p>
+          <p className="n-lead">{intro ?? (isAr ? 'سؤال صريح، وجواب أصرح.' : 'Direct answers before we begin.')}</p>
         </div>
 
         <div className="n-card n-faq__list">

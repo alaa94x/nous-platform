@@ -181,7 +181,7 @@ export default function Footer({
             </Link>
             <p className="n-small">
               {isAr
-                ? 'استوديو تقني يبني أنظمة الذكاء الاصطناعي والمنصات الرقمية والتطبيقات، بالعربية والإنجليزية.'
+                ? 'استوديو تقني يبني الذكاء الاصطناعي والمنصات والتطبيقات، ويتقنها بالعربية والإنجليزية معاً.'
                 : 'A technology studio building AI systems, digital platforms and apps, in Arabic and English.'}
             </p>
             <ul className="n-footer__contact">

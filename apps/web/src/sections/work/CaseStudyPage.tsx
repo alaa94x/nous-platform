@@ -1,3 +1,4 @@
+import { ViewTransition } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from '@phosphor-icons/react/dist/ssr'
@@ -6,6 +7,7 @@ import { getCaseStudies, type CaseStudyProject } from '@/lib/case-studies'
 import type { Locale } from '@/i18n/config'
 import { BRAND, ORG_ID, absolute, arPath, breadcrumbJsonLd, jsonLdScript } from '@/lib/seo'
 import { caseStudyDescription, caseStudyImageAlt, caseStudyTitle } from '@/lib/case-study-seo'
+import { MORPH_CLASS, projectMorph } from '@/lib/morph'
 
 const COPY = {
   en: {
@@ -16,7 +18,7 @@ const COPY = {
   ar: {
     back: 'العودة إلى الأعمال', visit: 'زيارة', results: 'النتائج',
     overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه', part: 'دورنا',
-    services: 'الخدمات المستخدمة', tech: 'نبنيه باستخدام', next: 'المشروع التالي',
+    services: 'خدمات المشروع', tech: 'عُدّتنا', next: 'المشروع التالي',
   },
 } as const
 
@@ -100,11 +102,14 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
       </header>
 
       <div className="n-container">
-        <figure className="n-case__media" data-reveal="media">
-          {project.imageUrl
-            ? <Image src={project.imageUrl} alt={imageAlt} fill priority sizes="(max-width: 1248px) 100vw, 1200px" />
-            : <b aria-hidden="true">{name.charAt(0)}</b>}
-        </figure>
+        {/* The picture the visitor opened grows into this hero (no scroll reveal: it must be there to land on). */}
+        <ViewTransition name={slug ? projectMorph(slug) : undefined} share={MORPH_CLASS} default="none">
+          <figure className="n-case__media">
+            {project.imageUrl
+              ? <Image src={project.imageUrl} alt={imageAlt} fill priority sizes="(max-width: 1248px) 100vw, 1200px" />
+              : <b aria-hidden="true">{name.charAt(0)}</b>}
+          </figure>
+        </ViewTransition>
       </div>
 
       {results.length > 0 && (
@@ -167,9 +172,12 @@ export default async function CaseStudyPage({ project, slug, locale = 'en' }: { 
                 <span className="n-h2">{isAr ? next.project.nameAr || next.project.name : next.project.name}</span>
                 <span className="n-body">{isAr ? next.project.taglineAr : next.project.tagline}</span>
               </span>
+              {/* P3: the next project's picture becomes the next page's hero. */}
+              <ViewTransition name={projectMorph(next.slug)} share={MORPH_CLASS} default="none">
               <span className="n-case__next-img">
                 {next.project.imageUrl ? <Image src={next.project.imageUrl} alt={caseStudyImageAlt(next.slug, next.project, locale)} fill sizes="(max-width: 900px) 100vw, 40vw" /> : <Forward size={40} weight="regular" aria-hidden="true" />}
               </span>
+              </ViewTransition>
             </Link>
           </div>
         </div>

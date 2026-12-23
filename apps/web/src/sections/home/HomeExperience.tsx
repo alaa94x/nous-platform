@@ -16,6 +16,7 @@ import type { Locale } from '@/i18n/config'
 import type { HomePageData } from '@/lib/home-data'
 import MotionObserver from '@/components/motion/MotionObserver'
 import GlyphStage from '@/components/glyph-stage/GlyphStage'
+import GlyphDust from '@/components/ambient/GlyphDust'
 import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 
 interface HomeExperienceProps {
@@ -92,6 +93,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
       <DocumentLocale locale={locale} />
       <MotionObserver />
       <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />
+      <GlyphDust mode={motionMode} />
       {shown('faq') && (
         <script
           type="application/ld+json"
@@ -116,6 +118,8 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
           <WhoWeAre
             locale={locale}
             title={setting('about_title', dictionary.about.title)}
+            origin={setting('about_origin', dictionary.about.origin)}
+            originHighlight={setting('about_origin_highlight', dictionary.about.originHighlight)}
             body={setting('about_body', dictionary.about.body)}
             note={setting('about_note', dictionary.about.note)}
             highlight={setting('about_highlight', '') || undefined}
@@ -149,7 +153,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             projects={projects}
             locale={locale}
             title={setting('works_title', dictionary.works.title)}
-            intro={setting('works_intro', locale === 'ar' ? 'مشاريع حقيقية، ونتائج حقيقية. أدِر العجلة واكتشف.' : 'Real projects, real results. Turn the wheel to explore.')}
+            intro={setting('works_intro', locale === 'ar' ? 'شغلٌ خرج إلى الناس. أدِر العجلة وشاهد.' : 'Real projects, real results. Turn the wheel to explore.')}
             autoSpin={!isOff('works_autospin')}
           />
         </SectionBoundary>
@@ -161,7 +165,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             title={setting('process_title', dictionary.process.title)}
             subtitle={setting('process_subtitle', dictionary.process.subtitle)}
             engagementTitle={setting('process_engagement_title', dictionary.process.engagementTitle)}
-            engagementIntro={setting('process_engagement_intro', locale === 'ar' ? 'نختار شكل التعاون بحسب ما يحتاجه المشروع، لا بحسب قالب جاهز.' : 'The way we work follows what the project needs, not a preset package.')}
+            engagementIntro={setting('process_engagement_intro', locale === 'ar' ? 'مشروعك يحدّد شكل التعاون، لا قالب جاهز.' : 'The way we work follows what the project needs, not a preset package.')}
             steps={[1, 2, 3, 4].map(n => ({
               label: setting(`process_step_${n}_label`, ''),
               heading: setting(`process_step_${n}_heading`, ''),
@@ -192,7 +196,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
           <FAQ
             locale={locale}
             title={setting('faq_title', dictionary.faq.title)}
-            intro={setting('faq_intro', locale === 'ar' ? 'إجابات مباشرة قبل أن نبدأ.' : 'Direct answers before we begin.')}
+            intro={setting('faq_intro', locale === 'ar' ? 'سؤال صريح، وجواب أصرح.' : 'Direct answers before we begin.')}
             items={faqItems}
           />
         </SectionBoundary>
@@ -206,6 +210,8 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             title={setting('contact_title', `${dictionary.contact.titleTop} ${dictionary.contact.titleBottom}`)}
             support={setting('contact_support', dictionary.contact.body)}
             cta={ctaLabel}
+            ideaLabel={setting('contact_idea_label', '')}
+            ideaHint={setting('contact_idea_hint', '')}
             responseNote={setting('contact_response_note', locale === 'ar' ? 'نرد خلال ٢٤ ساعة' : 'We reply within 24 hours')}
           />
         </SectionBoundary>

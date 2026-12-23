@@ -1,16 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ViewTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft, ArrowRight, Brain, Browsers, Check, CheckCircle, CircleNotch, Clock, Cloud, DeviceMobile,
   PenNib, Question, ShoppingBagOpen, WarningCircle, WhatsappLogo,
 } from '@phosphor-icons/react'
 import { getAttribution, track } from '@/lib/analytics'
+import { CONTACT_MORPH, MORPH_CLASS } from '@/lib/morph'
 import { serviceSlug } from '@/lib/service-slugs'
 import type { Locale } from '@/i18n/config'
-import CountryPicker, { COUNTRY_CODES } from './CountryPicker'
-import BriefSpec, { type BriefValues } from './BriefSpec'
+import { givenName } from '@/lib/given-name'
+import CountryPicker, { COUNTRY_CODES, countryHere } from './CountryPicker'
+import type { FieldMotionMode } from '@/sections/hero/NameMorph'
+import ContactBackdrop from './ContactBackdrop'
+import ProjectStage from './ProjectStage'
+import { STARTERS, withStarter } from './starters'
 
 export interface ContactService {
   id: string
@@ -26,6 +31,8 @@ interface ContactPageProps {
   contactEmail?: string
   whatsapp?: string
   locale?: Locale
+  /** The admin's motion setting, as on the home page. */
+  motionMode?: FieldMotionMode
 }
 
 const ICONS = { ai: Brain, 'full-stack': Browsers, mobile: DeviceMobile, ecommerce: ShoppingBagOpen, cloud: Cloud, design: PenNib } as const
@@ -38,7 +45,6 @@ const COPY = {
     phoneHelp: 'The same number works for WhatsApp.',
     q3: 'What do you need?', q3Help: 'Pick everything that applies.', notSure: 'Not sure yet', notSureHelp: "Tell us the goal and we'll suggest the path.",
     q4: 'Tell us about your idea', q4Help: 'A few lines is enough. What are you building, and for whom?', q4Ph: 'We want to build…',
-    starters: ['We want to build a new…', 'Our current product needs…', 'We would like AI to help with…'],
     errName: 'Please add your name.', errEmail: 'Enter a valid email, like name@company.com.', errPhone: 'Use digits only, or leave it empty.',
     errSvc: 'Pick at least one option, or choose "Not sure yet".', errMsg: 'Add a line or two about your idea.',
     send: 'Send your brief', sending: 'Sending…', progress: (n: number) => `${n} of 4 done`,
@@ -50,20 +56,19 @@ const COPY = {
     country: 'Country code', search: 'Search country', noCountry: 'No match',
   },
   ar: {
-    title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة قصيرة، ونرد عليك خلال 24 ساعة.',
-    q1: 'ما اسمك؟', namePh: 'اسمك الكامل',
-    q2: 'كيف نتواصل معك؟', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', optional: 'اختياري',
-    phoneHelp: 'الرقم نفسه يصلح للتواصل عبر واتساب.',
-    q3: 'بماذا نساعدك؟', q3Help: 'اختر كل ما ينطبق.', notSure: 'لست متأكداً بعد', notSureHelp: 'أخبرنا بهدفك ونقترح عليك الطريق.',
-    q4: 'أخبرنا عن فكرتك', q4Help: 'بضعة أسطر تكفي. ماذا تريد أن تبني، ولمن؟', q4Ph: 'نريد أن نبني…',
-    starters: ['نريد أن نبني…', 'منتجنا الحالي يحتاج إلى…', 'نريد أن يساعدنا الذكاء الاصطناعي في…'],
+    title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة خفيفة، ونرد عليك خلال 24 ساعة.',
+    q1: 'بمن نتشرّف؟', namePh: 'اسمك الكامل',
+    q2: 'وأين نجدك؟', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', optional: 'اختياري',
+    phoneHelp: 'رقم واحد يكفي، للاتصال والواتساب.',
+    q3: 'كيف نخدمك؟', q3Help: 'اختر كل ما ينطبق.', notSure: 'لم أقرر بعد', notSureHelp: 'قل لنا هدفك، ونقترح الطريق.',
+    q4: 'احكِ لنا فكرتك', q4Help: 'بضعة أسطر تكفي: ماذا تريد أن تبني، ولمن؟', q4Ph: 'نريد أن نبني…',
     errName: 'أضف اسمك من فضلك.', errEmail: 'أدخل بريداً صحيحاً، مثل name@company.com.', errPhone: 'استخدم أرقاماً فقط، أو اترك الحقل فارغاً.',
-    errSvc: 'اختر خياراً واحداً على الأقل، أو «لست متأكداً بعد».', errMsg: 'أضف سطراً أو سطرين عن فكرتك.',
+    errSvc: 'اختر خياراً واحداً على الأقل، أو «لم أقرر بعد».', errMsg: 'أضف سطراً أو سطرين عن فكرتك.',
     send: 'أرسل طلبك', sending: 'جارٍ الإرسال…', progress: (n: number) => `${n} من 4`,
-    failed: 'تعذّر الإرسال. حاول مرة أخرى، أو تواصل معنا مباشرة:',
-    summary: 'موجزك', sName: 'الاسم', sReply: 'نرد على', sPhone: 'الهاتف', sNeeds: 'الاحتياج', sIdea: 'الفكرة', empty: 'لم يُضف بعد',
-    reply: 'نرد خلال 24 ساعة', talkLead: 'تفضّل الحديث؟', talk: 'راسلنا عبر واتساب',
-    doneTitle: (n: string) => (n ? `شكراً ${n}، وصلنا طلبك.` : 'شكراً، وصلنا طلبك.'),
+    failed: 'لم يصلنا طلبك. جرّب مرة أخرى، أو كلّمنا مباشرة:',
+    summary: 'موجزك', sName: 'الاسم', sReply: 'نرد على', sPhone: 'الهاتف', sNeeds: 'الاحتياج', sIdea: 'الفكرة', empty: 'بانتظارك',
+    reply: 'نرد خلال 24 ساعة', talkLead: 'تحب الكلام أكثر؟', talk: 'راسلنا عبر واتساب',
+    doneTitle: (n: string) => (n ? `وصلتنا فكرتك، شكراً ${n}.` : 'وصلتنا فكرتك، شكراً لك.'),
     doneBody: (e: string) => `سنرد عليك على ${e} خلال 24 ساعة.`, doneWa: 'راسلنا عبر واتساب', doneHome: 'العودة إلى الرئيسية', again: 'أرسل طلباً آخر',
     country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج',
   },
@@ -88,7 +93,7 @@ const subscribeWide = (onChange: () => void) => {
 const readWide = () => window.matchMedia(WIDE_QUERY).matches
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-export default function ContactPage({ services, contactEmail = 'we@nous.qa', whatsapp = '+97477484004', locale = 'en' }: ContactPageProps) {
+export default function ContactPage({ services, contactEmail = 'we@nous.qa', whatsapp = '+97477484004', locale = 'en', motionMode = 'standard' }: ContactPageProps) {
   const isAr = locale === 'ar'
   const copy = COPY[locale]
   const Forward = isAr ? ArrowLeft : ArrowRight
@@ -147,12 +152,10 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
         if (draft) {
           setName(draft.name ?? ''); setEmail(draft.email ?? ''); setPhone(draft.phone ?? '')
           setMessage(draft.message ?? ''); setPicked(Array.isArray(draft.picked) ? toKeys(draft.picked, services) : [])
-          if (draft.countryIso) setCountryIso(draft.countryIso)
-        } else {
-          const region = navigator.language.split('-')[1]?.toUpperCase()
-          const match = COUNTRY_CODES.find(item => item.iso === region)
-          if (match) setCountryIso(match.iso)
+          if (draft.phone && draft.countryIso) setCountryIso(draft.countryIso)
         }
+        // No number yet: the country is still ours to guess.
+        if (!draft?.phone) setCountryIso(countryHere() ?? 'QA')
       } catch { /* storage blocked: start empty */ }
       restored.current = true
     })
@@ -199,8 +202,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   }, [])
 
   const addStarter = (label: string) => {
-    const starter = label.replace(/…$/, '')
-    setMessage(current => (current.trim() ? `${current.trimEnd()}\n${starter} ` : `${starter} `))
+    setMessage(current => withStarter(current, label))
     requestAnimationFrame(() => {
       const box = messageRef.current
       if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length) }
@@ -247,28 +249,36 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   }
 
   const blur = (field: string) => () => setTouched(current => ({ ...current, [field]: true }))
-  const firstName = name.trim().split(/\s+/)[0] ?? ''
-  const brief: BriefValues = {
-    name: name.trim(),
-    email: hasEmail ? email.trim() : '',
-    phone: phoneDigits && hasPhone ? `${countryCode} ${phone.trim()}` : '',
-    needs: picked.flatMap(key => {
-      const label = labelOf(key)
-      if (!label) return []
-      const service = services.find(item => item.id === key)
-      return [{ label, slug: key === NOT_SURE ? NOT_SURE : serviceSlug(service?.name) ?? '' }]
-    }),
-    idea: message,
-  }
+  const firstName = givenName(name)
+  const slugs = picked.map(key => (key === NOT_SURE ? NOT_SURE : serviceSlug(services.find(item => item.id === key)?.name) ?? ''))
+  const stage = (className: string, sent = false) => (
+    <ProjectStage className={className} rtl={isAr} calm={motionMode !== 'standard'} name={name.trim()} slugs={slugs} reachable={hasEmail} idea={message} sent={sent} />
+  )
+  const idea = message.trim().replace(/\s+/g, ' ')
+  const summary = (
+    <dl className="n-sum">
+      {[
+        [copy.sName, name.trim()],
+        [copy.sReply, hasEmail ? email.trim() : ''],
+        [copy.sNeeds, pickedLabels.join(isAr ? '، ' : ', ')],
+        [copy.sIdea, idea.length > 90 ? `${idea.slice(0, 90).trimEnd()}…` : idea],
+      ].map(([term, value]) => (
+        <div key={term} data-empty={!value || undefined}><dt>{term}</dt><dd><bdi>{value || copy.empty}</bdi></dd></div>
+      ))}
+    </dl>
+  )
 
   if (status === 'done') {
     return (
+      <>
+      <ContactBackdrop share={1} sent mode={motionMode} />
       <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
         <div className="n-card n-form-done" role="status">
           <CheckCircle className="n-form-done__icon" size={64} weight="light" aria-hidden="true" />
           <h1 ref={doneRef} tabIndex={-1} className="n-h2">{copy.doneTitle(firstName)}</h1>
           <p className="n-lead">{copy.doneBody(email.trim())}</p>
-          <BriefSpec locale={locale} values={brief} received done={4} />
+          {stage('n-form-done__stage', true)}
+          {summary}
           <div className="n-form-done__actions">
             <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--primary"><WhatsappLogo size={18} aria-hidden="true" />{copy.doneWa}</a>
             <Link href={isAr ? '/ar' : '/'} className="n-btn n-btn--secondary">{copy.doneHome}</Link>
@@ -277,6 +287,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
         </div>
         <FormStyles />
       </section>
+      </>
     )
   }
 
@@ -290,6 +301,8 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   )
 
   return (
+    <>
+    <ContactBackdrop share={doneCount / 4} mode={motionMode} />
     <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
       <header className="n-form-head">
         <h1 className="n-h1">{copy.title}</h1>
@@ -346,11 +359,13 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
               </button>
             </div>
             <FieldError id="cp-svc-err" text={errors.svc} />
+            {/* Phones: the project stands under the choices, so each one is seen landing. */}
+            {!wide && stage('n-form__stage')}
           </Step>
 
           <Step n={4} done={hasMsg} title={copy.q4} help={copy.q4Help} htmlFor="cp-message">
             <div className="n-chips n-starters">
-              {copy.starters.map(starter => (
+              {STARTERS[locale].map(starter => (
                 <button key={starter} type="button" className="n-chip n-starter" onClick={() => addStarter(starter)}>{starter}</button>
               ))}
             </div>
@@ -359,9 +374,6 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
               aria-invalid={Boolean(errors.msg)} aria-describedby={errors.msg ? 'cp-msg-err' : undefined} />
             <FieldError id="cp-msg-err" text={errors.msg} />
           </Step>
-
-          {/* Phones: the spec writes itself under the questions as they are answered. */}
-          {!wide && <BriefSpec locale={locale} values={brief} variant="strip" done={doneCount} />}
 
           <div className="n-form__foot">
             {status === 'error' && (
@@ -381,14 +393,19 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
           </div>
         </form>
 
-        <aside className="n-card n-brief" aria-label={copy.summary}>
+        {/* P2: the home page's contact panel lands here, its glyphs carried on by the brief's field. */}
+        <ViewTransition name={CONTACT_MORPH} share={MORPH_CLASS} default="none">
+        <aside className="n-card n-brief" data-dust="quiet" aria-label={copy.summary}>
+          {wide && stage('n-brief__stage')}
           <h2 className="n-h3">{copy.summary}</h2>
-          <BriefSpec locale={locale} values={brief} done={doneCount} />
+          {summary}
           <div className="n-brief__wa"><a href={waHref} target="_blank" rel="noopener noreferrer" className="n-wa"><WhatsappLogo size={18} aria-hidden="true" /><span>{copy.talkLead} <span className="n-wa__cta">{copy.talk}</span></span></a></div>
         </aside>
+        </ViewTransition>
       </div>
       <FormStyles />
     </section>
+    </>
   )
 }
 
@@ -437,7 +454,7 @@ function FormStyles() {
       .n-form-progress span { display: block; height: 100%; background: var(--n-action); transform-origin: left center; transition: transform var(--motion-ui) var(--ease-out); }
       [dir="rtl"] .n-form-progress span { transform-origin: right center; }
 
-      .n-form-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 24px; align-items: start; }
+      .n-form-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
       .n-form { padding: 8px 32px 32px; }
       .n-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 18px; padding: 28px 0; }
       .n-step + .n-step { border-top: 1px solid var(--n-line); }
@@ -511,8 +528,8 @@ function FormStyles() {
       .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { background: var(--n-action); border-color: var(--n-action); }
       @media (hover: hover) and (pointer: fine) { .n-svc-pick__item:hover { border-color: var(--n-mark); } }
 
-      .n-starters { gap: 8px; }
-      .n-starter { min-height: 34px; padding: 0 12px; cursor: pointer; border: 1px solid transparent; transition: border-color var(--motion-ui) ease; }
+      .n-starters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .n-starter { min-height: 40px; padding: 8px 12px; white-space: normal; text-align: start; line-height: 1.35; cursor: pointer; border: 1px solid transparent; transition: border-color var(--motion-ui) ease; }
       @media (hover: hover) and (pointer: fine) { .n-starter:hover { border-color: var(--n-mark); color: var(--n-ink); } }
 
       .n-form__foot { display: grid; gap: 16px; padding: 28px 0 0 50px; border-top: 1px solid var(--n-line); }
@@ -527,7 +544,16 @@ function FormStyles() {
       .n-spin { animation: spin-cw .9s linear infinite; }
       .n-form-bar { display: none; }
 
-      .n-brief { position: sticky; top: 104px; display: grid; gap: 18px; padding: 28px; }
+      /* The project's panel lets the page's light through; the form's own stays solid for reading. */
+      .n-brief { position: sticky; top: 88px; display: grid; gap: 14px; padding: 0 28px 24px; overflow: hidden; background: color-mix(in srgb, var(--n-card) 46%, transparent); }
+      .n-brief__stage { margin-inline: -28px; height: clamp(220px, calc(100dvh - 420px), 470px); }
+      .n-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+      .n-sum > div { min-width: 0; }
+      .n-sum dt { font-size: 13px; color: var(--n-body); }
+      .n-sum dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--n-ink); overflow-wrap: anywhere; }
+      .n-sum [data-empty] dd { font-weight: 400; color: var(--n-body); }
+      .n-form__stage { height: 270px; margin-top: 4px; border-radius: var(--n-r-sm); background: rgb(var(--n-tone) / .05); }
+      .n-form-done__stage { width: 100%; height: clamp(260px, 42dvh, 400px); }
       .n-brief__wa { padding-top: 16px; border-top: 1px solid var(--n-line); }
       /* WhatsApp: the quick way out, underlined in the brand's lime. */
       .n-wa {
@@ -542,13 +568,14 @@ function FormStyles() {
       @media (hover: hover) and (pointer: fine) { .n-wa:hover .n-wa__cta { text-decoration-thickness: 4px; } }
       .n-form__wa { display: none; }
 
-      .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 56px 32px; text-align: center; }
+      .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 32px; text-align: center; }
       .n-form-done h1:focus { outline: none; }
       .n-form-done__icon { color: var(--n-accent); animation: n-done-pop .6s var(--ease-out) both; }
-      .n-form-done .n-spec { width: 100%; text-align: start; }
+      .n-form-done .n-sum { width: 100%; text-align: start; }
       .n-form-done__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
       @keyframes n-done-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+      @media (max-width: 1180px) { .n-form__pair { grid-template-columns: 1fr; } }
       @media (max-width: 900px) {
         .n-form-grid { grid-template-columns: 1fr; }
         .n-brief { position: static; order: -1; display: none; }
@@ -561,7 +588,6 @@ function FormStyles() {
         .n-step__dot { display: none; }
         .n-form__pair, .n-svc-pick { grid-template-columns: 1fr; }
         .n-form-done { padding: 40px 16px; }
-        .n-form-done .n-spec__code { padding: 16px 14px 18px; font-size: 12.5px; }
         .n-form__foot { padding: 24px 0 0; }
         [dir="rtl"] .n-form__foot { padding: 24px 0 0; }
         .n-form__send-row .n-form__send { display: none; }
