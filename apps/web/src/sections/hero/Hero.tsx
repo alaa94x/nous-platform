@@ -36,12 +36,12 @@ const glitch = (name: string, share: number) => {
   const at = (t: number) => `${(t * share * 100).toFixed(2)}%`
   const ghost = (way: number, turn: number) => BURST.map(([t], i) => {
     const [, x, top, bottom] = BURST[(i + turn) % BURST.length]!
-    return `${at(t)} { opacity: 1; transform: translateX(${x * way}px); clip-path: inset(${top}% -20px ${bottom}% -20px); }`
+    return `${at(t)} { transform: translateX(${x * way}px); clip-path: inset(${top}% -20px ${bottom}% -20px); }`
   }).join(' ')
   return `
     @keyframes ${name}-line { ${BURST.map(([t, x], i) => `${at(t)} { transform: translateX(${i % 3 === 1 ? x / 3 : 0}px) skewX(${i % 3 === 1 ? x / 2 : 0}deg); }`).join(' ')} ${at(1)}, 100% { transform: none; } }
-    @keyframes ${name}-a { ${ghost(1, 0)} ${at(1)}, 100% { opacity: 0; } }
-    @keyframes ${name}-b { ${ghost(-1, 3)} ${at(1)}, 100% { opacity: 0; } }`
+    @keyframes ${name}-a { ${ghost(1, 0)} ${at(1)}, 100% { transform: none; clip-path: inset(0 0 100% 0); } }
+    @keyframes ${name}-b { ${ghost(-1, 3)} ${at(1)}, 100% { transform: none; clip-path: inset(0 0 100% 0); } }`
 }
 
 /**
@@ -327,9 +327,10 @@ export default function Hero({
            Whole lines are repeated, never letters, so Arabic keeps its joins. */
         .n-hero__line { position: relative; --ghost-a: #BEF668; --ghost-b: #8F7BFF; }
         [data-theme="light"] .n-hero__line { --ghost-a: #7C3AED; --ghost-b: #5E9410; }
+        /* At rest they are clipped away, not transparent: a line turning visible later would be measured as late content. */
         .n-hero__line::before, .n-hero__line::after {
           content: attr(data-text); content: attr(data-text) / '';
-          position: absolute; inset: 0; opacity: 0; pointer-events: none; color: var(--ghost-a);
+          position: absolute; inset: 0; clip-path: inset(0 0 100% 0); pointer-events: none; color: var(--ghost-a);
         }
         .n-hero__line::after { color: var(--ghost-b); }
         @media (prefers-reduced-motion: no-preference) {
