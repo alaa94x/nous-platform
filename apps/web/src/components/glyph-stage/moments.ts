@@ -62,12 +62,25 @@ export function heroToAbout({ engine, gsap, ScrollTrigger, rtl, mobile, show }: 
   const link = settleable({
     gsap,
     ScrollTrigger,
-    trigger: { trigger: hero, start: 'top+=40 top', endTrigger: scene, end: 'center 68%' },
+    trigger: {
+      trigger: hero,
+      start: 'top+=40 top',
+      // On a tall screen the grid stands in view from the start; the move still gets a stretch of scroll of its own.
+      end: () => {
+        const box = scene.getBoundingClientRect()
+        return Math.max(box.top + window.scrollY + box.height / 2 - window.innerHeight * 0.68, 40 + window.innerHeight * 0.3)
+      },
+    },
     draw,
     // On phones the stream crosses the copy, so there it steps back while it finishes.
     rest: mobile ? 0.3 : 0.85,
     onRefresh: () => { loaded = false },
     // Still on the hero, the grid not in view yet: the symbols go back to the face.
+    // Loaded late, with the grid already on screen and still empty: the symbols come to it then.
+    play: () => {
+      const box = scene.getBoundingClientRect()
+      return box.bottom > window.innerHeight * 0.2 && box.top < window.innerHeight * 0.8
+    },
     goal: () => (scene.getBoundingClientRect().top > window.innerHeight * 0.8 ? 0 : 1),
   })
   draw(link.state)

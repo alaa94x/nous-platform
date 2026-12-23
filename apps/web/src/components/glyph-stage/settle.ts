@@ -19,13 +19,15 @@ const SETTLE = 1.5
 interface SettleOptions {
   gsap: typeof GSAP
   ScrollTrigger: typeof ST
-  trigger: { trigger: Element; endTrigger?: Element; start: string; end: string }
+  trigger: { trigger: Element; start: string; end: () => number }
   /** Takes the state, since ScrollTrigger may refresh before settleable() returns. */
   draw: (state: MomentState) => void
   /** Drop measured positions: the page's layout changed. */
   onRefresh: () => void
   /** Which end to finish at when the visitor stops part way. Forward unless told otherwise. */
   goal?: () => 0 | 1
+  /** Asked once, when the page is already part way down as the stage arrives: play the move by itself rather than show its end. */
+  play?: () => boolean
   /** Opacity the symbols drop to while finishing, so copy under them stays readable. */
   rest: number
 }
@@ -37,13 +39,16 @@ interface SettleOptions {
  * continues from where it settled (the anchor) and still reaches 0 and 1 at
  * the trigger's own start and end, so nothing jumps.
  */
-export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal = () => 1, rest }: SettleOptions) {
+export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal = () => 1, play, rest }: SettleOptions) {
   const state: MomentState = { mix: 0, veil: 1, settling: false }
   const veil = { value: 1 }
   let last = 0
   let anchor = { p: 0, m: 0 }
   /** True from the moment it starts finishing by itself until the next scroll. */
   let parked = false
+  let fresh = true
+  /** Playing by itself from the start; a new layout does not cut it short. */
+  let playing = false
 
   const target = (p: number) => {
     if (p <= 0) return 0
@@ -73,6 +78,7 @@ export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal
     ...trigger,
     invalidateOnRefresh: true,
     onUpdate: self => {
+      playing = false
       if (parked) {
         anchor = { p: last, m: state.mix }
         parked = false
@@ -87,11 +93,22 @@ export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal
     },
     onRefresh: self => {
       onRefresh()
+      if (playing && self.progress > 0) { last = self.progress; return }
+      playing = false
       idle.pause()
       gsap.killTweensOf([state, veil])
       state.veil = veil.value = 1
       state.settling = false
       last = self.progress
+      if (fresh && last > 0 && play?.()) {
+        fresh = false
+        playing = parked = state.settling = true
+        anchor = { p: 0, m: 0 }
+        state.mix = 0
+        run(1, SETTLE * 1.4, 'sine.inOut').eventCallback('onComplete', () => { playing = state.settling = false })
+        return
+      }
+      fresh = false
       // Laid out anew part way through: show the finished state, without a move.
       state.mix = last <= 0 ? 0 : last >= 1 ? 1 : goal()
       anchor = { p: 0, m: 0 }

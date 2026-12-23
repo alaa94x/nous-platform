@@ -32,4 +32,5 @@ export interface GridTarget {
   arrive(mix: number, landed: number): void
 }
 
-export const glyphRegistry: { hero: GlyphSource | null; grid: GridTarget | null } = { hero: null, grid: null }
+/** `coming` is true while the stage is loading or running: the grid then waits for its symbols instead of building itself. */
+export const glyphRegistry: { hero: GlyphSource | null; grid: GridTarget | null; coming: boolean } = { hero: null, grid: null, coming: false }

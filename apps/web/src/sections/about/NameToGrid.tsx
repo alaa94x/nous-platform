@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useScroll } from 'motion/react'
 import { brainVoxels } from '@/lib/brain-shape'
 import { glyphRegistry } from '@/components/glyph-stage/registry'
 
@@ -44,12 +45,13 @@ const hash = (n: number) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) %
  * left, the one that gets used, and it rises, breaks into small cubes and
  * gathers again as a mind. The story runs by the clock once the grid stands;
  * scrolling back takes it down again. Without the symbols (no glyph stage, or
- * a jump straight here) the grid builds itself as soon as it is seen. A click
+ * a jump straight here) the grid builds itself once it is seen and the page has moved. A click
  * tells the story again.
  * Under reduced motion or with motion off, only the last picture shows.
  */
 export default function NameToGrid({ rtl, still, replayLabel }: { rtl: boolean; still: boolean; replayLabel: string }) {
   const ref = useRef<HTMLButtonElement>(null)
+  const { scrollY } = useScroll()
 
   useEffect(() => {
     const root = ref.current
@@ -273,7 +275,9 @@ export default function NameToGrid({ rtl, still, replayLabel }: { rtl: boolean; 
     const wake = () => { if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(loop) } }
     /** Builds the grid alone, unless the hero's symbols are bringing it. */
     const ready = () => {
-      if (quiet || alone || built > 0 || !visible || !w || (carried !== null && carried < 1)) return
+      if (quiet || alone || built > 0 || !visible || !w || (carried === null ? glyphRegistry.coming : carried < 1)) return
+      // On a tall screen it is in view from the start; it still waits for the visitor to set off.
+      if (window.scrollY < 40) return
       alone = true
       // The statement's key phrase waits for the one that gets used (About.tsx).
       state('playing')
@@ -331,6 +335,7 @@ export default function NameToGrid({ rtl, still, replayLabel }: { rtl: boolean; 
       },
     }
     if (!quiet) glyphRegistry.grid = target
+    const offScroll = scrollY.on('change', ready)
 
     const onMove = (e: PointerEvent) => {
       if (quiet || e.pointerType === 'touch') return
@@ -370,6 +375,7 @@ export default function NameToGrid({ rtl, still, replayLabel }: { rtl: boolean; 
     return () => {
       cancelled = true
       cancelAnimationFrame(raf)
+      offScroll()
       io.disconnect()
       ro.disconnect()
       theme.disconnect()
@@ -379,7 +385,7 @@ export default function NameToGrid({ rtl, still, replayLabel }: { rtl: boolean; 
       if (glyphRegistry.grid === target) glyphRegistry.grid = null
       state(null)
     }
-  }, [rtl, still])
+  }, [rtl, still, scrollY])
 
   return (
     <button ref={ref} type="button" className="n-n2g" data-dust="quiet" aria-label={replayLabel}>
