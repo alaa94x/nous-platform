@@ -129,7 +129,7 @@ function spread(vertices: Float32Array, index: ArrayLike<number>, count: number)
   return out
 }
 
-export async function makeShape(name: ShapeName, count: number, phone: boolean): Promise<Shape> {
+export async function makeShape(name: Exclude<ShapeName, 'globe'>, count: number, phone: boolean): Promise<Shape> {
   const solid = name === 'brain' ? mind(phone ? 0.105 : 0.088) : await read(name)
   return { ...solid, points: spread(solid.vertices, solid.index, count) }
 }

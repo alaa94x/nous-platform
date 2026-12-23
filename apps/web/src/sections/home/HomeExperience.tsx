@@ -95,7 +95,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
   }
 
   // The hero is entered only when something of the world lies behind it.
-  const Gate = world && (shown('about') || shown('capabilities')) ? world.WorldGate : Fragment
+  const Gate = world && (shown('about') || shown('capabilities') || shown('story')) ? world.WorldGate : Fragment
 
   return (
     <div className="n-page" lang={locale} dir={dictionary.direction} data-motion={motionMode}>
@@ -146,7 +146,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               highlight={setting('about_highlight', '') || undefined}
               note={setting('about_note', dictionary.about.note)}
               facts={[1, 2, 3].map(n => ({ title: setting(`about_fact_${n}_title`, ''), text: setting(`about_fact_${n}_text`, '') }))}
-              hands={shown('capabilities')}
+              hands={shown('capabilities') || shown('story')}
             />
           ) : (
           <WhoWeAre
@@ -172,6 +172,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               title={setting('capabilities_title', dictionary.capabilities.title)}
               subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
               joins
+              hands={shown('story')}
             />
           ) : (
           <Capabilities
@@ -185,11 +186,17 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
         )}
         {shown('story') && (
         <SectionBoundary name="story">
+          {world && motionMode === 'standard' ? (
+            <world.WithoutWorld instead={<Story locale={locale} contactLabel={ctaLabel} setting={setting} />}>
+              <world.WorldStory locale={locale} contactLabel={ctaLabel} setting={setting} joins={shown('about') || shown('capabilities')} />
+            </world.WithoutWorld>
+          ) : (
           <Story
             locale={locale}
             contactLabel={ctaLabel}
             setting={setting}
           />
+          )}
         </SectionBoundary>
         )}
         {shown('works') && (

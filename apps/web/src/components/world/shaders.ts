@@ -13,6 +13,21 @@ const ALONG = /* glsl */ `
   float along(vec3 p, float dir) { return clamp(0.5 + (p.x * dir * 0.82 - p.y * 0.36) / 2.5, 0.0, 1.0); }
 `
 
+/** The way, as places the visitor sees: `s` is how far ahead of them. */
+const WAY = /* glsl */ `
+  uniform vec3 uWay[40];
+  vec3 wayAt(float s) {
+    float k = clamp((s + 4.0) / 32.0 * 39.0, 0.0, 38.999);
+    int i = int(k);
+    return mix(uWay[i], uWay[i + 1], fract(k));
+  }
+  mat3 wayFrame(float s) {
+    vec3 on = normalize(wayAt(s + 0.8) - wayAt(s - 0.8) + vec3(0.0, 0.0, -1e-4));
+    vec3 right = normalize(cross(on, vec3(0.0, 1.0, 0.0)));
+    return mat3(right, cross(right, on), on);
+  }
+`
+
 export const solidVertex = COMMON + ALONG + /* glsl */ `
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNormal;
@@ -120,7 +135,7 @@ export const solidFragment = COMMON + /* glsl */ `
   }
 `
 
-export const symbolVertex = COMMON + ALONG + /* glsl */ `
+export const symbolVertex = COMMON + ALONG + WAY + /* glsl */ `
   layout(location=0) in vec4 aFrom;   // place, material (or, from the hero: glyph, below)
   layout(location=1) in vec4 aTo;
   layout(location=2) in vec4 aSeed;   // three randoms, glyph
@@ -128,6 +143,7 @@ export const symbolVertex = COMMON + ALONG + /* glsl */ `
   uniform mat4 uFrom;
   uniform mat4 uTo;
   uniform float uMix;
+  uniform vec2 uRiver;    // the stretch of the way between what they leave and what they make
   uniform float uDir;
   uniform float uHero;    // 1 when they come off the hero's figure
   uniform float uPx;      // device px of one world unit at the picture's distance
@@ -143,26 +159,22 @@ export const symbolVertex = COMMON + ALONG + /* glsl */ `
     float a = aSeed.x, b = aSeed.y, c = aSeed.z;
     float off = mix(along(aFrom.xyz, uDir), 0.1 + 0.8 * a, uHero);
     float on = along(aTo.xyz, uDir);
-    // First half: off what stood here, out and past the visitor.
-    float leave = clamp((uMix - off * 0.16) / 0.32, 0.0, 1.0);
-    // Second half: from far ahead, round the way in, onto what is written next.
-    float come = clamp((uMix - 0.26) / (0.18 + on * 0.46), 0.0, 1.0);
-    float gone = step(1.0, leave) * step(0.26, uMix);
-    float t = mix(leave * 0.5, 0.5 + come * 0.5, gone);
+    // Off what stood here, down the way ahead of the visitor, and onto what is written next.
+    float begin = off * 0.16;
+    float t = clamp((uMix - begin) / (0.44 + on * 0.46 - begin), 0.0, 1.0);
+    float gone = step(0.5, t);
+    float leave = clamp(t / 0.3, 0.0, 1.0);
+    float come = clamp((t - 0.62) / 0.38, 0.0, 1.0);
 
     vec3 here = (uFrom * vec4(aFrom.xyz, 1.0)).xyz;
-    float k = leave * leave;
-    vec2 ray = normalize(here.xy + vec2(a - 0.5, b - 0.5) * 1.6 + 1e-3);
-    here.xy += ray * k * (0.7 + 2.0 * c) + vec2(-ray.y, ray.x) * k * 0.7 * (b - 0.3);
-    here.z += k * (5.0 + 5.0 * b);
-
     vec3 there = (uTo * vec4(aTo.xyz, 1.0)).xyz;
-    float e = come * come * (3.0 - 2.0 * come);
-    float turn = 6.2831853 * a + (1.0 - e) * 2.4;
-    vec3 ring = vec3(cos(turn) * 1.5, sin(turn), 0.0) * (1.5 + 1.9 * b) - vec3(0.0, 0.0, 3.0 + 11.0 * c);
-    ring.xy += uTo[3].xy * 0.8;   // about the thing's own axis, clear of the copy
-    there = mix(ring, there, e);
-    vec3 p = mix(here, there, gone);
+    // The river: it winds about the way, each symbol on its own strand.
+    float s = mix(uRiver.x, uRiver.y, t * t * (3.0 - 2.0 * t)) + (c - 0.5) * 5.0 * sin(3.14159265 * t);
+    float turn = 6.2831853 * a + t * 3.6;
+    mat3 frame = wayFrame(s);
+    vec3 river = wayAt(s) + (frame[0] * cos(turn) + frame[1] * sin(turn)) * (0.22 + 1.15 * b * b);
+    vec3 p = mix(here, river, leave * leave * (3.0 - 2.0 * leave));
+    p = mix(p, there, come * come * (3.0 - 2.0 * come));
     float arc = sin(3.14159265 * t);
 
     // A few never land: they stay about the finished thing.
@@ -183,13 +195,13 @@ export const symbolVertex = COMMON + ALONG + /* glsl */ `
     float glyphShare = max(symbol, uHero * (1.0 - gone));
     float size = mix(uPx * 0.02, uFont * (0.75 + 0.6 * c), glyphShare);
     size = mix(size, uFont * aHero.z, uHero * (1.0 - gone));
-    gl_PointSize = clamp(size * 6.0 / clip.w, 1.0, 64.0);
+    gl_PointSize = clamp(size * 6.0 / clip.w, 1.0, mix(uPx * 0.028, 64.0, glyphShare));
     vGlyph = glyphShare > 0.5 ? (uHero > 0.5 && gone < 0.5 ? aHero.x : aSeed.w) : -1.0;
 
     // Standing, the solid shows and its symbols are gone.
-    float shown = mix(smoothstep(0.0, 0.12, leave), smoothstep(0.0, 0.25, come) * (1.0 - smoothstep(0.86, 1.0, come)), gone);
+    float shown = mix(smoothstep(0.0, 0.2, leave), 1.0 - smoothstep(0.86, 1.0, come), gone);
     float lifted = mix(shown, mix(mix(aHero.y, 1.0, smoothstep(0.0, 0.5, leave)), shown, gone), uHero);
-    float near = smoothstep(0.4, 1.8, clip.w) * smoothstep(21.0, 13.0, clip.w);
+    float near = smoothstep(1.2, 4.6, clip.w) * smoothstep(30.0, 18.0, clip.w);
     float alpha = max(lifted * mix(0.95, 0.7, symbol), stay * 0.5) * near;
     float heat = smoothstep(0.35, 0.95, come) * gone + step(0.9, a) * 0.8;
     vec3 ink = mix(uFly, uInk[int(aTo.w + 0.5)], smoothstep(0.55, 0.9, t) * (1.0 - glyphShare) * 0.6);
@@ -202,12 +214,13 @@ export const symbolVertex = COMMON + ALONG + /* glsl */ `
  * middle where the content stands, and rings of them to go through. Scrolling
  * moves the visitor down it; drawn again a little further back, they streak.
  */
-export const dustVertex = COMMON + /* glsl */ `
+export const dustVertex = COMMON + WAY + /* glsl */ `
   layout(location=2) in vec4 aSeed;
   uniform float uTravel;
   uniform float uTrail;   // which echo of the streak, 0 the symbol itself
   uniform float uSpeed;   // 0 standing, 1 at full scroll
   uniform float uRing;    // how many of them form the two rings
+  uniform float uThread;  // how many run on ahead, towards the next thing
   uniform float uTime;
   uniform float uAspect;
   uniform float uPx;
@@ -222,13 +235,16 @@ export const dustVertex = COMMON + /* glsl */ `
     float id = float(gl_VertexID);
     float ring = step(id, uRing - 0.5);
     float start = mix(aSeed.x, 0.18 + 0.5 * mod(id, 2.0), ring);
-    // What the visitor passes comes round again far ahead.
-    float z = fract(start + uTravel) * 26.0 - 20.0 - uTrail * uSpeed * 0.34;
-    float angle = mix(aSeed.y * 6.2831853, id / uRing * 6.2831853 + uTime * 0.03 + z * 0.05, ring);
-    float wide = mix(1.0 + 3.2 * aSeed.z, 2.2, ring);
-    vec3 p = vec3(cos(angle) * wide * mix(1.0, uAspect, 0.6), sin(angle) * wide, z);
+    float thread = step(uRing - 0.5, id) * step(id, uRing + uThread - 0.5);
+    // What the visitor passes comes round again far ahead. Those behind the streak lie along the way too.
+    float s = fract(start - uTravel) * 26.0 - 0.5 + uTrail * uSpeed * 0.42;
+    s = mix(s, 8.0 + 19.0 * fract(aSeed.x + uTime * 0.022), thread);
+    float angle = mix(aSeed.y * 6.2831853, id / uRing * 6.2831853 + uTime * 0.03 + s * 0.05, ring);
+    float wide = mix(mix(1.0 + 3.2 * aSeed.z, 2.2, ring), 0.08 + 0.22 * aSeed.z, thread);
+    mat3 frame = wayFrame(s);
+    vec3 p = wayAt(s) + frame[0] * cos(angle) * wide * mix(mix(1.0, uAspect, 0.6), 1.0, thread) + frame[1] * sin(angle) * wide;
     p.xy += 0.08 * (1.0 - ring) * vec2(sin(uTime * 0.21 + aSeed.x * 40.0), cos(uTime * 0.17 + aSeed.y * 40.0));
-    p.xy -= uPointer.xy * uPointer.z * 0.05 * (z + 20.0) / 6.0;
+    p.xy -= uPointer.xy * uPointer.z * 0.05 * max(0.0, 26.0 - s) / 6.0;
     vec4 clip = uView * vec4(p, 1.0);
     gl_Position = clip;
     float glyph = max(ring, step(0.5, fract(aSeed.y * 7.7)));
@@ -240,7 +256,9 @@ export const dustVertex = COMMON + /* glsl */ `
     float ink = mix(0.30, 0.22, ring) + 0.4 * glint * (1.0 - ring) + uSpeed * 0.75;
     // Standing still, the middle clears for reading.
     ink *= mix(smoothstep(0.35, 1.0, length(clip.xy / clip.w)), 1.0, min(1.0, uSpeed * 2.0));
-    vColor = vec4(mix(uFly, uHot, max(glint, step(0.88, aSeed.z)) * 0.9), far * near * ink * uFade * pow(0.62, uTrail) * (uTrail > 0.5 ? uSpeed : 1.0));
+    // The thread to the next thing shows while the visitor stands, off in the distance.
+    ink = mix(ink, 0.42 * (1.0 - uSpeed) * smoothstep(8.0, 11.0, s) * step(uTrail, 0.5), thread);
+    vColor = vec4(mix(uFly, uHot, max(max(glint, step(0.88, aSeed.z)) * 0.9, thread * 0.8)), far * near * ink * uFade * pow(0.62, uTrail) * (uTrail > 0.5 ? uSpeed : 1.0));
   }
 `
 

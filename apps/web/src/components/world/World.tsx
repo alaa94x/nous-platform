@@ -7,7 +7,8 @@ import { glyphRegistry } from '@/components/glyph-stage/registry'
 import { wantsStill } from '@/components/scene/mountScene'
 import type { BeatPlan, WorldMessage, WorldReport, WorldSetup } from './engine'
 import { FOLLOW, SETTLE } from './pace'
-import { beatAt, buildTrack, restOf, type ShapeName, type Station, type Track } from './stations'
+import { swingOf } from './path'
+import { beatAt, buildTrack, restOf, stepOf, type ShapeName, type Station, type Track } from './stations'
 
 /** The scroll has stopped once it has been quiet for this long (ms). */
 const QUIET = 160
@@ -16,7 +17,7 @@ const RETURN = 0.35
 
 interface Spot { section: HTMLElement; stage: HTMLElement; station: Station; first: number }
 /** Copy with a place in the depth: the beats between which it stands before the visitor. */
-interface Layer { el: HTMLElement; from: number; to: number; drawn: number }
+interface Layer { el: HTMLElement; from: number; to: number; drawn: number; globe: boolean }
 
 /**
  * The home page as one place. A single canvas stands behind every section, and
@@ -67,6 +68,7 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           travel: section.offsetHeight - stage.offsetHeight,
           steps: shapes.length,
           hands: section.hasAttribute('data-hands'),
+          step: stepOf(shapes[0]),
         }
         const f = figure.getBoundingClientRect()
         const s = stage.getBoundingClientRect()
@@ -76,7 +78,7 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           size: Math.min(f.height * 0.92, f.width * 0.84) / tall,
         }
         // A second step on the same picture looks at it from closer by.
-        shapes.forEach((shape, i) => plans.push({ shape, station: index, place: shapes[i - 1] === shape ? { ...place, size: place.size * 1.16 } : place }))
+        shapes.forEach((shape, i) => plans.push({ shape, station: index, place: shapes[i - 1] === shape && shape !== 'globe' ? { ...place, size: place.size * 1.16 } : place }))
         const spot = { section, stage, station, first }
         const last = first + shapes.length - 1
         section.querySelectorAll<HTMLElement>('[data-depth]').forEach((el) => {
@@ -87,7 +89,7 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           const own = el.dataset['beat']
           const from = own === undefined ? first : first + Number(own)
           const to = own === undefined ? last : from
-          layers.push({ el, from, to: to === last && !station.hands ? Infinity : to, drawn: NaN })
+          layers.push({ el, from, to: to === last && !station.hands ? Infinity : to, drawn: NaN, globe: shapes[0] === 'globe' })
         })
         first += shapes.length
         return [spot]
@@ -140,6 +142,8 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     let calm = false
     let pace = 0
     let step = 0
+    /** Not the first of its station: it follows another of the same. */
+    const own = (l: Layer) => (l.el.dataset['beat'] ?? '0') !== '0'
     const depth = () => {
       for (const l of layers) {
         const d = here < l.from ? here - l.from : here > l.to ? here - l.to : 0
@@ -148,7 +152,12 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
         l.drawn = near
         l.el.style.opacity = String(near < 0 ? Math.max(0, 1 + near / 0.5) ** 1.5 : Math.max(0, 1 - near / 0.34))
         // Seen from the visitor's eye: far off it is small, and it grows ever faster on the way past.
-        l.el.style.transform = near === 0 ? '' : `scale(${(near < 0 ? 1 / (1 - near * 1.7) : 1 / Math.max(0.28, 1 - near * 1.9)).toFixed(4)})`
+        if (near === 0) { l.el.style.transform = ''; continue }
+        // It also slides aside as the visitor turns: out to where they came from, in from where they are going.
+        // Over the globe the copy holds its place: it is the ground that moves.
+        const swing = l.globe && (near > 0 || own(l)) ? { x: 0, y: 0 } : swingOf(near < 0 ? l.from - 1 : l.to, window.innerWidth <= 900, rtl)
+        const k = near < 0 ? -near : -near * 1.5
+        l.el.style.transform = `translate(${(swing.x * k * window.innerWidth * 0.42).toFixed(1)}px, ${(-swing.y * k * window.innerHeight * 0.42).toFixed(1)}px) scale(${(near < 0 ? 1 / (1 - near * 1.7) : 1 / Math.max(0.28, 1 - near * 1.9)).toFixed(4)})`
       }
       if (hero && here !== step) {
         step = here
