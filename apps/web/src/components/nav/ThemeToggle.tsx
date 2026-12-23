@@ -160,6 +160,10 @@ export default function ThemeToggle({ locale, className = '' }: { locale: Locale
         @media (hover: hover) and (pointer: fine) {
           .n-theme:hover { border-color: var(--n-ink); }
         }
+        /* Round, for tight places: only the sun or the moon in its piece of sky. */
+        .n-theme.n-theme--dot { --travel: 0px; width: 44px; height: 44px; }
+        .n-theme--dot .n-theme__knob { top: 7px; inset-inline-start: 7px; width: 28px; height: 28px; }
+        .n-theme--dot .n-theme__clouds { display: none; }
         .n-theme:active .n-theme__knob { scale: 1.08 .94; }
         .n-theme:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 3px; }
         .n-theme-swapping *:not(.n-theme, .n-theme *),

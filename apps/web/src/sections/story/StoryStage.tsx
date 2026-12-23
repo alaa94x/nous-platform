@@ -170,7 +170,8 @@ export default function StoryStage({ chapters, labels, rtl, prefix }: {
               <span className="n-pix__text">
                 <span className="n-pix__name">{c.name}</span>
                 <span className="n-pix__cat">
-                  {c.state === 'now' ? c.stake : c.where}{c.sector && <> · {c.sector}</>}
+                  {c.state === 'now' ? c.stake : <span className="n-pix__place">{c.where}</span>}
+                  {c.sector && <span className="n-pix__sector"> · {c.sector}</span>}
                 </span>
               </span>
               <span className="n-pix__rowarrow" aria-hidden="true"><Forward size={15} weight="regular" /></span>

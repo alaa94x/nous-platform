@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import CommandBar from '@/components/nav/CommandBar'
 import HashLanding from '@/components/nav/HashLanding'
 import DocumentLocale from '@/components/language/DocumentLocale'
@@ -23,6 +24,8 @@ import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 interface HomeExperienceProps {
   locale: Locale
   data: HomePageData
+  /** Which home page to show. Left out, the admin's switch decides (home_world), and the current one is the default. */
+  design?: 'current' | 'world'
 }
 
 // Admin copy may still carry the old em-dash punctuation; render it as a comma.
@@ -37,7 +40,7 @@ const LEGACY_SECONDARY = new Set([
   'See What Shipped', 'View Selected Works', 'Talk to us on WhatsApp', 'شاهد ما أنجزناه', 'تحدث معنا عبر واتساب',
 ])
 
-export default function HomeExperience({ locale, data }: HomeExperienceProps) {
+export default async function HomeExperience({ locale, data, design }: HomeExperienceProps) {
   const { settings: s, services, projects, testimonials } = data
   const dictionary = getDictionary(locale)
   const setting = (base: string, fallback: string) =>
@@ -50,6 +53,8 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
 
   // Section visibility and behaviour, set from the admin. Anything not set keeps today's behaviour.
   const shown = (id: string) => s[`section_visible_${id}`] !== 'false'
+  // Only the design on show is loaded, on the server and in the browser.
+  const world = (design ?? (s['home_world'] === 'on' ? 'world' : 'current')) === 'world' ? await import('@/sections/world') : null
   const isOff = (key: string) => s[key] === 'off'
   const seconds = Math.min(30, Math.max(3, Number(s['testimonials_interval']) || 8))
   const hiddenHashes = [
@@ -89,13 +94,25 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
     })),
   }
 
+  // The hero is entered only when something of the world lies behind it.
+  const Gate = world && (shown('about') || shown('capabilities')) ? world.WorldGate : Fragment
+
   return (
     <div className="n-page" lang={locale} dir={dictionary.direction} data-motion={motionMode}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
       <HashLanding />
-      <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />
-      <GlyphDust mode={motionMode} />
+      {world ? (
+        <>
+          <world.WorldStyles />
+          <world.World mode={motionMode} rtl={dictionary.direction === 'rtl'} />
+        </>
+      ) : (
+        <>
+          <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />
+          <GlyphDust mode={motionMode} />
+        </>
+      )}
       {shown('faq') && (
         <script
           type="application/ld+json"
@@ -105,6 +122,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
       <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} hiddenHashes={hiddenHashes} />
       <main id="main-content">
         <SectionBoundary name="hero">
+          <Gate>
           <Hero
             headline={setting('hero_headline', dictionary.hero.headline)}
             subtext={setting('hero_subtext', dictionary.hero.subtext)}
@@ -114,9 +132,23 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             motionMode={motionMode}
             locale={locale}
           />
+          </Gate>
         </SectionBoundary>
         {shown('about') && (
         <SectionBoundary name="about">
+          {world ? (
+            <world.WorldAbout
+              locale={locale}
+              title={setting('about_title', dictionary.about.title)}
+              origin={setting('about_origin', dictionary.about.origin)}
+              originHighlight={setting('about_origin_highlight', dictionary.about.originHighlight)}
+              body={setting('about_body', dictionary.about.body)}
+              highlight={setting('about_highlight', '') || undefined}
+              note={setting('about_note', dictionary.about.note)}
+              facts={[1, 2, 3].map(n => ({ title: setting(`about_fact_${n}_title`, ''), text: setting(`about_fact_${n}_text`, '') }))}
+              hands={shown('capabilities')}
+            />
+          ) : (
           <WhoWeAre
             locale={locale}
             title={setting('about_title', dictionary.about.title)}
@@ -128,16 +160,27 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
             facts={[1, 2, 3].map(n => ({ title: setting(`about_fact_${n}_title`, ''), text: setting(`about_fact_${n}_text`, '') }))}
             still={isOff('about_motion')}
           />
+          )}
         </SectionBoundary>
         )}
         {shown('capabilities') && (
         <SectionBoundary name="capabilities">
+          {world ? (
+            <world.WorldServices
+              services={services}
+              locale={locale}
+              title={setting('capabilities_title', dictionary.capabilities.title)}
+              subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
+              joins
+            />
+          ) : (
           <Capabilities
             services={services}
             locale={locale}
             title={setting('capabilities_title', dictionary.capabilities.title)}
             subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
           />
+          )}
         </SectionBoundary>
         )}
         {shown('story') && (

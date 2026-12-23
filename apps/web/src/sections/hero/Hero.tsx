@@ -24,6 +24,26 @@ function headlineParts(text: string) {
   return parts.length === 2 ? parts : null
 }
 
+/** One burst of signal trouble: [moment 0..1, shift x px, slice top %, slice bottom %]. */
+const BURST: Array<[number, number, number, number]> = [
+  [0, -7, 12, 62], [.14, 9, 58, 14], [.28, -4, 30, 48], [.42, 12, 74, 4], [.56, -9, 6, 78], [.7, 5, 44, 30], [.84, -3, 66, 18],
+]
+/**
+ * Keyframes that play the burst within the first `share` of their run and rest for the remainder.
+ * The line itself jolts sideways; its two coloured ghosts show in slices, each pulled its own way.
+ */
+const glitch = (name: string, share: number) => {
+  const at = (t: number) => `${(t * share * 100).toFixed(2)}%`
+  const ghost = (way: number, turn: number) => BURST.map(([t], i) => {
+    const [, x, top, bottom] = BURST[(i + turn) % BURST.length]!
+    return `${at(t)} { opacity: 1; transform: translateX(${x * way}px); clip-path: inset(${top}% -20px ${bottom}% -20px); }`
+  }).join(' ')
+  return `
+    @keyframes ${name}-line { ${BURST.map(([t, x], i) => `${at(t)} { transform: translateX(${i % 3 === 1 ? x / 3 : 0}px) skewX(${i % 3 === 1 ? x / 2 : 0}deg); }`).join(' ')} ${at(1)}, 100% { transform: none; } }
+    @keyframes ${name}-a { ${ghost(1, 0)} ${at(1)}, 100% { opacity: 0; } }
+    @keyframes ${name}-b { ${ghost(-1, 3)} ${at(1)}, 100% { opacity: 0; } }`
+}
+
 /**
  * The hero: headline, one supporting line and two actions beside an out of
  * focus portrait of al-Khwarizmi, standing in blue fog, with light on his
@@ -78,10 +98,10 @@ export default function Hero({
           <h1 className="n-h1 n-hero__title">
             {parts ? (
               <>
-                <span className="n-hero__quiet">{parts[0]}</span>{' '}
-                <span>{parts[1]}</span>
+                <span className="n-hero__quiet n-hero__line" data-text={parts[0]}>{parts[0]}</span>{' '}
+                <span className="n-hero__line" data-text={parts[1]}>{parts[1]}</span>
               </>
-            ) : title}
+            ) : <span className="n-hero__line" data-text={title}>{title}</span>}
           </h1>
           <p className="n-lead">{subtext ?? dictionary.hero.subtext}</p>
           <div className="n-hero__actions">
@@ -303,6 +323,31 @@ export default function Hero({
           letter-spacing: 0;
           filter: url(#n-hero-pixel);
         }
+        /* The headline speaks machine first: now and then its signal breaks up and comes back clean.
+           Whole lines are repeated, never letters, so Arabic keeps its joins. */
+        .n-hero__line { position: relative; --ghost-a: #BEF668; --ghost-b: #8F7BFF; }
+        [data-theme="light"] .n-hero__line { --ghost-a: #7C3AED; --ghost-b: #5E9410; }
+        .n-hero__line::before, .n-hero__line::after {
+          content: attr(data-text); content: attr(data-text) / '';
+          position: absolute; inset: 0; opacity: 0; pointer-events: none; color: var(--ghost-a);
+        }
+        .n-hero__line::after { color: var(--ghost-b); }
+        @media (prefers-reduced-motion: no-preference) {
+          .n-page[data-motion="standard"] {
+            & .n-hero__line { animation: n-glitch-line 7s steps(1) 1.3s infinite; }
+            & .n-hero__line::before { animation: n-glitch-a 7s steps(1) 1.3s infinite; }
+            & .n-hero__line::after { animation: n-glitch-b 7s steps(1) 1.3s infinite; }
+            /* It runs down from the first line to the second. */
+            & .n-hero__line + .n-hero__line, & .n-hero__line + .n-hero__line::before, & .n-hero__line + .n-hero__line::after { animation-delay: 1.65s; }
+            @media (hover: hover) and (pointer: fine) {
+              & .n-hero__title:hover .n-hero__line { animation: n-glitch-now-line .55s steps(1); }
+              & .n-hero__title:hover .n-hero__line::before { animation: n-glitch-now-a .55s steps(1); }
+              & .n-hero__title:hover .n-hero__line::after { animation: n-glitch-now-b .55s steps(1); }
+            }
+          }
+        }
+        ${glitch('n-glitch', .085)}
+        ${glitch('n-glitch-now', 1)}
         .n-hero__quiet { color: color-mix(in srgb, var(--n-ink) 55%, transparent); }
         .n-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 

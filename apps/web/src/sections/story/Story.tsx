@@ -165,6 +165,10 @@ export default function Story({ locale = 'en', contactLabel, setting = (_, fallb
         }
         [dir="rtl"] .n-pix__name { font-family: var(--font-display-ar); letter-spacing: 0; line-height: 1.35; }
         .n-pix__cat { font-size: 13px; line-height: 1.4; color: var(--n-muted); }
+        /* The country the globe is on, whether the visitor chose it or the journey got there. */
+        .n-pix__place, .n-pix__name { transition: color .35s ease; }
+        .n-pix__row[aria-pressed="true"] .n-pix__place { color: var(--n-mark); font-weight: 600; }
+        .n-pix__row[aria-pressed="true"][data-state="now"] .n-pix__name { color: var(--n-mark); }
         /* The arrow slides in on the row on show: this one opens. */
         .n-pix__rowarrow {
           display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px;
@@ -256,7 +260,7 @@ export default function Story({ locale = 'en', contactLabel, setting = (_, fallb
           .n-pix__contact:hover { background: #1A1435; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .n-pix__row, .n-pix__rowarrow, .n-pix__arrow { transition: none; }
+          .n-pix__row, .n-pix__place, .n-pix__name, .n-pix__rowarrow, .n-pix__arrow { transition: none; }
           .n-pix__open:hover .n-pix__arrow { transform: none; }
         }
 
@@ -275,7 +279,7 @@ export default function Story({ locale = 'en', contactLabel, setting = (_, fallb
           .n-pix__row[aria-pressed="true"] { border-color: var(--n-accent) !important; background: var(--n-tint); }
           .n-pix__name { font-size: 17px; letter-spacing: -.02em; white-space: nowrap; }
           .n-pix__num { padding: 0; flex: none; font-size: 12px; }
-          .n-pix__cat, .n-pix__rowarrow { display: none; }
+          .n-pix__sector, .n-pix__rowarrow, .n-pix__row[data-state="now"] .n-pix__cat { display: none; }
           .n-pix__stage { height: 540px; }
           .n-pix__globe { inset: -20px calc(var(--n-gutter, 20px) * -1) 0; }
           .n-pix__float { width: 100%; max-width: 440px; inset-inline: 0; margin-inline: auto; aspect-ratio: 1.12; }
