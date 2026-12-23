@@ -10,12 +10,14 @@ import './content.css'
    Each pair is stored as <key>_en and <key>_ar. Empty means the site uses its built-in text. */
 type Pair = { key: string; label: string; help?: string; max: number; multiline?: boolean; rows?: number; en?: string; ar?: string }
 /* Behaviour switches are stored as 'on' / 'off'; a number is stored as its digits. Unset means the default. */
-type Control = { key: string; label: string; help: string; kind: 'switch' | 'seconds'; min?: number; max?: number; fallback?: number }
+type Control = { key: string; label: string; help: string; kind: 'switch' | 'seconds'; min?: number; max?: number; fallback?: number; /** A switch that is off until turned on. */ startsOff?: boolean }
 /* visible: the section's show/hide switch, stored as section_visible_<id> = 'true' | 'false'. */
 type Section = { id: string; title: string; anchor: string; visible?: string; controls?: Control[]; pairs: Pair[] }
 
 const SECTIONS: Section[] = [
-  { id: 'hero', title: 'Top of the homepage', anchor: '', pairs: [
+  { id: 'hero', title: 'Top of the homepage', anchor: '', controls: [
+    { key: 'home_world', kind: 'switch', startsOff: true, label: 'New homepage design', help: 'One 3D world that the visitor scrolls through. Turn it off to bring back the current homepage at once. See it first at /preview/home and /ar/preview/home.' },
+  ], pairs: [
     { key: 'hero_headline', label: 'Headline', max: 84, en: 'We make complex systems feel clear.', ar: 'نحوّل التعقيد إلى أنظمة واضحة.' },
     { key: 'hero_subtext', label: 'Line under the headline', help: 'One sentence, under 20 words.', max: 220, multiline: true, rows: 2 },
     { key: 'hero_cta_primary', label: 'Main button', max: 36, en: 'Start a project', ar: 'ابدأ مشروعك' },
@@ -227,7 +229,7 @@ export default function ContentPage() {
                       <div key={c.key} className="content__control">
                         <div><p className="content__control-label">{c.label}</p><p className="content__control-help">{c.help}</p></div>
                         {c.kind === 'switch' ? (
-                          <Switch label={c.label} checked={values[c.key] !== 'off'} onChange={on => set(c.key)(on ? 'on' : 'off')} />
+                          <Switch label={c.label} checked={c.startsOff ? values[c.key] === 'on' : values[c.key] !== 'off'} onChange={on => set(c.key)(on ? 'on' : 'off')} />
                         ) : (
                           <input
                             className="content__seconds"
