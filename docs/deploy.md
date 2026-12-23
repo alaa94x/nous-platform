@@ -19,10 +19,9 @@ refuses to run if the server's checkout has diverged from `origin/main` (local
 changes, a different commit) instead of silently merging; if it refuses, stop
 and look at why before forcing anything.
 
-**Filter names must be the package names, not the folder names**: `@nous/web`
-and `@nous/admin`, not `web` and `admin`. With the wrong name `pnpm --filter`
-can match nothing and skip the build silently while the command still exits
-0, so the old build keeps running under `pm2` after "deploy".
+`pnpm --filter web` and `pnpm --filter admin` work as well: pnpm finds
+`@nous/web` and `@nous/admin` from the short name when nothing else is called
+that.
 
 ## Before relying on `pm2 restart all`
 
@@ -48,10 +47,13 @@ already been run on production before you assume it has.
 ## Feature flags
 
 New, unfinished work (like the home page redesign behind `home_world`) ships
-behind an admin-controlled setting that starts off. A deploy that includes
-such work is safe to run even before the feature is reviewed: visitors keep
-seeing the current behavior until the setting is switched on in the admin
-dashboard (Content settings).
+behind an admin-controlled setting that starts off: visitors keep the current
+home page until it is switched on in the admin dashboard (Content settings).
+
+That covers only what is behind the setting. Anything changed in a shared part
+(the command bar, the hero, the current sections) is live for every visitor as
+soon as it is deployed, and a broken build or restart affects the whole site.
+Check `/` and `/ar` after each deploy, not only the preview pages.
 
 ## Rollback
 
