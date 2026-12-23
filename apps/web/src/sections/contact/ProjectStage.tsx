@@ -4,44 +4,54 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { mountScene, wantsStill } from '@/components/scene/mountScene'
 import type { ProjectKind, ProjectScene, ProjectState } from './projectScene'
 
-/** What each service looks like on the platform; the same objects as on the home page. */
+/** What each service looks like in orbit; the same objects as on the home page. */
 const KINDS: Record<string, ProjectKind> = {
   ai: 'chat', 'full-stack': 'laptop', mobile: 'phone', ecommerce: 'shop', cloud: 'cloud', design: 'design', 'not-sure': 'compass',
 }
 
+/** The object a service is shown as; anything unknown is a website. */
+export const kindOf = (slug: string): ProjectKind => KINDS[slug] ?? 'laptop'
+
 /**
- * The visitor's project, beside the form. It starts as a closed box; their name
- * is written under it, every answer lifts its lid and lets out more light, and
- * the first service opens it: the walls fold down into a platform and an
- * object for each service comes out. Once sent, it lifts off. The words are
- * all in the summary next to it, so the picture is hidden from screen readers.
- * Without WebGL it shows the still pictures of the services instead.
+ * The visitor's project, beside the form: a mind that wakes as they answer,
+ * their name on the ring under it, and every service they pick in orbit round
+ * it. Once sent, the services go into the mind and come out again in order.
+ * The words are all in the summary next to it, so the picture is hidden from
+ * screen readers. Without WebGL it shows the still pictures of the services.
  */
-export default function ProjectStage({ name, slugs, reachable, idea, rtl, calm, sent = false, className = '' }: {
+export default function ProjectStage({ name, slugs, reachable, idea, rtl, calm, focus = null, sent = false, className = '' }: {
   name: string
   slugs: string[]
-  /** A valid email is in: light runs round the platform's edge. */
+  /** A valid email is in: light runs round the ring. */
   reachable: boolean
   idea: string
   rtl: boolean
   /** The admin turned motion down: the scene only changes with the answers. */
   calm: boolean
+  /** The service the visitor is pointing at, brought to the front. */
+  focus?: string | null
   sent?: boolean
   className?: string
 }) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ProjectScene | null>(null)
-  const kinds = [...new Set(slugs.map(slug => KINDS[slug] ?? 'laptop'))]
+  const kinds = [...new Set(slugs.map(slug => kindOf(slug)))]
   const kindKey = kinds.join()
   // Full light at about two sentences.
   const share = Math.min(1, idea.trim().length / 120)
-  const [initial] = useState<ProjectState>({ name, kinds, reachable, share, sent })
+  const words = idea.trim() ? idea.trim().split(/\s+/).length : 0
+  const held = focus ? kindOf(focus) : null
+  const [initial] = useState<ProjectState>({ name, kinds, reachable, share, words, sent })
   const state = useRef<ProjectState>(initial)
 
   useEffect(() => {
-    state.current = { name, kinds: kindKey ? kindKey.split(',') as ProjectKind[] : [], reachable, share, sent }
+    state.current = { name, kinds: kindKey ? kindKey.split(',') as ProjectKind[] : [], reachable, share, words, sent }
     scene.current?.tell(state.current)
-  }, [name, kindKey, reachable, share, sent])
+  }, [name, kindKey, reachable, share, words, sent])
+
+  // Only one that is in orbit can come forward.
+  const front = held && kinds.includes(held) ? held : null
+  useEffect(() => { scene.current?.focus(front) }, [front])
 
   useEffect(() => {
     const el = host.current

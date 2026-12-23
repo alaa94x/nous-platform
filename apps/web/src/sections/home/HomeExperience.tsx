@@ -1,4 +1,5 @@
 import CommandBar from '@/components/nav/CommandBar'
+import HashLanding from '@/components/nav/HashLanding'
 import DocumentLocale from '@/components/language/DocumentLocale'
 import { SectionBoundary } from '@/components/SectionBoundary'
 import Hero from '@/sections/hero/Hero'
@@ -92,6 +93,7 @@ export default function HomeExperience({ locale, data }: HomeExperienceProps) {
     <div className="n-page" lang={locale} dir={dictionary.direction} data-motion={motionMode}>
       <DocumentLocale locale={locale} />
       <MotionObserver />
+      <HashLanding />
       <GlyphStage mode={motionMode} rtl={dictionary.direction === 'rtl'} />
       <GlyphDust mode={motionMode} />
       {shown('faq') && (
