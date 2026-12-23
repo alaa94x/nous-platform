@@ -1,47 +1,66 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group,
-  LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NormalBlending, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry,
-  PointLight, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, CatmullRomCurve3, Vector3, WebGLRenderer, type Material,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
+  Group, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  NeutralToneMapping, NormalBlending, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry,
+  SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer, type Material,
 } from 'three'
 import type { SceneHandle } from '@/components/scene/mountScene'
-import {
-  add, BUILD, lightRoom, materials, outline, paintMaterials, pop, slab, soft, step, type Built, type Materials, type ObjectKind,
-} from '@/sections/capabilities/serviceObjects'
+import { brainVoxels, hash } from '@/lib/brain-shape'
+import { add, BUILD, lightRoom, materials, paintMaterials, pop, soft, step, type Built, type Materials, type ObjectKind } from '@/sections/capabilities/serviceObjects'
 
 export type ProjectKind = ObjectKind | 'compass'
 export interface ProjectState {
   name: string
   kinds: ProjectKind[]
   reachable: boolean
-  /** How much of the idea is written, 0 to 1. */
+  /** How much of the idea is written, 0 to 1, and how many words it has. */
   share: number
+  words: number
   sent: boolean
 }
 export interface ProjectScene extends SceneHandle {
   tell(state: ProjectState): void
   point(x: number, y: number): void
+  /** Brings a service round to the front and keeps it there; null lets the orbits run on. */
+  focus(kind: ProjectKind | null): void
 }
 
-/** The platform: its side, height and the height of its top face. */
-const SIDE = 4
-const DEEP = 0.46
-const TOP = DEEP / 2
 /** Late enough that every object has settled. */
 const REST = 4.4
-const LEAVE = 0.45
+/** Seconds a service takes to fall back into cubes and return to the mind. */
+const LEAVE = 0.8
+const TURN = Math.PI * 2
+/** The camera looks down on the orbits from this far and this high. */
+const FAR = 11
+const HIGH = 0.56
+/** The mind's cubes: how wide each is, and how many leave it to make one service. */
+const EDGE = 0.1
+const CHIPS = 26
+/** The compass is no service: it stands over the mind, which looks for the way. */
+const OVER = { y: 1.3, size: 0.52, reach: 2.75 }
+/** The ring under the mind, which carries the name. */
+const HALO = { r: 1.6, y: -1.95 }
 
-/** Where things stand for a given number of them: x, z, then their size. */
-const LAYOUTS: [number, number, number][][] = [
-  [],
-  [[0, 0, 1.12]],
-  [[-0.92, 0.1, 0.8], [0.92, 0.1, 0.8]],
-  [[-1, 0.62, 0.7], [1, 0.62, 0.7], [0, -0.95, 0.76]],
-  [[-0.98, -0.85, 0.62], [0.98, -0.85, 0.62], [-0.98, 0.98, 0.6], [0.98, 0.98, 0.6]],
-  [[-1.2, -0.9, 0.52], [0, -0.9, 0.52], [1.2, -0.9, 0.52], [-0.8, 1, 0.56], [0.8, 1, 0.56]],
-  [[-1.22, -0.85, 0.52], [0, -0.85, 0.52], [1.22, -0.85, 0.52], [-1.22, 1.05, 0.5], [0, 1.05, 0.5], [1.22, 1.05, 0.5]],
-]
+interface Orbit { r: number; /** Its lean, sideways and forward. */ roll: number; pitch: number; /** The angle its first service stands at; 0 is nearest the visitor. */ from: number; count: number }
 
-/** "Not sure yet": a compass whose needle swings, then finds its way. */
+/**
+ * Which orbits a number of services takes, from the inside out, how large each
+ * service is, how far the whole reaches and how far it moves up to clear the name. Three share one orbit, four and
+ * five take two, six take three. The leans and angles come from a search over
+ * a full turn for the ones that keep every service clear of the others.
+ */
+export function orbitsFor(count: number): { orbits: Orbit[]; size: number; reach: number; up?: number } {
+  const orbit = (n: number, r: number, roll = 0, pitch = 0, from = 0): Orbit => ({ r, roll, pitch, from, count: n })
+  if (count <= 0) return { orbits: [], size: 0.6, reach: 1.9 }
+  if (count === 1) return { orbits: [orbit(1, 1.5, 0.14, 0.12)], size: 0.56, reach: 2.35 }
+  if (count === 2) return { orbits: [orbit(2, 1.55, 0.12, 0.12)], size: 0.54, reach: 2.4 }
+  if (count === 3) return { orbits: [orbit(3, 1.6, 0.06, 0.14)], size: 0.52, reach: 2.45 }
+  if (count === 4) return { orbits: [orbit(2, 1.54, -0.3, 0.28), orbit(2, 1.92, 0.19, 0.22, 4.43)], size: 0.5, reach: 2.65 }
+  if (count === 5) return { orbits: [orbit(2, 1.59, -0.13, 0.2), orbit(3, 2.44, -0.03, 0.29, 0.4)], size: 0.375, reach: 2.82, up: 0.34 }
+  return { orbits: [orbit(2, 1.55, 0.2, 0.27), orbit(2, 2.04, -0.3, 0.12, 2.3), orbit(2, 2.47, -0.38, 0.26, 4.66)], size: 0.48, reach: 3.05 }
+}
+
+/** "Not sure yet": a compass whose needle searches, finds its way, and after a while looks again. */
 function compass(m: Materials): Built {
   const group = new Group()
   const dial = new Group()
@@ -66,36 +85,47 @@ function compass(m: Materials): Built {
   add(needle, new SphereGeometry(0.08, 20, 14), m.body, 0, 0.02, 0)
   return {
     group,
-    floor: -0.72,
     update(t) {
       dial.rotation.set(0.72, 0, 0)
-      needle.rotation.y = -0.6 + 7 * Math.exp(-t * 1.15) * Math.cos(t * 3.2) + 0.05 * Math.sin(t * 1.2)
+      const turn = t % 9
+      needle.rotation.y = -0.6 + 6 * Math.exp(-turn * 0.85) * Math.sin(turn * 2.6) + 0.05 * Math.sin(t * 1.2)
     },
   }
 }
-
-/** The closed box the project waits in: its side, its walls' thickness, and how small the platform is under it. */
-const BOX = 1.9
-const WALL = 0.09
-const PLINTH = 0.6
-/** Seconds the box takes to open into the platform, and how far open it is when things start coming out. */
-const OPEN = 1.05
-const OUT = 0.42
 
 interface Piece {
   kind: ProjectKind
   built: Built
   holder: Group
+  chips: InstancedMesh
+  /** Which cubes of the mind it is made from. */
+  born: number[]
   /** Its own clock, from the moment it was picked. */
   t: number
   /** Seconds since it was unpicked, or -1 while it stays. */
   gone: number
-  x: number; z: number; size: number
+  r: number; a: number; roll: number; pitch: number; size: number
+  /** How high above the orbits it stands; only the compass does. */
+  lift: number
+  /** How far it has stepped forward for the visitor, 0 to 1. */
+  near: number
+  at: Vector3
 }
 
 /** Drawn light: unlit, so it keeps its colour. */
 const glow = () => new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })
+/** An angle brought to -half a turn .. half a turn. */
+const wrap = (a: number) => a - TURN * Math.round(a / TURN)
+/** Smooth at both ends. */
+const both = (t: number, from: number, long: number) => { const k = step(t, from, long); return k * k * (3 - 2 * k) }
 
+/**
+ * The visitor's project as a mind with its services in orbit. The mind is
+ * there from the start and wakes with every answer; a picked service leaves it
+ * as cubes, which gather in orbit as the service itself, and an unpicked one
+ * goes back the same way. All orbits turn at one speed, so what is spread out
+ * stays spread out.
+ */
 export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: { rtl: boolean; still: boolean; font: string }): ProjectScene {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setClearColor(0x000000, 0)
@@ -109,133 +139,138 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
   const side = rtl ? -1 : 1
 
   const key = new DirectionalLight('#ffffff', 2.4)
-  key.position.set(-2.4 * side, 7, 4.5)
+  key.position.set(-3 * side, 7, 5)
   key.castShadow = true
-  key.shadow.mapSize.set(1536, 1536)
-  key.shadow.radius = 5
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.radius = 4
   key.shadow.bias = -0.0006
   key.shadow.normalBias = 0.02
-  Object.assign(key.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 1, far: 16 })
-  const lime = new PointLight('#BEF668', 22, 10)
-  lime.position.set(3.6 * side, 1.4, 1)
-  const warm = new PointLight('#FF8E40', 16, 10)
-  warm.position.set(3 * side, -1.4, -1)
-  /** The idea, lighting everything on the platform from below. */
+  Object.assign(key.shadow.camera, { left: -3.8, right: 3.8, top: 3.8, bottom: -3.8, near: 1, far: 17 })
+  const rim = new PointLight('#BEF668', 20, 12)
+  rim.position.set(3.8 * side, 1.6, -1)
+  const warm = new PointLight('#FF8E40', 14, 12)
+  warm.position.set(3 * side, -2.4, 1.5)
+  /** The mind's own light, on whatever goes round it. */
   const within = new PointLight('#BEF668', 0, 6)
-  within.position.y = 0.7
-  scene.add(key, lime, warm)
+  scene.add(key, rim, warm, within)
 
   const m = materials()
   const world = new Group()
   scene.add(world)
-  world.add(within)
 
-  // The platform: a deep block, a paler lip, and a face that lights up from inside.
+  // The mind, one draw call of small cubes that light up in the shader.
+  const voxels = brainVoxels(EDGE)
+  const u = {
+    uTime: { value: 0 },
+    /** How much of it is awake, and the light a new thought, a birth and the send give it. */
+    uAwake: { value: 0 },
+    uThought: { value: 9 },
+    uSpot: { value: new Vector3() },
+    uSpark: { value: 0 },
+    uFlash: { value: 0 },
+    uHi: { value: new Color() },
+  }
+  const mindMat = new MeshPhysicalMaterial({ metalness: 0, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.6 })
+  mindMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec2 aCell; uniform float uFlash; varying vec3 vCell; varying vec2 vSeed;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position * (1. + .1 * uFlash);
+        vCell = instanceMatrix[3].xyz; vSeed = aCell;
+        transformed += normalize(vCell) * uFlash * (.04 + .2 * aCell.y);`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime; uniform float uAwake; uniform float uThought; uniform vec3 uSpot; uniform float uSpark; uniform float uFlash; uniform vec3 uHi;
+        varying vec3 vCell; varying vec2 vSeed;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= .42 + .68 * vSeed.x;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float idle = smoothstep(.86, 1., sin(vCell.x * 3.4 + 1.6 * sin(vCell.y * 4.) + vCell.z * 2. - uTime * 1.1));
+        float awake = smoothstep(1. - uAwake * .72, 1.04 - uAwake * .72, vSeed.y) * (.62 + .38 * sin(uTime * 1.6 + vSeed.y * 40.));
+        float wave = exp(-18. * pow(length(vCell - vec3(.75, -.1, 0.)) - uThought * 2.1, 2.)) * step(uThought, 1.3);
+        float near = exp(-7. * dot(vCell - uSpot, vCell - uSpot)) * uSpark;
+        float heat = clamp(max(max(idle * .5, awake * .8), max(wave * .85, near)) * (.3 + .7 * vSeed.x) + uFlash, 0., 1.);
+        heat = smoothstep(.12, .72, heat);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uHi * .55, heat);
+        totalEmissiveRadiance += uHi * heat * heat * .5;`)
+  }
+  const brain = new InstancedMesh(new BoxGeometry(EDGE * 0.9, EDGE * 0.9, EDGE * 0.9), mindMat, voxels.length)
+  const cells = new Float32Array(voxels.length * 2)
+  const place = new Matrix4()
+  voxels.forEach((q, i) => {
+    brain.setMatrixAt(i, place.makeTranslation(q.x, q.y, q.z))
+    cells[i * 2] = q.ridge
+    cells[i * 2 + 1] = hash(i + 0.31)
+  })
+  brain.geometry.setAttribute('aCell', new InstancedBufferAttribute(cells, 2))
+  brain.castShadow = brain.receiveShadow = true
+  brain.frustumCulled = false
+  world.add(brain)
+
+  // The orbits: thin circles of light, each brighter just behind the services that ride it.
+  const circle = new CatmullRomCurve3(Array.from({ length: 64 }, (_, i) => new Vector3(Math.sin((i / 64) * TURN), 0, Math.cos((i / 64) * TURN))), true)
+  const circleGeometry = new TubeGeometry(circle, 200, 0.0085, 6, true)
+  const rings = [0, 1, 2].map(() => {
+    const material = new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide,
+      uniforms: { uInk: { value: new Color() }, uHi: { value: new Color() }, uOn: { value: 0 }, uDraw: { value: 0 }, uRiders: { value: new Vector3() }, uCount: { value: 1 } },
+      vertexShader: 'varying float vA; void main() { vA = uv.x * 6.2831853; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 uInk; uniform vec3 uHi; uniform float uOn; uniform float uDraw; uniform vec3 uRiders; uniform float uCount; varying float vA;
+        float behind(float a) { return mod(a - vA, 6.2831853); }
+        void main() {
+          if (behind(uRiders.x) > uDraw * 6.3) discard;
+          float trail = exp(-behind(uRiders.x) * 1.7);
+          if (uCount > 1.5) trail = max(trail, exp(-behind(uRiders.y) * 1.7));
+          if (uCount > 2.5) trail = max(trail, exp(-behind(uRiders.z) * 1.7));
+          gl_FragColor = vec4(mix(uInk, uHi, trail), uOn * (.34 + .66 * trail));
+          #include <colorspace_fragment>
+        }`,
+    })
+    const mesh = new Mesh(circleGeometry, material)
+    // Mirrored in Arabic, so everything goes round the way reading does.
+    const holder = new Group()
+    holder.scale.x = side
+    holder.add(mesh)
+    world.add(holder)
+    return { mesh, material, r: 1, roll: 0, pitch: 0, on: 0, draw: 0 }
+  })
+
+  // The ring under the mind: the name stands on it, and a light runs round it once there is somewhere to reply to.
   const base = new Group()
-  world.add(base)
-  const flat = (mesh: Mesh) => { mesh.rotation.x = -Math.PI / 2; return mesh }
-  flat(add(base, slab(SIDE, SIDE, DEEP, 0.42, 0.05), m.body))
-  const face = new MeshStandardMaterial({ roughness: 0.82, metalness: 0 })
-  flat(add(base, slab(SIDE - 0.26, SIDE - 0.26, 0.05, 0.32, 0.012), face, 0, TOP + 0.004, 0))
-  const top = TOP + 0.03
-  // Its light is brightest in the middle and gone before the edge, so the things on it stay clear.
+  base.position.y = HALO.y
+  scene.add(base)
+  const railMat = glow()
+  const rail = new Mesh(circleGeometry, railMat)
+  rail.scale.set(HALO.r, 1.3, HALO.r)
+  base.add(rail)
+  const runner = glow()
+  const beads = Array.from({ length: 34 }, (_, i) => {
+    const bead = new Mesh(new SphereGeometry(0.04 * (1 - i / 38), 10, 8), runner)
+    base.add(bead)
+    return bead
+  })
   const pool = document.createElement('canvas')
   pool.width = pool.height = 128
   const wash = pool.getContext('2d')
   if (wash) {
     const run = wash.createRadialGradient(64, 64, 0, 64, 64, 64)
-    run.addColorStop(0, '#ffffff')
-    run.addColorStop(0.45, '#6a6a6a')
-    run.addColorStop(1, '#000000')
+    run.addColorStop(0, 'rgba(255,255,255,.9)')
+    run.addColorStop(0.4, 'rgba(255,255,255,.32)')
+    run.addColorStop(1, 'rgba(255,255,255,0)')
     wash.fillStyle = run
     wash.fillRect(0, 0, 128, 128)
   }
   const poolMap = new CanvasTexture(pool)
-  // The face's own coordinates run from its centre, in scene units.
-  poolMap.repeat.set(1 / (SIDE - 0.26), 1 / (SIDE - 0.26))
-  poolMap.offset.set(0.5, 0.5)
-  face.emissiveMap = poolMap
+  const poolMat = new MeshBasicMaterial({ map: poolMap, transparent: true, depthWrite: false, toneMapped: false })
+  const floor = new Mesh(new PlaneGeometry(HALO.r * 2, HALO.r * 2), poolMat)
+  floor.rotation.x = -Math.PI / 2
+  base.add(floor)
 
-  const line = glow()
-  const rail = new CatmullRomCurve3(outline(SIDE - 0.13, SIDE - 0.13, 0.37).getSpacedPoints(160).slice(0, -1).map(p => new Vector3(p.x, TOP + 0.012, -p.y)), true)
-  const railMat = glow()
-  base.add(new Mesh(new TubeGeometry(rail, 220, 0.018, 8, true), railMat))
-  /** The light that runs round the edge once there is somewhere to reply to. */
-  const runner = glow()
-  const beads = Array.from({ length: 40 }, (_, i) => {
-    const bead = new Mesh(new SphereGeometry(0.045 * (1 - i / 44), 10, 8), runner)
-    base.add(bead)
-    return bead
-  })
-
-  let light = false
-  // Before anything is picked the project is a closed box. Every answer lifts its lid a little and lets
-  // more light out; the first service opens it, and its walls fold down into the platform.
-  const box = new Group()
-  box.position.y = top
-  world.add(box)
-  const seam = glow()
-  const wallShape = slab(BOX - 0.04, BOX, WALL, 0.09, 0.02)
-  const frameShape = new CatmullRomCurve3(outline(BOX - 0.34, BOX - 0.34, 0.16).getSpacedPoints(90).slice(0, -1).map(p => new Vector3(p.x, p.y, 0)), true)
-  const frameGeometry = new TubeGeometry(frameShape, 140, 0.011, 6, true)
-  // The two crossing waves of the company's mark.
-  const wave = (up: number) => new TubeGeometry(new CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => {
-    const x = (i / 39) * 2 - 1
-    return new Vector3(x * 0.52, up * 0.17 * Math.sin(x * Math.PI * 1.25) * (1 - 0.25 * x * x), 0)
-  })), 80, 0.022, 8)
-  const waves = [wave(1), wave(-1)]
-  const walls = [0, 1, 2, 3].map((i) => {
-    const hinge = new Group()
-    const turn = (i * Math.PI) / 2
-    hinge.position.set((Math.sin(turn) * BOX) / 2, 0, (Math.cos(turn) * BOX) / 2)
-    hinge.rotation.y = turn
-    const leaf = new Group()
-    hinge.add(leaf)
-    box.add(hinge)
-    add(leaf, wallShape, m.body, 0, BOX / 2, -WALL / 2)
-    for (const geometry of [frameGeometry, ...waves]) {
-      const drawing = new Mesh(geometry, seam)
-      drawing.position.set(0, BOX / 2, 0.016)
-      leaf.add(drawing)
-    }
-    return leaf
-  })
-  const lid = new Group()
-  box.add(lid)
-  flat(add(lid, slab(BOX + 0.1, BOX + 0.1, 0.13, 0.13, 0.03), m.body))
-  const lidFrame = new Mesh(frameGeometry, seam)
-  lidFrame.rotation.x = -Math.PI / 2
-  lidFrame.position.y = 0.082
-  lid.add(lidFrame)
-  /** The light inside, seen through the gap under the lid. */
-  const coreMat = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })
-  const bowl = document.createElement('canvas')
-  bowl.width = bowl.height = 128
-  const pour = bowl.getContext('2d')
-  if (pour) {
-    const run = pour.createRadialGradient(64, 64, 0, 64, 64, 88)
-    run.addColorStop(0, '#ffffff')
-    run.addColorStop(0.5, '#c4c4c4')
-    run.addColorStop(1, '#5c5c5c')
-    pour.fillStyle = run
-    pour.fillRect(0, 0, 128, 128)
-  }
-  const coreMap = new CanvasTexture(bowl)
-  coreMap.colorSpace = SRGBColorSpace
-  coreMat.map = coreMap
-  const core = flat(new Mesh(new PlaneGeometry(BOX - 0.17, BOX - 0.17), coreMat))
-  box.add(core)
-
-  // Threads of light from each thing to the next.
-  const threadGeometry = new BoxGeometry(1, 0.012, 0.03)
-  const threads = Array.from({ length: 6 }, () => { const t = new Mesh(threadGeometry, line); world.add(t); return t })
-  const sparkMat = glow()
-  const sparks = threads.map(() => { const s = new Mesh(new SphereGeometry(0.05, 12, 8), sparkMat); world.add(s); return s })
-
-  // The name, on the edge that faces the visitor. Drawn as text on a canvas, so Arabic joins as it should.
+  // The name, curved along the front of that ring. Drawn as text on a canvas, so Arabic joins as it should.
   const plaque = document.createElement('canvas')
-  plaque.width = 1536
-  plaque.height = 160
+  plaque.width = 1120
+  plaque.height = 176
   const ink = plaque.getContext('2d')
   const nameMap = new CanvasTexture(plaque)
   nameMap.colorSpace = SRGBColorSpace
@@ -243,8 +278,10 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
   nameMap.minFilter = LinearMipmapLinearFilter
   nameMap.anisotropy = renderer.capabilities.getMaxAnisotropy()
   const nameMat = new MeshBasicMaterial({ map: nameMap, transparent: true, depthWrite: false, toneMapped: false })
-  const plate = new Mesh(new PlaneGeometry(3.36, 0.35), nameMat)
-  plate.position.set(0, 0, SIDE / 2 + 0.012)
+  const arc = 1.9
+  const tall = (arc * HALO.r * plaque.height) / plaque.width
+  const plate = new Mesh(new CylinderGeometry(HALO.r + 0.02, HALO.r + 0.02, tall, 48, 1, true, -arc / 2, arc), nameMat)
+  plate.position.y = -tall / 2 - 0.05
   base.add(plate)
   let shownName: string | null = null
   // The page's own font may still be on its way: the name is written again once it is in.
@@ -278,182 +315,239 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
     nameMap.needsUpdate = true
   }
 
-  // Sent: a column of light, and rings that open out from the platform.
-  const beamMat = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide })
-  const fade = document.createElement('canvas')
-  fade.width = 4
-  fade.height = 128
-  const shade = fade.getContext('2d')
-  if (shade) {
-    const run = shade.createLinearGradient(0, 0, 0, 128)
-    run.addColorStop(0, 'rgba(255,255,255,0)')
-    run.addColorStop(0.35, 'rgba(255,255,255,.04)')
-    run.addColorStop(0.7, 'rgba(255,255,255,.2)')
-    run.addColorStop(1, 'rgba(255,255,255,.75)')
-    shade.fillStyle = run
-    shade.fillRect(0, 0, 4, 128)
-  }
-  const beamMap = new CanvasTexture(fade)
-  beamMat.map = beamMap
-  const beam = new Mesh(new CylinderGeometry(1.98, 1.9, 2.1, 64, 1, true), beamMat)
-  scene.add(beam)
-  const ringGeometry = new TorusGeometry(1, 0.012, 8, 96)
-  const rings = [0, 1, 2].map(() => {
-    const ring = new Mesh(ringGeometry, glow())
-    ring.rotation.x = Math.PI / 2
-    scene.add(ring)
-    return ring
+  // Small lights that carry a thought from the mind to each service.
+  const sparkMat = glow()
+  const sparkGeometry = new SphereGeometry(0.045, 12, 8)
+
+  // Sent: rings of light that open out from the mind.
+  const shellGeometry = new TorusGeometry(1, 0.01, 8, 96)
+  const shells = [0, 1, 2].map(() => {
+    const shell = new Mesh(shellGeometry, glow())
+    scene.add(shell)
+    return shell
   })
 
+  const chipGeometry = new BoxGeometry(EDGE, EDGE, EDGE)
+  const chipMat = new MeshStandardMaterial({ roughness: 0.4 })
   const pieces = new Map<ProjectKind, Piece>()
+  /** Pieces that left, kept for the next time they are picked. */
+  const spare = new Map<ProjectKind, Piece>()
+  const sparks = new Map<ProjectKind, Mesh>()
   const order: ProjectKind[] = []
-  let state: ProjectState = { name: '', kinds: [], reachable: false, share: 0, sent: false }
+  let state: ProjectState = { name: '', kinds: [], reachable: false, share: 0, words: 0, sent: false }
+  let told = false
+  /** The next frame puts everything straight where it belongs. */
+  let settle = still
+  let light = false
   let time = 0
   let sentFor = -1
-  /** `open` runs evenly from the closed box to the platform; `charge` is how much light the answers have put in it. */
-  const now = { share: 0, reach: 0, open: 0, charge: 0 }
+  /** How far round the orbits are. */
+  let phase = 0
+  let held: ProjectKind | null = null
+  /** The one just picked, shown at the front until this time. */
+  let fresh: { kind: ProjectKind; until: number } | null = null
+  const now = { lost: 0, up: 0, awake: 0, reach: 0, zoom: 1.45, spin: 0 }
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 }
-
   const dress = (material: MeshBasicMaterial, opacity: number) => { material.opacity = opacity; material.visible = opacity > 0.004 }
+
+  const from = new Vector3()
+  const to = new Vector3()
+  const spot = new Vector3()
+  const spin = new Quaternion()
+  const grain = new Vector3()
+  const axis = new Vector3(0.4, 1, 0.2).normalize()
+
+  const ride = (piece: Piece, squeeze: number) => {
+    const a = piece.a + phase
+    const r = piece.r * squeeze
+    const x = r * Math.sin(a)
+    const z = r * Math.cos(a)
+    const y = -z * Math.sin(piece.pitch)
+    piece.at.set((x * Math.cos(piece.roll) - y * Math.sin(piece.roll)) * side, x * Math.sin(piece.roll) + y * Math.cos(piece.roll) + piece.lift * squeeze, z * Math.cos(piece.pitch))
+  }
 
   const frame = (dt: number) => {
     time += dt
     if (state.sent && !still) sentFor += dt
-    const ease = (rate: number) => (still ? 1 : 1 - Math.exp(-dt * rate))
-    now.share += (state.share - now.share) * ease(3)
+    const ease = (rate: number) => (settle ? 1 : 1 - Math.exp(-dt * rate))
+    const guide = pieces.get('compass')
+    const lost = !!guide && guide.gone < 0
+    const riding = order.filter(kind => kind !== 'compass')
+    const { orbits, size, reach, up = 0 } = orbitsFor(riding.length)
+
+    // Once sent: round faster, into the mind, a flash, and out again in order.
+    const gather = still ? 0 : both(sentFor, 0.35, 0.85) * (1 - both(sentFor, 1.45, 1.1))
+    const squeeze = 1 - gather * 0.97
+    u.uFlash.value = sentFor > 1.1 && !still ? soft(sentFor, 1.1, 0.16) * Math.exp(-Math.max(0, sentFor - 1.26) * 2.6) : 0
+
+    const answered = (state.name ? 0.2 : 0) + (state.reachable ? 0.2 : 0) + (order.length ? 0.25 : 0) + 0.35 * state.share
+    now.awake += ((state.sent ? 1 : answered) - now.awake) * ease(2)
+    now.lost += ((lost ? 1 : 0) - now.lost) * ease(2.6)
+    now.up += (up - now.up) * ease(2.6)
     now.reach += ((state.reachable ? 1 : 0) - now.reach) * ease(4)
-    now.charge += ((state.name ? 0.34 : 0) + (state.reachable ? 0.33 : 0) + 0.33 * state.share - now.charge) * ease(3)
-    // It closes again only once everything is back inside.
-    const wanted = order.length > 0 || (!still && pieces.size > 0) || state.sent
-    now.open = still ? Number(wanted) : Math.min(1, Math.max(0, now.open + (wanted ? dt / OPEN : -dt / (OPEN * 0.8))))
-    const spread = soft(now.open, 0.3, 0.6)
+    now.zoom += (Math.min(1.45, 2.95 / (lost ? OVER.reach : reach)) - now.zoom) * ease(2.6)
     tilt.x += (tilt.tx - tilt.x) * ease(4)
     tilt.y += (tilt.ty - tilt.y) * ease(4)
 
-    const lift = state.sent ? (still ? 1 : soft(sentFor, 0.25, 1.8)) : 0
-    world.rotation.set(tilt.y * 0.06, side * (-0.62 + 0.26 * spread) + 0.07 * Math.sin(time * 0.4) + tilt.x * 0.22, 0)
-    world.scale.setScalar(1.12 - 0.12 * spread)
-    world.position.y = -1.2 + 0.3 * spread + 0.035 * Math.sin(time * 0.9) + lift * 0.42
+    world.scale.setScalar(now.zoom)
+    world.rotation.set(tilt.y * 0.08, tilt.x * 0.14, 0)
+    world.position.y = 0.3 + now.up - 0.3 * now.lost + 0.03 * Math.sin(time * 0.9)
 
-    // The platform is only a foot for the box until the walls come down on it.
-    const wide = PLINTH + (1 - PLINTH) * spread
-    base.scale.set(wide, 1, wide)
-    plate.scale.y = wide
-    box.visible = now.open < 0.995
-    if (box.visible) {
-      const peek = still ? 0 : 0.05 * Math.max(0, Math.sin(time * 1.3)) ** 6
-      const off = soft(now.open, 0, 0.5)
-      lid.position.y = BOX + 0.07 + 0.03 + now.charge * 0.2 + peek + off * 1.5
-      lid.rotation.y = off * 1.2 * side
-      lid.scale.setScalar(Math.max(0.0001, 1 - soft(now.open, 0.2, 0.4)))
-      walls.forEach((leaf, i) => {
-        const fold = soft(now.open, 0.14 + i * 0.05, 0.5)
-        leaf.rotation.x = (fold * Math.PI) / 2
-        // Shorter as they lie down, so they end inside the platform's edge, then they sink into it.
-        leaf.scale.y = 1 - 0.5 * fold
-      })
-      box.position.y = top - 0.16 * soft(now.open, 0.78, 0.2)
-      // As the walls fall the light sinks with them and is gone.
-      core.position.y = 0.06 + (BOX - 0.28) * (1 - soft(now.open, 0.05, 0.45))
-      dress(coreMat, (0.55 + 0.45 * now.charge) * (1 - soft(now.open, 0.35, 0.4)))
-      dress(seam, (0.42 + 0.48 * now.charge + (still ? 0 : 0.1 * Math.sin(time * 1.3))) * (1 - soft(now.open, 0.6, 0.35)))
+    u.uTime.value = time
+    u.uAwake.value = now.awake
+    u.uThought.value += dt
+    u.uSpark.value *= Math.exp(-dt * 1.5)
+    brain.scale.setScalar(0.94 + 0.012 * Math.sin(time * 1.3) - 0.05 * gather)
+    // It sways rather than spins, so its side, the shape people know, stays in view.
+    brain.rotation.set(-0.34 + tilt.y * 0.12, (rtl ? Math.PI : 0) + side * (-0.3 + 0.22 * Math.sin(time * 0.32)) + tilt.x * 0.3, 0)
+    brain.updateMatrix()
+
+    // Whichever is held or just picked comes round to the front; otherwise they all drift on.
+    if (fresh && time > fresh.until) fresh = null
+    const wanted = held ?? fresh?.kind
+    const lead = wanted && wanted !== 'compass' ? pieces.get(wanted) : undefined
+    const front = lead && lead.gone < 0 ? lead : null
+    now.spin += ((front ? 0 : 0.17) - now.spin) * ease(2)
+    if (front && !gather) phase += Math.max(-3.4 * dt, Math.min(3.4 * dt, wrap(-(front.a + phase)) * ease(3.2)))
+    if (still) { if (front) phase = -front.a } else phase += dt * (now.spin + 7 * gather)
+
+    let slot = 0
+    orbits.forEach((orbit) => {
+      for (let i = 0; i < orbit.count; i++) {
+        const piece = pieces.get(riding[slot++]!)
+        if (!piece) continue
+        const a = orbit.from + (i / orbit.count) * TURN
+        // A new one starts on its orbit; the others glide to where they belong now.
+        const k = piece.t === 0 ? 1 : ease(2.8)
+        piece.r += (orbit.r - piece.r) * k
+        piece.a += wrap(a - piece.a) * k
+        piece.roll += (orbit.roll - piece.roll) * k
+        piece.pitch += (orbit.pitch - piece.pitch) * k
+        piece.size += (size - piece.size) * k
+        piece.t += dt
+      }
+    })
+    if (guide && lost) {
+      guide.r = 0
+      guide.lift = OVER.y
+      guide.size = OVER.size
+      guide.t += dt
     }
-
-    const layout = LAYOUTS[Math.min(order.length, 6)]!
     for (const piece of pieces.values()) {
-      const place = order.indexOf(piece.kind)
-      if (place >= 0) {
-        const [x, z, size] = layout[place] ?? [0, 0, 0.4]
-        // Mirrored in Arabic, so the first choice stands on the side reading starts from.
-        const k = still ? 1 : piece.t > 0 ? ease(5) : 0
-        piece.x += (x * side - piece.x) * k
-        piece.z += (z - piece.z) * k
-        piece.size += (size - piece.size) * (piece.t > 0 ? k : 1)
-        // Nothing comes out before the box is open enough.
-        if (now.open >= OUT) piece.t += dt
-      } else {
+      const leaving = piece.gone >= 0
+      if (leaving) {
         piece.gone += dt
-        if (piece.gone >= LEAVE || still) { piece.holder.visible = false; pieces.delete(piece.kind); spare.set(piece.kind, piece); continue }
+        if (piece.gone >= LEAVE || still) {
+          piece.holder.visible = piece.chips.visible = false
+          pieces.delete(piece.kind)
+          spare.set(piece.kind, piece)
+          continue
+        }
       }
       const t = still ? REST : piece.t
-      const away = place < 0 ? step(piece.gone, 0, LEAVE) : 0
-      // It comes up out of the middle in an arc, and goes back the way it came.
-      const rise = soft(t, 0, 0.75)
-      const scale = piece.size * pop(t, 0, 0.7) * (1 - away * away) * (piece.built.scale ?? 1)
-      const floor = (piece.built.floor ?? -1.2) * piece.size * (piece.built.scale ?? 1)
-      piece.holder.visible = true
-      piece.holder.scale.setScalar(Math.max(0.0001, scale))
-      piece.holder.position.set(piece.x * (1 - away), top - floor * (1 - away) - (1 - rise) * 0.5 + Math.sin(Math.PI * rise) * 0.7, piece.z * (1 - away))
-      piece.holder.rotation.y = (rtl ? 0.88 : 0) - world.rotation.y * 0.5
-      piece.built.update(Math.max(0, t - 0.25))
+      ride(piece, squeeze)
+      piece.near += ((piece === front ? 1 : 0) - piece.near) * ease(4)
+      const whole = pop(t, 0.62, 0.7) * (leaving ? 1 - both(piece.gone, 0, 0.3) : 1)
+      piece.holder.visible = whole > 0.001 && squeeze > 0.08
+      piece.holder.scale.setScalar(Math.max(0.0001, whole * piece.size * (piece.built.scale ?? 1) * (1 + 0.14 * piece.near) * (1 - 0.85 * gather)))
+      piece.holder.position.copy(piece.at)
+      piece.holder.position.y += 0.035 * Math.sin(time * 1.1 + piece.a * 2)
+      piece.holder.rotation.set(-0.26, (rtl && piece !== guide ? 0.88 : 0) - world.rotation.y * 0.5, 0)
+      piece.built.update(Math.max(0, t - 0.6))
+
+      // The cubes on their way between the mind and the service.
+      const flying = !still && (leaving ? true : t < 1.25)
+      piece.chips.visible = flying
+      if (!flying) continue
+      piece.born.forEach((cell, i) => {
+        const late = (i / CHIPS) * 0.4
+        const k = leaving ? 1 - both(piece.gone, late * 0.6, 0.52) : both(t, late, 0.72)
+        const q = voxels[cell]!
+        from.set(q.x, q.y, q.z).applyMatrix4(brain.matrix)
+        // They end spread through the service's own volume, where it then appears.
+        to.set(hash(i + 0.2) - 0.5, hash(i + 0.4) - 0.5, hash(i + 0.6) - 0.5).multiplyScalar(piece.size * 1.5).add(piece.at)
+        spot.lerpVectors(from, to, k)
+        const bow = Math.sin(Math.PI * k)
+        spot.y += bow * (0.35 + 0.45 * hash(i + 0.8))
+        spot.x += bow * (hash(i + 0.9) - 0.5) * 0.7
+        const shown = leaving ? both(piece.gone, 0, 0.14) * step(k, 0, 0.08) : step(t, late, 0.05) * (1 - both(t, 0.85, 0.35))
+        place.compose(spot, spin.setFromAxisAngle(axis, k * 5 + i), grain.setScalar(Math.max(0.0001, shown * (1 + 0.5 * bow))))
+        piece.chips.setMatrixAt(i, place)
+      })
+      piece.chips.instanceMatrix.needsUpdate = true
     }
 
-    // Threads go round, from each to the next; two things need only one.
-    const links = order.length > 2 ? order.length : Math.max(0, order.length - 1)
-    const lively = state.sent ? 1 : 0.55
-    dress(line, 0.3 + 0.45 * lift + 0.2 * now.share)
-    dress(sparkMat, still ? 0 : lively)
-    // Round the outside of the layout, not across it.
-    const ring = [...order].sort((a, b) => angle(pieces.get(a)) - angle(pieces.get(b)))
-    threads.forEach((thread, i) => {
-      const a = pieces.get(ring[i]!)
-      const b = pieces.get(ring[(i + 1) % ring.length]!)
-      const on = i < links && !!a && !!b
-      thread.visible = sparks[i]!.visible = on
-      if (!on) return
-      const grown = still ? 1 : soft(Math.min(a.t, b.t), 0.5, 0.7)
-      const dx = b.x - a.x
-      const dz = b.z - a.z
-      thread.position.set(a.x + dx / 2, top + 0.012, a.z + dz / 2)
-      thread.rotation.y = -Math.atan2(dz, dx)
-      thread.scale.x = Math.max(0.001, Math.hypot(dx, dz) * grown)
-      const k = (time * (state.sent ? 0.9 : 0.35) + i / links) % 1
-      sparks[i]!.position.set(a.x + dx * k, top + 0.03, a.z + dz * k)
-      sparks[i]!.scale.setScalar(Math.max(0.001, Math.sin(Math.PI * k) * grown))
+    // An orbit that is added splits off from the one inside it, and folds back into it when it goes.
+    slot = 0
+    rings.forEach((ring, i) => {
+      const orbit = orbits[i]
+      const goal = orbit ?? orbits[orbits.length - 1]
+      if (orbit && ring.on < 0.01) {
+        const inner = rings[i - 1]
+        Object.assign(ring, inner && inner.on > 0.3 ? { r: inner.r, roll: inner.roll, pitch: inner.pitch, draw: 1 } : { r: orbit.r, roll: orbit.roll, pitch: orbit.pitch, draw: 0 })
+      }
+      if (goal) {
+        ring.r += (goal.r - ring.r) * ease(2.8)
+        ring.roll += (goal.roll - ring.roll) * ease(2.8)
+        ring.pitch += (goal.pitch - ring.pitch) * ease(2.8)
+      }
+      ring.on += ((orbit ? 1 : 0) - ring.on) * ease(orbit ? 5 : 4)
+      ring.draw = still ? 1 : Math.min(1, ring.draw + dt / 1.1)
+      ring.mesh.visible = ring.on > 0.01
+      ring.mesh.scale.set(ring.r * squeeze, 1, ring.r * squeeze)
+      ring.mesh.rotation.set(ring.pitch, 0, ring.roll, 'ZXY')
+      const riders = ring.material.uniforms['uRiders']!.value as Vector3
+      if (orbit) {
+        for (let n = 0; n < Math.min(3, orbit.count); n++) riders.setComponent(n, (pieces.get(riding[slot + n]!)?.a ?? 0) + phase)
+        ring.material.uniforms['uCount']!.value = orbit.count
+        slot += orbit.count
+      }
+      ring.material.uniforms['uOn']!.value = ring.on * (1 - 0.6 * gather)
+      ring.material.uniforms['uDraw']!.value = both(ring.draw, 0, 1)
     })
 
-    dress(railMat, 0.22 + 0.3 * now.reach + 0.3 * lift + 0.1 * now.share)
+    // Every word sends a light from the mind to each service.
+    dress(sparkMat, still ? 0 : 1)
+    for (const [kind, spark] of sparks) {
+      const piece = pieces.get(kind)
+      const k = step(u.uThought.value, 0.15, 0.75)
+      spark.visible = !!piece && piece.gone < 0 && piece.t > 1.2 && k > 0 && k < 1 && !gather
+      if (!spark.visible || !piece) continue
+      spark.position.copy(piece.at).multiplyScalar(0.35 + 0.65 * both(k, 0, 1))
+      spark.scale.setScalar(Math.sin(Math.PI * k) + 0.001)
+    }
+
+    dress(railMat, 0.34 + 0.3 * now.reach)
     dress(runner, still ? 0 : now.reach)
     beads.forEach((bead, i) => {
-      rail.getPointAt((time * (state.sent ? 0.3 : 0.11) - i * 0.0021 + 100) % 1, bead.position)
+      const a = (time * 0.75 - i * 0.017) * side
+      bead.position.set(Math.sin(a) * HALO.r, 0, Math.cos(a) * HALO.r)
       bead.visible = now.reach > 0.01
     })
-    face.emissiveIntensity = now.share * (light ? 0.45 : 0.5) + lift * 0.25
-    within.intensity = now.share * (light ? 3 : 2.6) + lift * 4 + 9 * now.charge * (1 - now.open) + 12 * Math.sin(Math.PI * step(now.open, 0.1, 0.9))
-    within.position.y = 1.5 - 0.8 * spread
-    warm.intensity = 6 + 10 * spread
-    lime.intensity = 22 + lift * 16
+    dress(poolMat, (light ? 0.3 : 0.1) + (light ? 0.35 : 0.3) * now.awake + 0.4 * u.uFlash.value)
+    within.intensity = 1 + now.awake * (light ? 5 : 7) + u.uFlash.value * 30
 
-    const shine = state.sent ? (still ? 0.3 : soft(sentFor, 0.15, 0.7) * (0.36 + 0.64 * Math.exp(-Math.max(0, sentFor - 0.8) * 1.1))) : 0
-    // The same light breaks out for a moment as the box opens.
-    const burst = state.sent || still ? 0 : Math.sin(Math.PI * step(now.open, 0.04, 0.85)) * (wanted ? 1 : 0.4)
-    dress(beamMat, Math.max(shine, burst) * (light ? 0.5 : 0.42))
-    beam.visible = Math.max(shine, burst) > 0.01
-    beam.scale.set(burst ? 0.46 : 1, burst ? 1.25 : 1, burst ? 0.46 : 1)
-    beam.position.y = world.position.y + TOP + 1.05 * beam.scale.y
-    rings.forEach((ring, i) => {
-      const k = state.sent && !still ? step(sentFor, 0.2 + i * 0.3, 1.7) : 0
-      ring.visible = k > 0 && k < 1
-      ring.scale.setScalar(1.9 + 2.4 * soft(k, 0, 1))
-      ring.position.y = -0.85
-      dress(ring.material as MeshBasicMaterial, (1 - k) * 0.7)
+    shells.forEach((shell, i) => {
+      const k = still ? 0 : step(sentFor, 1.12 + i * 0.16, 1.5)
+      shell.visible = k > 0 && k < 1
+      shell.position.y = world.position.y
+      shell.quaternion.copy(camera.quaternion)
+      shell.scale.setScalar(0.8 + 4 * soft(k, 0, 1))
+      dress(shell.material as MeshBasicMaterial, (1 - k) ** 2 * 0.8)
     })
+    settle = still
     renderer.render(scene, camera)
   }
-  /** Pieces that left, kept for the next time they are picked. */
-  const spare = new Map<ProjectKind, Piece>()
-  const angle = (p?: Piece) => (p ? Math.atan2(p.z, p.x) : 0)
 
   return {
     resize(w, h, dpr) {
       renderer.setPixelRatio(dpr)
       renderer.setSize(w, h, false)
       camera.aspect = w / h
-      const far = 11
-      camera.position.set(0, 4.9, 9.85)
-      camera.lookAt(0, -0.12, 0)
-      // The platform's corners and a full set of objects stay in view whichever side is the short one.
-      camera.fov = 2 * Math.atan(Math.max(2.25, 2.85 / camera.aspect) / far) * (180 / Math.PI)
+      camera.position.set(0, FAR * Math.sin(HIGH) - 0.32, FAR * Math.cos(HIGH))
+      camera.lookAt(0, -0.32, 0)
+      // The widest orbit and the name under it stay in view, whichever side is the short one.
+      camera.fov = 2 * Math.atan(Math.max(2.72, 3.1 / camera.aspect) / FAR) * (180 / Math.PI)
       camera.updateProjectionMatrix()
     },
     frame,
@@ -461,24 +555,31 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
       light = isLight
       const c = paintMaterials(m, isLight)
       renderer.toneMappingExposure = c.exposure
-      lime.color = new Color(isLight ? '#A78BFF' : '#BEF668')
-      within.color = new Color(isLight ? '#B79CFF' : '#BEF668')
-      face.color.set(isLight ? '#D9D2FF' : '#1D1740')
-      face.emissive.set(isLight ? '#C9F27E' : '#A9E24E')
-      for (const material of [line, railMat, runner, seam, sparkMat, beamMat, ...rings.map(r => r.material as MeshBasicMaterial)]) {
-        material.color.set(isLight ? '#6A2BE0' : '#BEF668')
+      mindMat.color.set(isLight ? '#8A72EE' : '#5C42BE')
+      u.uHi.value.set(isLight ? '#A4E635' : '#B4F050')
+      chipMat.color.set(isLight ? '#7FB82A' : '#6E9A2C')
+      chipMat.emissive.set(isLight ? '#8FD322' : '#A6E83C')
+      chipMat.emissiveIntensity = 0.45
+      rim.color.set(isLight ? '#A78BFF' : '#BEF668')
+      within.color.set(isLight ? '#D6F59A' : '#BEF668')
+      nameMat.color.set(isLight ? '#2B2166' : '#FFFFFF')
+      for (const { material } of rings) {
+        material.uniforms['uInk']!.value.set(isLight ? '#8E7DE8' : '#8D80E8')
+        material.uniforms['uHi']!.value.set(isLight ? '#6A2BE0' : '#BEF668')
       }
-      coreMat.color.set(isLight ? '#C9F27E' : '#D6FF8A')
-      beamMat.blending = isLight ? NormalBlending : AdditiveBlending
-      beamMat.needsUpdate = true
-      beamMat.color.set(isLight ? '#B6EE5A' : '#BEF668')
+      for (const material of [railMat, runner, sparkMat, ...shells.map(s => s.material as MeshBasicMaterial)]) material.color.set(isLight ? '#6A2BE0' : '#BEF668')
+      railMat.color.set(isLight ? '#8E7DE8' : '#8D80E8')
+      poolMat.color.set(isLight ? '#B9A9FF' : '#BEF668')
+      poolMat.blending = isLight ? NormalBlending : AdditiveBlending
+      poolMat.needsUpdate = true
     },
     tell(next) {
       const before = new Set(order)
+      if (told && next.words > state.words && u.uThought.value > 0.45) u.uThought.value = 0
       state = next
       writeName(next.name)
       order.length = 0
-      order.push(...next.kinds.slice(0, 6))
+      order.push(...next.kinds)
       for (const kind of order) {
         if (before.has(kind)) continue
         let piece = pieces.get(kind) ?? spare.get(kind)
@@ -486,19 +587,39 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
           const built = kind === 'compass' ? compass(m) : BUILD[kind](m)
           const holder = new Group()
           holder.add(built.group)
-          world.add(holder)
-          piece = { kind, built, holder, t: 0, gone: -1, x: 0, z: 0, size: 0 }
+          const chips = new InstancedMesh(chipGeometry, chipMat, CHIPS)
+          chips.frustumCulled = false
+          const spark = new Mesh(sparkGeometry, sparkMat)
+          world.add(holder, chips, spark)
+          sparks.set(kind, spark)
+          piece = { kind, built, holder, chips, born: [], t: 0, gone: -1, r: 1, a: 0, roll: 0, pitch: 0, size: 0, lift: 0, near: 0, at: new Vector3() }
         }
-        // One that was put away comes out of the middle again.
-        if (spare.delete(kind)) piece.x = piece.z = 0
-        piece.t = 0
+        spare.delete(kind)
+        // It is taken from one place on the mind, a different one each time.
+        const seat = voxels[Math.floor(Math.random() * voxels.length)]!
+        const away = (i: number) => (voxels[i]!.x - seat.x) ** 2 + (voxels[i]!.y - seat.y) ** 2 + (voxels[i]!.z - seat.z) ** 2
+        piece.born = voxels.map((_, i) => i).sort((a, b) => away(a) - away(b)).slice(0, CHIPS)
+        // Sent already: this is the thank-you screen, where they are all out.
+        piece.t = next.sent && !told ? REST : 0
+        if (piece.t) settle = true
         pieces.set(kind, piece)
+        if (told && !next.sent) {
+          fresh = { kind, until: time + 2.6 }
+          u.uSpot.value.set(seat.x, seat.y, seat.z)
+          u.uSpark.value = 1
+        }
       }
       for (const piece of pieces.values()) piece.gone = order.includes(piece.kind) ? -1 : Math.max(0, piece.gone)
       if (next.sent && sentFor < 0) sentFor = 0
-      if (still) frame(0)
+      told = true
+      if (still) { frame(0); frame(0) }
     },
     point(x, y) { tilt.tx = x; tilt.ty = y },
+    focus(kind) {
+      held = kind
+      if (kind) fresh = null
+      if (still) frame(0)
+    },
     dispose() {
       gone = true
       const used = new Set<Material>(Object.values(m))
@@ -506,12 +627,11 @@ export function createProject(canvas: HTMLCanvasElement, { rtl, still, font }: {
         if (!(o instanceof Mesh)) return
         ;(o.geometry as BufferGeometry).dispose()
         used.add(o.material as Material)
+        if (o instanceof InstancedMesh) o.dispose()
       })
       used.forEach(material => material.dispose())
       nameMap.dispose()
       poolMap.dispose()
-      coreMap.dispose()
-      beamMap.dispose()
       room.dispose()
       key.dispose()
       renderer.dispose()

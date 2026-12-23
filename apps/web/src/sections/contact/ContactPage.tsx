@@ -3,7 +3,7 @@
 import { ViewTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
-  ArrowLeft, ArrowRight, Brain, Browsers, Check, CheckCircle, CircleNotch, Clock, Cloud, DeviceMobile,
+  ArrowLeft, ArrowRight, Brain, Browsers, Check, CircleNotch, Clock, Cloud, DeviceMobile,
   PenNib, Question, ShoppingBagOpen, WarningCircle, WhatsappLogo,
 } from '@phosphor-icons/react'
 import { getAttribution, track } from '@/lib/analytics'
@@ -52,7 +52,8 @@ const COPY = {
     summary: 'Your brief', sName: 'Name', sReply: 'Reply to', sPhone: 'Phone', sNeeds: 'Needs', sIdea: 'Idea', empty: 'Not added yet',
     reply: 'We reply within 24 hours', talkLead: 'Prefer to talk?', talk: 'WhatsApp us',
     doneTitle: (n: string) => (n ? `Thank you, ${n}. Your brief is in.` : 'Thank you. Your brief is in.'),
-    doneBody: (e: string) => `We will reply to ${e} within 24 hours.`, doneWa: 'Message us on WhatsApp', doneHome: 'Back to home', again: 'Send another brief',
+    doneBy: (day: string, time: string) => `We will reply before ${day} at ${time}.`, doneTo: 'Look for it at', doneWa: 'Continue on WhatsApp', doneWork: 'See our work', again: 'Send another brief',
+    waText: (n: string, needs: string) => `Hi Nous, I'm ${n}. I just sent you a brief about: ${needs}.`,
     country: 'Country code', search: 'Search country', noCountry: 'No match',
   },
   ar: {
@@ -69,7 +70,8 @@ const COPY = {
     summary: 'موجزك', sName: 'الاسم', sReply: 'نرد على', sPhone: 'الهاتف', sNeeds: 'الاحتياج', sIdea: 'الفكرة', empty: 'بانتظارك',
     reply: 'نرد خلال 24 ساعة', talkLead: 'تحب الكلام أكثر؟', talk: 'راسلنا عبر واتساب',
     doneTitle: (n: string) => (n ? `وصلتنا فكرتك، شكراً ${n}.` : 'وصلتنا فكرتك، شكراً لك.'),
-    doneBody: (e: string) => `سنرد عليك على ${e} خلال 24 ساعة.`, doneWa: 'راسلنا عبر واتساب', doneHome: 'العودة إلى الرئيسية', again: 'أرسل طلباً آخر',
+    doneBy: (day: string, time: string) => `سنرد عليك قبل ${day} الساعة ${time}.`, doneTo: 'على بريدك', doneWa: 'أكمل عبر واتساب', doneWork: 'شاهد أعمالنا', again: 'أرسل طلباً آخر',
+    waText: (n: string, needs: string) => `مرحباً نوس، أنا ${n}. أرسلت لكم طلبي للتو، وأحتاج إلى: ${needs}.`,
     country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج',
   },
 } as const
@@ -109,6 +111,10 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [tried, setTried] = useState(false)
   const [status, setStatus] = useState<'idle' | 'sending' | 'error' | 'done'>('idle')
+  /** When the reply is due: a day from the moment it was sent. */
+  const [due, setDue] = useState<Date | null>(null)
+  /** The service under the pointer or the keyboard's focus, which the project brings to the front. */
+  const [aimed, setAimed] = useState<string | null>(null)
   const restored = useRef(false)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const doneRef = useRef<HTMLHeadingElement>(null)
@@ -238,6 +244,8 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
       if (!res.ok) throw new Error('Submit failed')
       track('contact_form_submitted', { services: pickedLabels })
       try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
+      setDue(dayFromNow())
+      setAimed(null)
       setStatus('done')
     } catch {
       setStatus('error')
@@ -245,45 +253,63 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
   }
 
   const reset = () => {
-    setMessage(''); setPicked([]); setTouched({}); setTried(false); setStatus('idle')
+    setMessage(''); setPicked([]); setTouched({}); setTried(false); setAimed(null); setStatus('idle')
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
   const blur = (field: string) => () => setTouched(current => ({ ...current, [field]: true }))
   const firstName = givenName(name)
-  const slugs = picked.map(key => (key === NOT_SURE ? NOT_SURE : serviceSlug(services.find(item => item.id === key)?.name) ?? ''))
+  const slugOf = (key: string) => (key === NOT_SURE ? NOT_SURE : serviceSlug(services.find(item => item.id === key)?.name) ?? '')
+  const slugs = picked.map(slugOf)
+  /** For anything that names a service: pointing at it brings its object forward. A tap does not hold it there. */
+  const aim = (key: string) => ({
+    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setAimed(key) },
+    onPointerLeave: () => setAimed(null),
+    onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) setAimed(key) },
+    onBlur: () => setAimed(null),
+  })
   const stage = (className: string, sent = false) => (
-    <ProjectStage className={className} rtl={isAr} calm={motionMode !== 'standard'} name={name.trim()} slugs={slugs} reachable={hasEmail} idea={message} sent={sent} />
+    <ProjectStage className={className} rtl={isAr} calm={motionMode !== 'standard'} name={name.trim()} slugs={slugs} reachable={hasEmail} idea={message} focus={aimed && picked.includes(aimed) ? slugOf(aimed) : null} sent={sent} />
   )
   const idea = message.trim().replace(/\s+/g, ' ')
   const summary = (
     <dl className="n-sum">
-      {[
+      {([
         [copy.sName, name.trim()],
         [copy.sReply, hasEmail ? email.trim() : ''],
-        [copy.sNeeds, pickedLabels.join(isAr ? '، ' : ', ')],
+        [copy.sNeeds, picked.length ? picked.map((key, i) => <span key={key} className="n-sum__need" {...aim(key)}>{labelOf(key)}{i < picked.length - 1 && (isAr ? '، ' : ', ')}</span>) : ''],
         [copy.sIdea, idea.length > 90 ? `${idea.slice(0, 90).trimEnd()}…` : idea],
-      ].map(([term, value]) => (
+      ] as [string, React.ReactNode][]).map(([term, value]) => (
         <div key={term} data-empty={!value || undefined}><dt>{term}</dt><dd><bdi>{value || copy.empty}</bdi></dd></div>
       ))}
     </dl>
   )
 
   if (status === 'done') {
+    const format = (options: Intl.DateTimeFormatOptions) => (due ? new Intl.DateTimeFormat(isAr ? 'ar-QA-u-nu-latn' : 'en-US', options).format(due) : '')
+    const waText = encodeURIComponent(copy.waText(name.trim(), pickedLabels.join(isAr ? '، ' : ', ')))
     return (
       <>
       <ContactBackdrop share={1} sent mode={motionMode} />
       <section className="n-container n-page-hero n-form-page" lang={locale} dir={isAr ? 'rtl' : 'ltr'}>
-        <div className="n-card n-form-done" role="status">
-          <CheckCircle className="n-form-done__icon" size={64} weight="light" aria-hidden="true" />
-          <h1 ref={doneRef} tabIndex={-1} className="n-h2">{copy.doneTitle(firstName)}</h1>
-          <p className="n-lead">{copy.doneBody(email.trim())}</p>
-          {stage('n-form-done__stage', true)}
-          {summary}
-          <div className="n-form-done__actions">
-            <a href={waHref} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--primary"><WhatsappLogo size={18} aria-hidden="true" />{copy.doneWa}</a>
-            <Link href={isAr ? '/ar' : '/'} className="n-btn n-btn--secondary">{copy.doneHome}</Link>
+        <div className="n-form-done" data-dust="quiet">
+          <div className="n-form-done__head" role="status">
+            <h1 ref={doneRef} tabIndex={-1} className="n-h1">{copy.doneTitle(firstName)}</h1>
+            <p className="n-form-done__due">{copy.doneBy(format({ weekday: 'long' }), format({ hour: 'numeric', minute: '2-digit' }))}</p>
+            <p className="n-help">{copy.doneTo} <bdi>{email.trim()}</bdi></p>
           </div>
-          <button type="button" className="n-link" onClick={reset}>{copy.again}</button>
+          {stage('n-form-done__stage', true)}
+          <div className="n-form-done__rest">
+            <div className="n-form-done__actions">
+              <a href={`${waHref}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="n-btn n-btn--primary"><WhatsappLogo size={18} aria-hidden="true" />{copy.doneWa}</a>
+              <Link href={isAr ? '/ar#works' : '/#works'} className="n-btn n-btn--secondary">{copy.doneWork}</Link>
+            </div>
+            <div className="n-form-done__brief">
+              <h2 className="n-h3">{copy.summary}</h2>
+              {summary}
+            </div>
+            <button type="button" className="n-link" onClick={reset}>{copy.again}</button>
+          </div>
         </div>
         <FormStyles />
       </section>
@@ -345,14 +371,14 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
                 const on = picked.includes(service.id)
                 const Icon = ICONS[serviceSlug(service.name) as keyof typeof ICONS] ?? Brain
                 return (
-                  <button key={service.id} type="button" className="n-svc-pick__item" aria-pressed={on} onClick={() => toggle(service.id)}>
+                  <button key={service.id} type="button" className="n-svc-pick__item" aria-pressed={on} onClick={() => toggle(service.id)} {...aim(service.id)}>
                     <Icon size={22} aria-hidden="true" />
                     <span>{label}</span>
                     <span className="n-svc-pick__tick" aria-hidden="true">{on && <Check size={12} weight="bold" />}</span>
                   </button>
                 )
               })}
-              <button type="button" className="n-svc-pick__item n-svc-pick__item--wide" aria-pressed={picked.includes(NOT_SURE)} onClick={() => toggle(NOT_SURE)}>
+              <button type="button" className="n-svc-pick__item n-svc-pick__item--wide" aria-pressed={picked.includes(NOT_SURE)} onClick={() => toggle(NOT_SURE)} {...aim(NOT_SURE)}>
                 <Question size={22} aria-hidden="true" />
                 <span>{copy.notSure}<small>{copy.notSureHelp}</small></span>
                 <span className="n-svc-pick__tick" aria-hidden="true">{picked.includes(NOT_SURE) && <Check size={12} weight="bold" />}</span>
@@ -408,6 +434,8 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
     </>
   )
 }
+
+const dayFromNow = () => new Date(Date.now() + 24 * 60 * 60 * 1000)
 
 /**
  * Draft choices to service ids. Older drafts saved the visible labels, in
@@ -552,8 +580,8 @@ function FormStyles() {
       .n-sum dt { font-size: 13px; color: var(--n-body); }
       .n-sum dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--n-ink); overflow-wrap: anywhere; }
       .n-sum [data-empty] dd { font-weight: 400; color: var(--n-body); }
-      .n-form__stage { height: 270px; margin-top: 4px; border-radius: var(--n-r-sm); background: rgb(var(--n-tone) / .05); }
-      .n-form-done__stage { width: 100%; height: clamp(260px, 42dvh, 400px); }
+      .n-form__stage { height: 290px; margin-top: 4px; border-radius: var(--n-r-sm); background: rgb(var(--n-tone) / .05); }
+      @media (hover: hover) and (pointer: fine) { .n-sum__need:hover { text-decoration: underline; text-decoration-color: var(--n-action); text-decoration-thickness: 2px; text-underline-offset: 4px; } }
       .n-brief__wa { padding-top: 16px; border-top: 1px solid var(--n-line); }
       /* WhatsApp: the quick way out, underlined in the brand's lime. */
       .n-wa {
@@ -568,16 +596,25 @@ function FormStyles() {
       @media (hover: hover) and (pointer: fine) { .n-wa:hover .n-wa__cta { text-decoration-thickness: 4px; } }
       .n-form__wa { display: none; }
 
-      .n-form-done { display: grid; justify-items: center; gap: 18px; max-width: 640px; margin: 0 auto; padding: 32px; text-align: center; }
-      .n-form-done h1:focus { outline: none; }
-      .n-form-done__icon { color: var(--n-accent); animation: n-done-pop .6s var(--ease-out) both; }
-      .n-form-done .n-sum { width: 100%; text-align: start; }
-      .n-form-done__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
-      @keyframes n-done-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      /* Sent: the words on one side, the project itself on the other. */
+      .n-form-done { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 40px; row-gap: 28px; }
+      .n-form-done__head { grid-area: 2 / 1; display: grid; gap: 14px; justify-items: start; }
+      .n-form-done__head h1 { font-size: clamp(36px, 4.2vw, 60px); text-wrap: balance; overflow-wrap: anywhere; }
+      [dir="rtl"] .n-form-done__head h1 { line-height: 1.34; }
+      .n-form-done__head h1:focus { outline: none; }
+      .n-form-done__due { margin: 6px 0 0; font-size: clamp(18px, 1.5vw, 21px); font-weight: 500; line-height: 1.5; color: var(--n-ink); }
+      .n-form-done__head .n-help { font-size: 16px; color: var(--n-body); overflow-wrap: anywhere; }
+      .n-form-done__stage { grid-area: 1 / 2 / -1 / 2; height: clamp(400px, calc(100dvh - 190px), 660px); }
+      .n-form-done__rest { grid-area: 3 / 1; display: grid; gap: 28px; justify-items: start; }
+      .n-form-done__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+      .n-form-done__brief { display: grid; gap: 14px; width: 100%; max-width: 480px; padding-top: 22px; border-top: 1px solid var(--n-line); }
 
       @media (max-width: 1180px) { .n-form__pair { grid-template-columns: 1fr; } }
       @media (max-width: 900px) {
         .n-form-grid { grid-template-columns: 1fr; }
+        .n-form-done { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 16px; }
+        .n-form-done > * { grid-area: auto; }
+        .n-form-done__stage { height: min(96vw, 440px); }
         .n-brief { position: static; order: -1; display: none; }
         .n-form__wa { display: inline-flex; }
         .n-form { padding: 4px 20px 24px; }
@@ -586,8 +623,17 @@ function FormStyles() {
         .n-form-page { padding-bottom: 96px; }
         .n-step { grid-template-columns: 1fr; gap: 0; padding: 24px 0; }
         .n-step__dot { display: none; }
-        .n-form__pair, .n-svc-pick { grid-template-columns: 1fr; }
-        .n-form-done { padding: 40px 16px; }
+        .n-form__pair { grid-template-columns: 1fr; }
+        /* Small tiles, three to a row, so the project under them stays close while choosing. */
+        .n-svc-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .n-svc-pick__item:not(.n-svc-pick__item--wide) {
+          position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; justify-items: center; align-content: start; gap: 8px;
+          min-height: 98px; padding: 16px 4px 10px; font-size: 12.5px; line-height: 1.3; text-align: center;
+        }
+        .n-svc-pick__item:not(.n-svc-pick__item--wide) > svg { width: 26px; height: 26px; }
+        .n-svc-pick__item:not(.n-svc-pick__item--wide) .n-svc-pick__tick { position: absolute; top: 6px; inset-inline-end: 6px; width: 18px; height: 18px; opacity: 0; transform: scale(.5); transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--ease-out); }
+        .n-svc-pick__item[aria-pressed="true"] .n-svc-pick__tick { opacity: 1; transform: none; }
+        .n-svc-pick__item--wide { min-height: 56px; padding: 10px 14px; }
         .n-form__foot { padding: 24px 0 0; }
         [dir="rtl"] .n-form__foot { padding: 24px 0 0; }
         .n-form__send-row .n-form__send { display: none; }
@@ -598,6 +644,7 @@ function FormStyles() {
         }
         .n-form-bar .n-form__send { flex: 0 0 auto; }
       }
+      @media (max-width: 374px) { .n-svc-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     `}</style>
   )
 }
