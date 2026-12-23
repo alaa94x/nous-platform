@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { glyphRegistry } from './registry'
 import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 
 interface GlyphStageProps {
@@ -36,10 +37,13 @@ export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
     const nav = navigator as Navigator & { deviceMemory?: number }
     if ((nav.hardwareConcurrency ?? 8) < 4 || (nav.deviceMemory ?? 8) < 4) return
 
+    // The grid in Why Nous waits for the symbols from here on (NameToGrid).
+    glyphRegistry.coming = true
     let cancelled = false
+    let started = false
     let cleanup: (() => void) | null = null
 
-    const start = async () => {
+    const load = async () => {
       const [{ createEngine }, { heroToAbout }, gsapModule, stModule] = await Promise.all([
         import('./engine'),
         import('./moments'),
@@ -81,16 +85,31 @@ export default function GlyphStage({ mode, rtl }: GlyphStageProps) {
       }
     }
 
-    const idle = () => {
-      if ('requestIdleCallback' in window) window.requestIdleCallback(() => { void start() }, { timeout: 2000 })
-      else setTimeout(() => { void start() }, 600)
+    const start = () => {
+      if (started || cancelled) return
+      started = true
+      load().catch(() => {
+        // No symbols after all: the grid builds itself.
+        if (cancelled) return
+        glyphRegistry.coming = false
+        glyphRegistry.grid?.arrive(1, 0)
+      })
     }
+    const idle = () => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 2000 })
+      else setTimeout(start, 600)
+    }
+    // On a slow connection the visitor may set off before the page has loaded: start with them.
+    const early = ['wheel', 'touchmove', 'keydown'] as const
+    early.forEach(name => window.addEventListener(name, start, { once: true, passive: true }))
     if (document.readyState === 'complete') idle()
     else window.addEventListener('load', idle, { once: true })
 
     return () => {
       cancelled = true
+      glyphRegistry.coming = false
       window.removeEventListener('load', idle)
+      early.forEach(name => window.removeEventListener(name, start))
       cleanup?.()
     }
   }, [mode, rtl])
