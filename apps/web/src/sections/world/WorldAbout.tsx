@@ -26,16 +26,16 @@ function Marked({ text, mark }: { text: string; mark: string }) {
 export default function WorldAbout({ locale, title, origin, originHighlight, body, highlight, note, facts, hands }: Props) {
   const isAr = locale === 'ar'
   return (
-    <Station id="about" title="about-title" shapes={['brain', 'brain']} hands={hands} lang={locale} dir={getDictionary(locale).direction}>
+    <Station id="about" title="about-title" shapes={['brain', 'brain']} joins hands={hands} lang={locale} dir={getDictionary(locale).direction}>
       <div className="n-container w-about">
         <h2 id="about-title" className="n-sr">{title}</h2>
         <div className="w-figure" aria-hidden="true"><span className="w-still w-still--mind" data-beat="0" data-on="" /></div>
         <div className="w-copy w-about__copy">
-          <div className="w-part" data-beat="0" data-on="">
+          <div className="w-part" data-depth="" data-beat="0" data-on="">
             <p className="n-lead w-about__origin"><Marked text={origin} mark={originHighlight} /></p>
             <p className="w-about__line"><Marked text={body} mark={highlight || (isAr ? 'يُستخدم فعلاً' : 'gets used')} /></p>
           </div>
-          <div className="w-part" data-beat="1">
+          <div className="w-part" data-depth="" data-beat="1">
             <p className="n-lead w-about__note">{note}</p>
             <ul className="w-about__facts">
               {aboutFacts(isAr, facts).map(({ Icon, value, label }) => (

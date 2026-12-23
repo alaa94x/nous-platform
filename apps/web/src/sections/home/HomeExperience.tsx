@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import CommandBar from '@/components/nav/CommandBar'
 import HashLanding from '@/components/nav/HashLanding'
 import DocumentLocale from '@/components/language/DocumentLocale'
@@ -93,6 +94,9 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
     })),
   }
 
+  // The hero is entered only when something of the world lies behind it.
+  const Gate = world && (shown('about') || shown('capabilities')) ? world.WorldGate : Fragment
+
   return (
     <div className="n-page" lang={locale} dir={dictionary.direction} data-motion={motionMode}>
       <DocumentLocale locale={locale} />
@@ -118,6 +122,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
       <CommandBar siteName={s['site_name']} locale={locale} whatsappHref={whatsappHref} ctaLabel={ctaLabel} hiddenHashes={hiddenHashes} />
       <main id="main-content">
         <SectionBoundary name="hero">
+          <Gate>
           <Hero
             headline={setting('hero_headline', dictionary.hero.headline)}
             subtext={setting('hero_subtext', dictionary.hero.subtext)}
@@ -127,6 +132,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
             motionMode={motionMode}
             locale={locale}
           />
+          </Gate>
         </SectionBoundary>
         {shown('about') && (
         <SectionBoundary name="about">
@@ -165,7 +171,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               locale={locale}
               title={setting('capabilities_title', dictionary.capabilities.title)}
               subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
-              joins={shown('about')}
+              joins
             />
           ) : (
           <Capabilities

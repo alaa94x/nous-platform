@@ -10,9 +10,11 @@
  *   hold     the last step stands complete, nothing new moves
  *   leave    it hands over to the next station
  */
-export const PACE = { arrive: 0.35, step: 0.5, hold: 0.25, leave: 0.35 }
+export const PACE = { arrive: 0.35, step: 0.56, hold: 0.25, leave: 0.4 }
+/** The way into the hero, in screens: it stays put and the visitor goes in. */
+export const ENTER = 1
 /** Share of a step's stretch in which the picture changes; the rest of it stands. */
-export const CHANGE = 0.58
+export const CHANGE = 0.66
 
 export type ShapeName = 'brain' | 'chat' | 'laptop' | 'phone' | 'shop' | 'cloud' | 'design'
 
@@ -36,7 +38,7 @@ export function buildTrack(stations: Station[]): Track {
   let beat = 1
   for (const s of stations) {
     const screen = s.travel / travelOf(s.steps, s.hands)
-    // The first scrolls in from under the hero, and its picture is there by the time it pins.
+    // The first is reached through the hero, and stands by the time it pins.
     let y = s.start + (beat === 1 ? 0 : PACE.arrive * screen)
     track.push({ y, beat })
     // The first step only stands: arriving was its change.

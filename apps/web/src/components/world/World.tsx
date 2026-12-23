@@ -6,6 +6,7 @@ import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 import { glyphRegistry } from '@/components/glyph-stage/registry'
 import { wantsStill } from '@/components/scene/mountScene'
 import type { BeatPlan, WorldMessage, WorldReport, WorldSetup } from './engine'
+import { FOLLOW, SETTLE } from './pace'
 import { beatAt, buildTrack, restOf, type ShapeName, type Station, type Track } from './stations'
 
 /** The scroll has stopped once it has been quiet for this long (ms). */
@@ -14,6 +15,8 @@ const QUIET = 160
 const RETURN = 0.35
 
 interface Spot { section: HTMLElement; stage: HTMLElement; station: Station; first: number }
+/** Copy with a place in the depth: the beats between which it stands before the visitor. */
+interface Layer { el: HTMLElement; from: number; to: number; drawn: number }
 
 /**
  * The home page as one place. A single canvas stands behind every section, and
@@ -43,9 +46,12 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     let spots: Spot[] = []
     let track: Track = []
     let plans: BeatPlan[] = []
+    let layers: Layer[] = []
+    const hero = document.getElementById('hero')
     const measure = () => {
       let first = 1
       plans = []
+      layers = []
       const tall = window.innerHeight
       spots = sections.flatMap((section, index) => {
         const stage = section.querySelector<HTMLElement>('.w-stage')
@@ -70,8 +76,19 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           size: Math.min(f.height * 0.92, f.width * 0.84) / tall,
         }
         // A second step on the same picture looks at it from closer by.
-        shapes.forEach((shape, i) => plans.push({ shape, station: index, place: shapes[i - 1] === shape ? { ...place, size: place.size * 1.14 } : place }))
+        shapes.forEach((shape, i) => plans.push({ shape, station: index, place: shapes[i - 1] === shape ? { ...place, size: place.size * 1.16 } : place }))
         const spot = { section, stage, station, first }
+        const last = first + shapes.length - 1
+        section.querySelectorAll<HTMLElement>('[data-depth]').forEach((el) => {
+          // Everything moves towards and past the middle of the window, as seen from there.
+          el.style.transform = ''
+          const r = el.getBoundingClientRect()
+          el.style.transformOrigin = `${window.innerWidth / 2 - r.left}px ${over + tall / 2 - (r.top - s.top)}px`
+          const own = el.dataset['beat']
+          const from = own === undefined ? first : first + Number(own)
+          const to = own === undefined ? last : from
+          layers.push({ el, from, to: to === last && !station.hands ? Infinity : to, drawn: NaN })
+        })
         first += shapes.length
         return [spot]
       })
@@ -97,8 +114,7 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     let quiet: ReturnType<typeof setTimeout> | undefined
     /** Turns on the copy that belongs to a place on the way; between two stations, none. */
     const say = (at: number) => {
-      // Coming off the hero the first copy scrolls in with its page, so it is simply there.
-      const near = Math.max(1, Math.round(at))
+      const near = Math.round(at)
       if (near === shown) {
         const spot = spots.find(s => near >= s.first && near < s.first + s.station.steps)
         spot?.section.toggleAttribute('data-on', Math.abs(at - near) < 0.42 || inside(at, spot))
@@ -116,7 +132,46 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
         })
       }
     }
-    const inside = (at: number, spot: Spot) => (at >= spot.first || spot.first === 1) && at <= spot.first + spot.station.steps - 1
+    const inside = (at: number, spot: Spot) => at >= spot.first && at <= spot.first + spot.station.steps - 1
+
+    // ── The copy and the hero go by the same camera as the scene, on the page's own clock ──
+    let here = 0
+    let goal = 0
+    let calm = false
+    let pace = 0
+    let step = 0
+    const depth = () => {
+      for (const l of layers) {
+        const d = here < l.from ? here - l.from : here > l.to ? here - l.to : 0
+        const near = Math.max(-1, Math.min(1, d))
+        if (near === l.drawn) continue
+        l.drawn = near
+        l.el.style.opacity = String(near < 0 ? Math.max(0, 1 + near / 0.5) ** 1.5 : Math.max(0, 1 - near / 0.34))
+        // Seen from the visitor's eye: far off it is small, and it grows ever faster on the way past.
+        l.el.style.transform = near === 0 ? '' : `scale(${(near < 0 ? 1 / (1 - near * 1.7) : 1 / Math.max(0.28, 1 - near * 1.9)).toFixed(4)})`
+      }
+      if (hero && here !== step) {
+        step = here
+        const k = Math.min(1, here)
+        hero.style.setProperty('--w-in', (1 / (1 - 0.8 * k ** 1.3)).toFixed(4))
+        hero.style.setProperty('--w-out', String(Math.max(0, 1 - Math.max(0, k - 0.3) / 0.4)))
+        hero.style.setProperty('--w-copy', String(Math.max(0, 1 - k / 0.3)))
+        hero.toggleAttribute('data-gone', k > 0.72)
+      }
+    }
+    let clock = 0
+    const follow = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, now - clock) / 1000)
+      clock = now
+      here = Math.abs(goal - here) > 1.7 || Math.abs(goal - here) < 0.0006 ? goal : here + (goal - here) * (1 - Math.exp(-dt / (calm ? SETTLE : FOLLOW)))
+      depth()
+      pace = here === goal ? 0 : requestAnimationFrame(follow)
+    }
+    const walk = (beat: number, settle: boolean) => {
+      goal = beat
+      calm = settle
+      if (!pace) { clock = performance.now() - 16; pace = requestAnimationFrame(follow) }
+    }
 
     const tell = (settle: boolean) => {
       const y = window.scrollY
@@ -127,6 +182,7 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
       const end = spots[spots.length - 1]
       const lift = end ? Math.max(0, y - end.station.start - end.station.travel) : 0
       say(beat)
+      walk(beat, settle)
       send?.({ type: 'beat', beat, settle, y, lift })
     }
     const onScroll = () => {
@@ -249,6 +305,12 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
       gone = true
       clearTimeout(quiet)
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(pace)
+      for (const { el } of layers) { el.style.transform = ''; el.style.opacity = '' }
+      hero?.removeAttribute('data-gone')
+      hero?.style.removeProperty('--w-in')
+      hero?.style.removeProperty('--w-out')
+      hero?.style.removeProperty('--w-copy')
       unscroll()
       grown.disconnect()
       themed.disconnect()

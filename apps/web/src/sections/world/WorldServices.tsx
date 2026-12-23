@@ -28,9 +28,9 @@ export default function WorldServices({ services, locale, title, subtitle, joins
     <Station id="capabilities" title="capabilities-title" shapes={panels.map(p => p.mark)} joins={joins} lang={locale} dir={getDictionary(locale).direction}>
       <div className="n-container w-svc">
         <div className="w-copy w-svc__side">
-          <h2 id="capabilities-title" className="n-h2 w-svc__title">{title}</h2>
-          <p className="n-lead w-svc__lead">{subtitle}</p>
-          <ol className="w-svc__list">
+          <h2 id="capabilities-title" className="n-h2 w-svc__title" data-depth="">{title}</h2>
+          <p className="n-lead w-svc__lead" data-depth="">{subtitle}</p>
+          <ol className="w-svc__list" data-depth="">
             {panels.map((p, i) => (
               <li key={p.id}>
                 <button type="button" data-beat={i} data-on={i === 0 ? '' : undefined} aria-current={i === 0 || undefined}>
@@ -56,7 +56,7 @@ export default function WorldServices({ services, locale, title, subtitle, joins
 
         <div className="w-copy w-svc__parts">
           {panels.map((p, i) => (
-            <article key={p.id} className="w-part w-svc__part" data-beat={i} data-on={i === 0 ? '' : undefined}>
+            <article key={p.id} className="w-part w-svc__part" data-depth="" data-beat={i} data-on={i === 0 ? '' : undefined}>
               <h3 className="w-svc__name">{p.name}</h3>
               {p.plain && <p className="w-svc__plain">{p.plain}</p>}
               <p className="n-body">{p.summary}</p>
@@ -122,8 +122,7 @@ export default function WorldServices({ services, locale, title, subtitle, joins
               & .w-svc__parts { grid-column: 1; grid-row: 3; }
               & .w-svc__part { gap: 6px; align-content: start; }
               & .w-svc__plain { font-size: 1rem; }
-              & .w-svc__list { grid-row: 4; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; margin-top: 4px; transition: opacity .28s ease; }
-              & .w-st:not([data-on]) :is(.w-svc__title, .w-svc__list) { opacity: 0; }
+              & .w-svc__list { grid-row: 4; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; margin-top: 4px; }
               & .w-svc__full { display: none; }
               & .w-svc__short { display: inline; }
               & .w-svc__list button { font-family: inherit; font-size: 1rem; letter-spacing: 0; text-align: center; border-radius: var(--n-r-sm); }

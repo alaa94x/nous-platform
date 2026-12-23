@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { PACE, travelOf, type ShapeName } from '@/components/world/stations'
+import { ENTER, PACE, travelOf, type ShapeName } from '@/components/world/stations'
 
 /**
  * One station of the home page's world. Its height is the scroll its steps
@@ -55,17 +55,25 @@ export const STATION_CSS = `
   .w-st [data-beat][hidden] { display: none; }
 
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    /* The way in: the hero stays where it is, and scrolling goes into the light on his face. */
+    ${PIN} .w-gate { height: ${(1 + ENTER) * 100}svh; }
+    ${PIN} .w-gate .n-hero {
+      position: sticky; top: 0; height: 100svh; min-height: 0; box-sizing: border-box;
+      transform-origin: 44% 40%; transform: scale(var(--w-in, 1)); opacity: var(--w-out, 1); will-change: transform, opacity;
+    }
+    ${PIN} .w-gate [dir="ltr"].n-hero { transform-origin: 56% 40%; }
+    ${PIN} .w-gate .n-hero[data-gone] { visibility: hidden; }
+    ${PIN} .w-gate .n-hero__copy { opacity: var(--w-copy, 1); }
     ${PIN} .w-st { height: calc((1 + var(--w-travel)) * 100svh); padding-top: 0; }
     ${PIN} .w-st[data-joins] { margin-top: -100svh; }
     /* It has the screen from the middle of the hand-over on. */
     ${PIN} .w-span { inset: ${Math.round(50 - PACE.leave * 50)}svh 0 0; }
     /* A link to a station lands where its first step stands (over the ids' own margin in globals.css). */
     ${PIN} .w-st { scroll-margin-top: -${Math.round((PACE.arrive + PACE.step * 0.2) * 100)}svh !important; }
-    ${PIN} .w-stage { position: sticky; top: var(--w-top, 0px); min-height: 100svh; display: grid; pointer-events: none; }
-    /* Copy belongs to its step: it comes and goes as a whole, never half way. */
-    ${PIN} .w-copy, ${PIN} .w-part { transition: opacity .28s ease, transform .5s var(--ease-out), visibility 0s linear .28s; }
-    ${PIN} .w-st:not([data-on]) .w-copy, ${PIN} .w-part:not([data-on]) { opacity: 0; transform: translateY(14px); }
-    ${PIN} .w-st[data-on] .w-copy, ${PIN} .w-part[data-on] { transition-delay: .06s, .06s, 0s; }
+    ${PIN} .w-stage { position: sticky; top: var(--w-top, 0px); min-height: 100svh; display: grid; pointer-events: none; overflow: clip; }
+    /* Copy stands at its own depth (World.tsx); until that runs, only the first step shows. */
+    ${PIN} .w-part:not([data-on]) { opacity: 0; }
+    ${PIN} .w-st [data-depth] { will-change: transform, opacity; }
     ${PIN} .w-st[data-on] .w-copy :is(a, button), ${PIN} .w-st[data-on] .w-part[data-on] :is(a, p, h3, li) { pointer-events: auto; }
     ${PIN} .w-st[data-on] .w-part:not([data-on]) :is(a, p, h3, li) { pointer-events: none; }
   }

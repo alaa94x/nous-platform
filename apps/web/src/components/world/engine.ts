@@ -1,5 +1,6 @@
 import { dustVertex, solidFragment, solidVertex, symbolFragment, symbolVertex } from './shaders'
 import { makeShape, VERTEX, type Shape } from './shapes'
+import { FOLLOW, SETTLE } from './pace'
 import type { ShapeName } from './stations'
 
 /** What stands on the page at one beat, and where: centre and height as fractions of the window. */
@@ -37,9 +38,6 @@ const FOV = (34 * Math.PI) / 180
 const DISTANCE = 6
 /** Height of the window at the picture's distance, in world units. */
 const TALL = 2 * DISTANCE * Math.tan(FOV / 2)
-/** The scene trails the scroll by this much (s), and takes longer when it finishes by itself. */
-const FOLLOW = 0.1
-const SETTLE = 0.3
 /** Every object is about this tall in its own units. */
 const UNIT = 2.4
 
@@ -90,7 +88,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   if (!gl) throw new Error('world: no WebGL2')
   const { phone, rtl } = setup
   const full = phone ? 2400 : 5600
-  const motes = phone ? 90 : 230
+  const motes = phone ? 260 : 640
+  const ringed = phone ? 56 : 96
   let count = full
   let { width, height, dpr, beats, light } = setup
   /** Lowered when the device cannot keep up. */
@@ -172,14 +171,21 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     const px = TALL / height
     const wide = (TALL * width) / height
     const brain = plan.shape === 'brain'
-    let scale = (plan.place.size * TALL) / UNIT
+    const scale = (plan.place.size * TALL) / UNIT
+    let x = (plan.place.x - 0.5) * wide
+    let y = (0.5 - plan.place.y) * TALL + lift * px + Math.sin(time * 0.7) * 0.025
     let z = 0
-    // Between stations the way leads through what stands here, and the next comes up from the distance.
-    const from = beats[index - 1]?.station
-    if (towards > 0 && beats[index]?.station !== from) { const k = ease(clamp(towards)); z = 2.6 * k; scale *= 1 + 0.35 * k }
-    if (towards < 0 && index > 1 && beats[index - 2]!.station !== from) z = -9 * ease(clamp(-towards)) ** 2
+    if (towards > 0) {
+      // Going on: it comes up to the visitor and past. The mind is gone into, straight through the middle.
+      const k = clamp(towards / 0.6) ** 2
+      z = 8.5 * k
+      if (brain) { const c = 1 - ease(clamp(towards / 0.5)) * 0.92; x *= c; y *= c }
+    } else if (towards < 0) {
+      // Coming up: out of the far end of the passage.
+      z = -19 * (1 - Math.sin((clamp((towards + 1 - 0.2) / 0.76) * Math.PI) / 2))
+    }
     const yaw = (rtl ? (brain ? 1 : 0.88) : 0) + Math.sin(time * 0.42) * (brain ? 0.16 : 0.09) + pointer.x * 0.2
-    return placed((plan.place.x - 0.5) * wide, (0.5 - plan.place.y) * TALL + lift * px + Math.sin(time * 0.7) * 0.025, z, scale, yaw, -pointer.y * 0.12 + 0.03)
+    return placed(x, y, z, scale, yaw, -pointer.y * 0.12 + 0.03)
   }
 
   const frame = (dt: number) => {
@@ -230,9 +236,10 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     const mix = beat - a
     const A = a > 0 ? models.get(beats[a - 1]!.shape) : undefined
     const B = mix > 0 ? models.get(beats[a]!.shape) : undefined
-    const atA = a > 0 ? model(a, mix) : placed(0, (y - (hero?.y ?? y)) * (TALL / height), 0, 1, 0, 0)
-    const atB = mix > 0 ? model(a + 1, mix - 1) : atA
+    const twin = mix > 0 && a > 0 && beats[a - 1]!.shape === beats[a]!.shape
+    const atA = a > 0 ? model(a, twin ? 0 : mix) : placed(0, 0, 0, 1, 0, 0)
     const same = !!A && A === B
+    const atB = mix > 0 ? model(a + 1, same ? 0 : mix - 1) : atA
     // The same picture seen from another place: it moves, and nothing is rewritten.
     if (same) for (let i = 0; i < 16; i++) atA[i] = atA[i]! + (atB[i]! - atA[i]!) * ease(mix)
 
@@ -254,11 +261,12 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     const draw = (m: Model, at: Float32Array, written: number, read: number) => {
       gl.uniformMatrix4fv(solid.at('uModel'), false, at)
       gl.uniform2f(solid.at('uShow'), written, read)
+      gl.uniform1f(solid.at('uDepth'), clamp((-at[14]! - 6) / 11))
       gl.bindVertexArray(m.vao)
       gl.drawElements(gl.TRIANGLES, m.indices, m.type, 0)
     }
-    if (A) draw(A, atA, 9, same || mix === 0 ? -9 : (mix / 0.38) * 1.2 - 0.1)
-    if (B && !same) draw(B, atB, ((mix - 0.56) / 0.42) * 1.2 - 0.1, -9)
+    if (A) draw(A, atA, 9, same || mix === 0 ? -9 : ((mix - (beats[a - 1]!.shape === 'brain' ? 0.24 : 0.1)) / 0.42) * 1.2 - 0.1)
+    if (B && !same) draw(B, atB, ((mix - 0.4) / 0.52) * 1.2 - 0.1, -9)
 
     // ── Symbols ──
     gl.depthMask(false)
@@ -284,11 +292,9 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
       gl.uniform1f(symbol.at('uMix'), inFlight ? mix : 0)
       gl.uniform1f(symbol.at('uDir'), rtl ? -1 : 1)
       gl.uniform1f(symbol.at('uHero'), offHero ? 1 : 0)
-      gl.uniform1f(symbol.at('uPass'), offHero ? 0.9 : beats[a]?.station !== beats[a - 1]?.station ? 2.2 : 0.5)
       gl.uniform1f(symbol.at('uPx'), px)
       gl.uniform1f(symbol.at('uFont'), font * 1.6)
       gl.uniform1f(symbol.at('uTime'), time)
-      gl.uniform1f(symbol.at('uDrift'), drift)
       gl.uniform4f(symbol.at('uPointer'), ...mouse)
       gl.uniform1f(symbol.at('uFade'), fade)
       gl.uniform3fv(symbol.at('uFly'), rgb(theme.fly))
@@ -301,7 +307,10 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.useProgram(dust.p)
     gl.bindVertexArray(motesVao)
     gl.uniformMatrix4fv(dust.at('uView'), false, view)
-    gl.uniform1f(dust.at('uTravel'), beat * 0.13 + y * 0.00004)
+    // Half the passage from one thing to the next, a little with every scroll, and a slow walk when nothing moves.
+    gl.uniform1f(dust.at('uTravel'), a * 0.5 + ease(mix) * 0.5 + (y / height) * 0.05 + time * 0.0045)
+    gl.uniform1f(dust.at('uSpeed'), Math.min(1, Math.abs(drift) * 1.6))
+    gl.uniform1f(dust.at('uRing'), ringed)
     gl.uniform1f(dust.at('uTime'), time)
     gl.uniform1f(dust.at('uAspect'), aspect)
     gl.uniform1f(dust.at('uPx'), px)
@@ -311,7 +320,10 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.uniform3fv(dust.at('uFly'), rgb(theme.fly))
     gl.uniform3fv(dust.at('uHot'), rgb(theme.hot))
     gl.uniform1f(dust.at('uCols'), setup.cols)
-    gl.drawArrays(gl.POINTS, 0, motes)
+    for (let echo = Math.abs(drift) > 0.03 ? 5 : 0; echo >= 0; echo--) {
+      gl.uniform1f(dust.at('uTrail'), echo)
+      gl.drawArrays(gl.POINTS, 0, motes)
+    }
     gl.bindVertexArray(null)
   }
 
