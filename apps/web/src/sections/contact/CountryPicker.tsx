@@ -4,6 +4,23 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { CaretDown, MagnifyingGlass } from '@phosphor-icons/react'
 
+/**
+ * The country the visitor is in, read from their device's time zone: nothing
+ * to allow and nothing sent anywhere. The browser's language says little here
+ * (English in Qatar is usually set to US or UK). Null when it can't be told.
+ */
+export function countryHere() {
+  try {
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
+    return COUNTRY_CODES.find(({ iso }) => {
+      const region = new Intl.Locale(`und-${iso}`) as Intl.Locale & { getTimeZones?: () => string[]; timeZones?: string[] }
+      return (region.getTimeZones?.() ?? region.timeZones)?.includes(timeZone)
+    })?.iso ?? null
+  } catch {
+    return null
+  }
+}
+
 export const COUNTRY_CODES = [
   { iso: 'QA', code: '+974', name: 'Qatar',               flag: '🇶🇦' },
   { iso: 'SA', code: '+966', name: 'Saudi Arabia',        flag: '🇸🇦' },

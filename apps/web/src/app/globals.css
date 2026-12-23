@@ -796,6 +796,21 @@ button { font-family: inherit; background: none; border: none; }
 }
 .n-stage[data-on] { visibility: visible; }
 
+/* The home page's quiet background (components/ambient/GlyphDust): behind
+   every section, over the page colour. It dims while the stage's symbols fly. */
+.n-page:has(> .n-dust) { isolation: isolate; }
+.n-dust {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100lvh;
+  pointer-events: none;
+  transition: opacity .5s ease;
+}
+.n-stage[data-on] ~ .n-dust { opacity: .35; }
+
 /* ── Section transitions (CSS) ─────────────────────────────
    Two scroll-driven moves for the quieter home boundaries, used where the
    glyph stage does not run (docs: components/glyph-stage).

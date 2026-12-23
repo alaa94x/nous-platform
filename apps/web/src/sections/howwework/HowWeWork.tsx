@@ -56,7 +56,7 @@ export default function HowWeWork({ locale = 'en', title, subtitle, engagementTi
         <div className="n-card n-engage" data-reveal="copy">
           <div className="n-engage__intro">
             <h3 className="n-h3 n-h3--lg">{engagementTitle ?? dictionary.process.engagementTitle}</h3>
-            <p className="n-body">{engagementIntro ?? (isAr ? 'نختار شكل التعاون بحسب ما يحتاجه المشروع، لا بحسب قالب جاهز.' : 'The way we work follows what the project needs, not a preset package.')}</p>
+            <p className="n-body">{engagementIntro ?? (isAr ? 'مشروعك يحدّد شكل التعاون، لا قالب جاهز.' : 'The way we work follows what the project needs, not a preset package.')}</p>
           </div>
           <ul className="n-engage__list">
             {engagements.map(engagement => (

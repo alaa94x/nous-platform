@@ -47,7 +47,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
       <div className="n-container">
         <header className="n-head" data-reveal="copy">
           <h2 id="works-title" className="n-h2">{title ?? dictionary.works.title}</h2>
-          <p className="n-lead">{intro ?? (isAr ? 'مشاريع حقيقية، ونتائج حقيقية. أدِر العجلة واكتشف.' : 'Real projects, real results. Turn the wheel to explore.')}</p>
+          <p className="n-lead">{intro ?? (isAr ? 'شغلٌ خرج إلى الناس. أدِر العجلة وشاهد.' : 'Real projects, real results. Turn the wheel to explore.')}</p>
         </header>
 
         {projects.length === 0 ? (
@@ -60,7 +60,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
             labels={{
               region: isAr ? 'أعمالنا' : 'Selected work',
               all: isAr ? 'كل المشاريع' : 'All projects',
-              caseStudy: isAr ? 'أعجبك؟ اقرأ المزيد' : 'Interested? Explore more',
+              caseStudy: isAr ? 'أعجبك؟ للقصة بقية' : 'Interested? Explore more',
               visit: isAr ? 'زر الموقع' : 'Visit site',
             }}
           />
@@ -98,10 +98,6 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
           -webkit-tap-highlight-color: transparent;
         }
         .n-cyl__img { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--open); transform: translateX(-50%); }
-        /* The glyph stage draws each picture in from the top once its symbols land (--reveal 0..1). */
-        .n-cyl__img { clip-path: inset(0 0 calc((1 - var(--reveal, 1)) * 100%) 0); }
-        /* Where the glyph stage carries T4 the drum does not also rise; everywhere else (phones, calm mode) it does. */
-        #works[data-stage] .n-cyl__stage { animation: none; }
         .n-cyl__strip img { pointer-events: none; }
         .n-cyl__shade {
           position: absolute;

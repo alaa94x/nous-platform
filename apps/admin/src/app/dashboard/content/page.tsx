@@ -22,11 +22,13 @@ const SECTIONS: Section[] = [
     { key: 'hero_cta_secondary', label: 'WhatsApp button', max: 20, en: 'WhatsApp', ar: 'واتساب' },
   ] },
   { id: 'about', title: 'Why Nous', anchor: '#about', visible: 'about', controls: [
-    { key: 'about_motion', kind: 'switch', label: 'Animate the statement on scroll', help: 'Words light up one by one and the lime stroke draws as visitors scroll. Off shows it complete.' },
+    { key: 'about_motion', kind: 'switch', label: 'Animate this section', help: 'Symbols write the name, then become a grid of cubes where one stays lit. Off shows the last picture.' },
   ], pairs: [
     { key: 'about_title', label: 'Section name', help: 'Not shown on the page. Search engines and screen readers use it.', max: 40, en: 'Why Nous', ar: 'لماذا نوس' },
-    { key: 'about_body', label: 'Main statement', help: 'The large line that opens the section.', max: 380, multiline: true, rows: 4 },
-    { key: 'about_highlight', label: 'Words with the lime stroke', help: 'Copy them exactly as they appear in the statement above.', max: 40, en: 'gets used', ar: 'يُستخدم فعلاً' },
+    { key: 'about_origin', label: 'Where the name comes from', help: 'The line above the statement.', max: 160, multiline: true, rows: 2, en: "Anaxagoras said nous, the mind, put the chaos of the universe in order. We'll start with your project.", ar: 'قال أناكساغوراس إن العقل، «نُوس»، رتّب فوضى الكون. نحن نبدأ بمشروعك.' },
+    { key: 'about_origin_highlight', label: 'The name in colour', help: 'Copy it exactly as it appears in the line above.', max: 24, en: 'nous', ar: '«نُوس»' },
+    { key: 'about_body', label: 'Main statement', help: 'The large line of the section.', max: 380, multiline: true, rows: 4 },
+    { key: 'about_highlight', label: 'Words in colour', help: 'Copy them exactly as they appear in the statement above.', max: 40, en: 'gets used', ar: 'يُستخدم فعلاً' },
     { key: 'about_note', label: 'Line under the statement', max: 300, multiline: true, rows: 3 },
     { key: 'about_fact_1_title', label: 'Point 1, title', max: 40, en: "Built to be used", ar: "مصمم ليُستخدم" },
     { key: 'about_fact_1_text', label: 'Point 1, line', max: 70, en: "Adoption is the goal, not delivery", ar: "الهدف أن يُستخدم، لا أن يُسلَّم" },
@@ -120,6 +122,8 @@ const SECTIONS: Section[] = [
   { id: 'contact', title: 'Contact invitation', anchor: '#contact', visible: 'contact', pairs: [
     { key: 'contact_title', label: 'Title', max: 72 },
     { key: 'contact_support', label: 'Supporting text', max: 260, multiline: true, rows: 3 },
+    { key: 'contact_idea_label', label: 'Idea field, question', help: 'What visitors type here is waiting in the message on the contact page.', max: 40, en: "What's your idea?", ar: 'ما فكرتك؟' },
+    { key: 'contact_idea_hint', label: 'Idea field, hint', max: 60, en: 'One line is enough to start', ar: 'سطر واحد يكفي للبداية' },
     { key: 'contact_response_note', label: 'Reply time note', max: 48, en: 'We reply within 24 hours', ar: 'نرد خلال ٢٤ ساعة' },
   ] },
 ]

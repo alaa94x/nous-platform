@@ -18,7 +18,7 @@ const COPY = {
   ar: {
     back: 'العودة إلى الأعمال', visit: 'زيارة', results: 'النتائج',
     overview: 'السياق', challenge: 'التحدي', solution: 'ما بنيناه', part: 'دورنا',
-    services: 'الخدمات المستخدمة', tech: 'نبنيه باستخدام', next: 'المشروع التالي',
+    services: 'خدمات المشروع', tech: 'عُدّتنا', next: 'المشروع التالي',
   },
 } as const
 

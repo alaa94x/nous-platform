@@ -14,9 +14,7 @@ export interface MomentState {
 const IDLE = 0.14
 /** How closely the moment trails the scroll, and how long it takes to finish by itself (s). */
 const FOLLOW = 0.6
-const SETTLE = 0.7
-/** Opacity the symbols drop to while finishing, so the copy under them reads at once. */
-const VEIL = 0.15
+const SETTLE = 1.5
 
 interface SettleOptions {
   gsap: typeof GSAP
@@ -28,6 +26,8 @@ interface SettleOptions {
   onRefresh: () => void
   /** Which end to finish at when the visitor stops part way. Forward unless told otherwise. */
   goal?: () => 0 | 1
+  /** Opacity the symbols drop to while finishing, so copy under them stays readable. */
+  rest: number
 }
 
 /**
@@ -37,7 +37,7 @@ interface SettleOptions {
  * continues from where it settled (the anchor) and still reaches 0 and 1 at
  * the trigger's own start and end, so nothing jumps.
  */
-export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal = () => 1 }: SettleOptions) {
+export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal = () => 1, rest }: SettleOptions) {
   const state: MomentState = { mix: 0, veil: 1, settling: false }
   const veil = { value: 1 }
   let last = 0
@@ -65,8 +65,8 @@ export function settleable({ gsap, ScrollTrigger, trigger, draw, onRefresh, goal
     parked = true
     state.settling = true
     // Going back, the symbols return to the layer they came from: keep them visible.
-    if (to === 1) setVeil(VEIL)
-    run(to, SETTLE, 'power2.out')
+    if (to === 1) setVeil(rest)
+    run(to, SETTLE, 'sine.out')
   }).pause()
 
   const st = ScrollTrigger.create({

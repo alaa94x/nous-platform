@@ -7,7 +7,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from '@phosphor-icons/react'
 import { useReducedMotion } from 'motion/react'
-import { glyphRegistry } from '@/components/glyph-stage/registry'
 import { MORPH_CLASS, armMorph, morphStore, projectMorph, workSlugOf } from '@/lib/morph'
 
 export interface CylinderItem {
@@ -42,6 +41,9 @@ const MIN_SLOTS = 14
 const AUTO_MS = 3600
 /** Pause auto-spin this long after the visitor touches the drum. */
 const IDLE_MS = 7000
+/** The entrance: the drum arrives this many strips early and coasts to the first project. */
+const ENTER_STRIPS = 5
+const ENTER_MS = 1100
 
 /**
  * Selected Work as a strip cylinder: projects stand as thin strips around a
@@ -55,6 +57,8 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
   const stageRef = useRef<HTMLDivElement>(null)
   const stripRefs = useRef<(HTMLDivElement | null)[]>([])
   const railRef = useRef<HTMLDivElement>(null)
+  /** The entrance spin runs once per visit to the page. */
+  const entered = useRef(false)
   const [front, setFront] = useState(0)
   // The strip facing the visitor: the one that grows into the case study when opened.
   const [frontSlot, setFrontSlot] = useState(0)
@@ -83,8 +87,11 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     let openWidth = 0
     let visible = false
     let hovered = false
-    // The glyph stage holds the drum still while symbols fly into its strips.
-    let held = false
+    // Entrance: how far the drum still is from the first project, and when it set off (null: waiting).
+    const still = reduceMotion || stage.closest<HTMLElement>('.n-page')?.dataset['motion'] === 'off'
+    let enter: { from: number; at: number | null } | null =
+      entered.current || still ? null : { from: side * stepDeg * ENTER_STRIPS, at: null }
+    if (enter) rot = enter.from
     let lastTouch = -IDLE_MS
     let lastAuto = performance.now()
     let lastFront = -1
@@ -128,7 +135,8 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
         el.dataset.front = open > 0.9 ? 'true' : 'false'
       }
       const slot = ((Math.round((-side * rot) / stepDeg) % count) + count) % count
-      if (slot !== lastFront) {
+      // The copy under the drum waits for it to settle instead of flicking through every project.
+      if (slot !== lastFront && !enter) {
         lastFront = slot
         setFront(slots[slot])
         setFrontSlot(slot)
@@ -138,11 +146,17 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (autoSpin && !reduceMotion && !hovered && !held && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
+      if (autoSpin && !reduceMotion && !hovered && !enter && !dragging && now - lastTouch > IDLE_MS && now - lastAuto > AUTO_MS) {
         lastAuto = now
         target -= side * stepDeg
       }
-      if (!dragging) rot += (target - rot) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 7))
+      if (enter) {
+        if (enter.at !== null) {
+          const k = Math.min(1, (now - enter.at) / ENTER_MS)
+          rot = enter.from * (1 - k) ** 3
+          if (k === 1) { enter = null; lastAuto = now }
+        }
+      } else if (!dragging) rot += (target - rot) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 7))
       render()
       frame = visible ? requestAnimationFrame(tick) : 0
     }
@@ -153,10 +167,19 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       }
     }
 
+    // Touching the drum ends the entrance where it stands.
+    const settle = () => {
+      entered.current = true
+      if (!enter) return
+      enter = null
+      target = Math.round(rot / stepDeg) * stepDeg
+    }
+
     // Dragging: the drum surface follows the finger, then snaps to a strip.
     const degPerPx = () => 180 / (Math.PI * radius)
     const onDown = (e: globalThis.PointerEvent) => {
       if (e.button !== 0) return
+      settle()
       dragging = true
       dragX = e.clientX
       moved = 0
@@ -191,11 +214,13 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
 
     api.current = {
       step: (dir: number) => {
+        settle()
         target -= side * dir * stepDeg
         lastTouch = performance.now()
         start()
       },
       bringForward: (slot: number) => {
+        settle()
         target = rot - angleOf(slot)
         target = Math.round(target / stepDeg) * stepDeg
         lastTouch = performance.now()
@@ -212,28 +237,6 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       },
     }
 
-    glyphRegistry.drum = {
-      strips: () => {
-        const out = []
-        for (let i = 0; i < count; i++) {
-          const el = stripRefs.current[i]
-          if (!el) continue
-          const r = el.getBoundingClientRect()
-          out.push({ x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height, angle: angleOf(i) })
-        }
-        return out
-      },
-      hold: (on) => { held = on },
-      setReveal: (reveal) => {
-        for (let i = 0; i < count; i++) {
-          const el = stripRefs.current[i]
-          if (!el) continue
-          if (reveal) el.style.setProperty('--reveal', reveal(i).toFixed(3))
-          else el.style.removeProperty('--reveal')
-        }
-      },
-    }
-
     const onEnter = () => { hovered = true }
     const onLeave = () => { hovered = false }
     const resize = new ResizeObserver(() => {
@@ -242,8 +245,12 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     })
     const seen = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
+      if (enter && enter.at === null && entry.intersectionRatio >= 0.35) {
+        enter.at = performance.now()
+        entered.current = true
+      }
       if (visible) start()
-    })
+    }, { threshold: [0, 0.35] })
 
     measure()
     render()
@@ -261,7 +268,6 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
     }
 
     return () => {
-      glyphRegistry.drum = null
       cancelAnimationFrame(frame)
       resize.disconnect()
       seen.disconnect()
@@ -319,7 +325,6 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
       <div
         ref={stageRef}
         className="n-cyl__stage"
-        data-arrive="depth"
         role="group"
         aria-roledescription="carousel"
         aria-label={labels.region}
