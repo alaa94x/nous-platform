@@ -1,5 +1,5 @@
 // Nous PWA Service Worker
-const CACHE   = 'nous-v5'
+const CACHE   = 'nous-v6'
 const OFFLINE  = '/offline'
 const PRECACHE = [
   OFFLINE,
