@@ -21,7 +21,7 @@ export interface Service {
   business_subtext_ar?: string | null
 }
 
-type ServiceKey = 'ai' | 'full-stack' | 'mobile' | 'ecommerce' | 'cloud' | 'design'
+export type ServiceKey = 'ai' | 'full-stack' | 'mobile' | 'ecommerce' | 'cloud' | 'design'
 
 const SUMMARY: Record<ServiceKey, { en: string; ar: string }> = {
   ai: { en: 'Assistants, agents and automations that take repetitive work off your team.', ar: 'مساعدون ووكلاء أذكياء يحملون المتكرر عن فريقك، ليتفرّغ للمهم.' },
@@ -42,7 +42,7 @@ const LABEL: Record<ServiceKey, { mark: ObjectKind; short: { en: string; ar: str
   design: { mark: 'design', short: { en: 'Design', ar: 'تصميم' }, plain: { en: 'Design & Brand', ar: 'التصميم والهوية' } },
 }
 
-function slugFor(service: Service) {
+export function slugFor(service: Service) {
   return (SERVICE_PAGE_SLUGS[service.name] ?? (service.name_tech ? SERVICE_PAGE_SLUGS[service.name_tech] : undefined)) as ServiceKey | undefined
 }
 

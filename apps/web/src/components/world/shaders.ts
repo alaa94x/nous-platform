@@ -161,7 +161,7 @@ export const symbolVertex = COMMON + ALONG + WAY + /* glsl */ `
     float on = along(aTo.xyz, uDir);
     // Off what stood here, down the way ahead of the visitor, and onto what is written next.
     float begin = off * 0.16;
-    float t = clamp((uMix - begin) / (0.44 + on * 0.46 - begin), 0.0, 1.0);
+    float t = clamp((uMix - begin) / (mix(0.22, 0.44, uHero) + on * mix(0.40, 0.46, uHero) - begin), 0.0, 1.0);
     float gone = step(0.5, t);
     float leave = clamp(t / 0.3, 0.0, 1.0);
     float come = clamp((t - 0.62) / 0.38, 0.0, 1.0);

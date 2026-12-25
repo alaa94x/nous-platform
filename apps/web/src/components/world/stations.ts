@@ -13,17 +13,21 @@
 export const PACE = { arrive: 0.35, step: 0.56, hold: 0.25, leave: 0.4 }
 /** The way into the hero, in screens: it stays put and the visitor goes in. */
 export const ENTER = 1
-/** Share of a step's stretch in which the picture changes; the rest of it stands. */
-export const CHANGE = 0.66
+/** The part of a step in which the picture changes, screens; the rest of it stands. */
+const changeOf = (step: number) => Math.min(0.35, step * 0.62)
+/** The first step only stands: arriving was its change. */
+const firstOf = (step: number) => Math.max(step * 0.5, step - changeOf(step))
+/** A service stands a little longer: it is read whole, in one place. */
+const SERVICE = 0.8
 
 export type ShapeName = 'brain' | 'chat' | 'laptop' | 'phone' | 'shop' | 'cloud' | 'design' | 'globe'
 
 /** A step on the globe is a flight already under way, so it needs less. */
-export const stepOf = (shape: ShapeName | undefined) => (shape === 'globe' ? 0.5 : PACE.step)
+export const stepOf = (shape: ShapeName | undefined) => (shape === 'globe' ? 0.5 : shape === 'brain' ? PACE.step : SERVICE)
 
 /** How many screens a station stays pinned. `hands` when another station follows it directly. */
 export const travelOf = (steps: number, hands: boolean, step: number) =>
-  PACE.arrive + (steps - 0.5) * step + PACE.hold + (hands ? PACE.leave : 0)
+  PACE.arrive + firstOf(step) + (steps - 1) * step + PACE.hold + (hands ? PACE.leave : 0)
 
 export interface Station {
   /** Page position where it pins, and how far it stays pinned, px. */
@@ -46,11 +50,10 @@ export function buildTrack(stations: Station[]): Track {
     // The first is reached through the hero, and stands by the time it pins.
     let y = s.start + (beat === 1 ? 0 : PACE.arrive * screen)
     track.push({ y, beat })
-    // The first step only stands: arriving was its change.
-    y = s.start + (PACE.arrive + s.step * 0.5) * screen
+    y = s.start + (PACE.arrive + firstOf(s.step)) * screen
     track.push({ y, beat })
     for (let i = 1; i < s.steps; i++) {
-      track.push({ y: y + s.step * CHANGE * screen, beat: beat + i })
+      track.push({ y: y + changeOf(s.step) * screen, beat: beat + i })
       y += s.step * screen
       track.push({ y, beat: beat + i })
     }
@@ -72,8 +75,14 @@ export function beatAt(track: Track, y: number) {
   return last.beat
 }
 
+/** The stretch of the page over which a beat stands. */
+export function spanOf(track: Track, beat: number) {
+  const still = track.filter(k => k.beat === beat)
+  return { from: still[0]?.y ?? 0, to: still[still.length - 1]?.y ?? 0 }
+}
+
 /** Where to scroll so that a beat stands: the middle of its still stretch. */
 export function restOf(track: Track, beat: number) {
-  const still = track.filter(k => k.beat === beat)
-  return still.length ? (still[0]!.y + still[still.length - 1]!.y) / 2 : 0
+  const { from, to } = spanOf(track, beat)
+  return (from + to) / 2
 }

@@ -21,7 +21,8 @@ const RAD = Math.PI / 180
 
 /** What stands on the page at one beat, and where: centre and height as fractions of the window. */
 export interface Place { x: number; y: number; size: number }
-export interface BeatPlan { shape: ShapeName; station: number; place: Place }
+/** `next`: where on the page the thing after this one waits, when the page keeps a place for it. */
+export interface BeatPlan { shape: ShapeName; station: number; place: Place; next?: { x: number; y: number } | undefined }
 
 /**
  * The way from each beat to the next. Where the next thing is seen from here
@@ -138,7 +139,9 @@ export function buildPath(beats: BeatPlan[], width: number, height: number, phon
     const twin = i > 1 && beats[i - 2]!.shape === plan.shape
     const own = legOf(i - 1)
     // The turn round the mind goes nowhere: with the mind hidden, another way is taken.
-    const leg = own.far || twin ? own : LEGS[3]!
+    const way = own.far || twin ? own : LEGS[3]!
+    const slot = i > 1 ? beats[i - 2]!.next : undefined
+    const leg = slot ? { ...way, x: (slot.x * 2 - 1) * side, y: 1 - slot.y * 2 } : way
     const yaw = last.yaw - leg.yaw * turns(phone) * side * RAD
     const pitch = leg.pitch * turns(phone) * RAD
     const r = face(yaw, pitch)

@@ -1,8 +1,10 @@
 import { dustVertex, solidFragment, solidVertex, symbolFragment, symbolVertex } from './shaders'
-import { makeShape, VERTEX, type Shape } from './shapes'
-import { FOLLOW, SETTLE } from './pace'
+import { makeShape, spread, VERTEX, type Shape } from './shapes'
+import { JUMP, chase, type Pace } from './pace'
 import { aboutX, aboutY, buildPath, clamp, DISTANCE, ease, FOV, glance, globeSize, mul, seen, TALL, type BeatPlan, type Pose } from './path'
 import { createGlobe } from './globe'
+import { SCENES } from './scenes'
+import type { Screens, Stage } from './scenes/stage'
 import type { ShapeName } from './stations'
 
 export type { BeatPlan }
@@ -24,20 +26,24 @@ export interface WorldSetup {
 export type WorldMessage =
   | { type: 'size'; width: number; height: number; dpr: number; beats: BeatPlan[] }
   | { type: 'theme'; light: boolean }
-  /** Where the scroll stands. `settle` when it has stopped and the change finishes by itself; `lift` once the last station scrolls away, px. */
-  | { type: 'beat'; beat: number; settle: boolean; y: number; lift: number }
+  /** Where the scroll stands. `lift` once the last station scrolls away, px. */
+  | { type: 'beat'; beat: number; y: number; lift: number }
   | { type: 'pointer'; x: number; y: number; on: boolean }
   /** The symbols standing on the hero's figure: x, y (page px), glyph, opacity for each, and the scroll they were read at. */
   | { type: 'hero'; cells: Float32Array; y: number; font: number }
   | { type: 'run'; on: boolean }
+  /** What stands on the screens of a scene, drawn by the page (screens.ts). */
+  | { type: 'screens'; shape: ShapeName; screens: Screens }
 
 /** What the scene tells the page: how far it has really come, and trouble. */
-export type WorldReport = { type: 'ready' } | { type: 'at'; beat: number } | { type: 'failed' }
+export type WorldReport = { type: 'ready' } | { type: 'at'; beat: number } | { type: 'failed' } | { type: 'screens'; shape: ShapeName }
 
 /** The way as the shaders get it: this many places on it, from a little behind the visitor to well ahead. */
 const MARKS = 40
 const BEHIND = 4
 const REACH = 32
+/** Metal and glass send less back from afar than a flat colour, so a scene waiting its turn is drawn stronger. */
+const SEEN = 1.9
 /** Every object is about this tall in its own units. */
 const UNIT = 2.4
 
@@ -121,7 +127,7 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
 
   // ── Pictures, each fetched a little before it is due ──────────────────
   let globe: ReturnType<typeof createGlobe> | null = null
-  interface Model { vao: WebGLVertexArrayObject | null; indices: number; type: number; points: WebGLBuffer }
+  interface Model { vao: WebGLVertexArrayObject | null; indices: number; type: number; points: WebGLBuffer; scene?: Awaited<ReturnType<Stage['add']>> }
   const models = new Map<ShapeName, Model>()
   const asked = new Set<ShapeName>()
   const upload = (s: Shape): Model => {
@@ -137,7 +143,40 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.bindVertexArray(null)
     return { vao, indices: s.index.length, type: s.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, points: buffer(s.points) }
   }
-  const need = (name: ShapeName | undefined, tries = 2) => {
+  // A service drawn by three.js: its code, its screens, then its place among the others.
+  let stage: Stage | null = null
+  /** Scenes ready to be prepared, one at a time, the nearest to the visitor first. */
+  const line: Array<{ name: ShapeName; go: () => Promise<void> }> = []
+  let preparing = false
+  const prepare = async () => {
+    if (preparing) return
+    preparing = true
+    const away = (name: ShapeName) => Math.abs(beats.findIndex(b => b.shape === name) + 1 - target)
+    while (line.length && !gone) {
+      line.sort((a, b) => away(a.name) - away(b.name))
+      await line.shift()!.go()
+      // A few frames in between, so that what moves keeps moving.
+      await new Promise(r => setTimeout(r, 50))
+    }
+    preparing = false
+  }
+  const awaited = new Map<ShapeName, (s: Screens) => void>()
+  const raise = async (name: ShapeName, load: NonNullable<(typeof SCENES)[ShapeName]>) => {
+    const screens = new Promise<Screens>((done) => { awaited.set(name, done) })
+    report({ type: 'screens', shape: name })
+    const [build, { createStage }, pictures] = await Promise.all([load(), import('./scenes/stage'), screens])
+    if (gone) return
+    stage ??= createStage(gl, phone, rtl, texture)
+    const own = stage
+    const scene = await new Promise<Awaited<ReturnType<Stage['add']>>>((done, fail) => {
+      line.push({ name, go: () => own.add(build, pictures).then(done, fail) })
+      void prepare()
+    })
+    if (gone) return
+    models.set(name, { vao: null, indices: 0, type: 0, points: buffer(spread(scene.surface.vertices, scene.surface.index, full)), scene })
+    wake()
+  }
+  const need = (name: ShapeName | undefined, tries = 2, plain = false) => {
     if (!name || asked.has(name)) return
     asked.add(name)
     if (name === 'globe') {
@@ -145,11 +184,21 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
       models.set(name, { vao: null, indices: 0, type: 0, points: buffer(globe.points) })
       return
     }
+    const scene = SCENES[name]
+    if (scene && !plain) {
+      // Without it the service still has its single solid.
+      raise(name, scene).catch((e: unknown) => {
+        if (process.env.NODE_ENV !== 'production') console.error(e)
+        if (!gone) { asked.delete(name); need(name, 2, true) }
+      })
+      return
+    }
     makeShape(name, full, phone).then((s) => { if (!gone) { models.set(name, upload(s)); wake() } }, () => {
-      if (tries > 0) setTimeout(() => { asked.delete(name); need(name, tries - 1) }, 1500)
+      if (tries > 0) setTimeout(() => { asked.delete(name); need(name, tries - 1, plain) }, 1500)
       else if (!gone) report({ type: 'failed' })
     })
   }
+  const needScenes = () => { if (models.has(beats[0]!.shape)) for (const plan of beats) if (SCENES[plan.shape]) need(plan.shape) }
   const symbols = gl.createVertexArray()!
   const motesVao = gl.createVertexArray()!
   gl.bindVertexArray(motesVao)
@@ -160,7 +209,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   // ── Where things are ──────────────────────────────────────────────────
   let beat = 0
   let target = 0
-  let settle = false
+  const pace: Pace = { at: 0, speed: 0 }
+  let jumped = false
   let y = 0
   let lift = 0
   let drift = 0
@@ -185,26 +235,31 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     // Seen a second time it is the same thing, no larger.
     const own = index > 1 && beats[index - 2]!.shape === plan.shape ? beats[index - 2]! : plan
     at.p[1] += Math.sin(time * 0.7 + index) * 0.025
-    const yaw = (rtl ? (brain ? 1 : 0.88) : 0) + Math.sin(time * 0.42) * (brain ? 0.16 : 0.09) + pointer.x * 0.2
+    // A scene is built for its own side of the page; a single solid is turned to it.
+    const yaw = (rtl && !models.get(plan.shape)?.scene ? (brain ? 1 : 0.88) : 0) + Math.sin(time * 0.42) * (brain ? 0.16 : 0.09) + pointer.x * 0.2
     return matrix({ r: mul(at.r, mul(aboutX(-pointer.y * 0.12 + 0.03), aboutY(yaw))), p: at.p }, (own.place.size * TALL) / UNIT)
   }
 
   const frame = (dt: number) => {
     time += dt
-    const gap = target - beat
-    if (Math.abs(gap) > 1.7) {
+    if (jumped) {
       // A jump across the page: a cut, not a race through everything between.
-      beat = target - Math.sign(gap) * 0.0001
+      jumped = false
+      // From just before it, so that it is waited for like any other when it is not here yet.
+      beat = Math.max(0, target - 0.0001)
+      pace.speed = 0
       fade = 0
     }
     // Pictures still loading: wait at the last one that is here.
-    const step = (target - beat) * (1 - Math.exp(-dt / (settle ? SETTLE : FOLLOW)))
-    let next = Math.abs(target - beat) < 0.0006 ? target : beat + step
+    pace.at = beat
+    chase(pace, target, dt)
+    let next = pace.at
     const due = Math.ceil(next)
-    if (due > 0 && next > beat && !models.has(beats[due - 1]!.shape)) next = Math.min(next, Math.max(beat, due - 1))
+    const missing = due > 0 && !models.has(beats[due - 1]!.shape)
+    if (missing && next > beat) { next = Math.min(next, Math.max(beat, due - 1)); pace.speed = 0 }
     drift += (clamp((next - beat) / Math.max(dt, 0.004) / 4, -1, 1) - drift) * 0.12
     beat = next
-    fade = Math.min(1, fade + dt / 0.35)
+    if (!missing || fade) fade = Math.min(1, fade + dt / 0.35)
     pointer.x += (pointer.tx - pointer.x) * 0.07
     pointer.y += (pointer.ty - pointer.y) * 0.07
     pointer.on += (pointer.to - pointer.on) * 0.08
@@ -212,6 +267,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     need(beats[0]?.shape)
     need(beats[Math.floor(beat)]?.shape)
     need(beats[Math.floor(beat + 1.4)]?.shape)
+    // Scenes weigh more than single solids, so they set off as soon as the visitor does.
+    if (beat > 0.02) needScenes()
 
     const w = Math.round(width * dpr * quality)
     const h = Math.round(height * dpr * quality)
@@ -227,6 +284,10 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     const near = 0.2, distant = 40
     const zz = (distant + near) / (near - distant)
     const view = new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, zz, -1, 0, 0, -DISTANCE * zz + (2 * distant * near) / (near - distant), DISTANCE])
+    // The same, with the eye at the origin.
+    const lens = view.slice()
+    lens[14] = (2 * distant * near) / (near - distant)
+    lens[15] = 0
     const theme = THEMES[light ? 'light' : 'dark']
     const inks = new Float32Array(theme.inks.flatMap(rgb))
     const px = h / TALL
@@ -265,7 +326,14 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     // The mind wakes from its first beat to its second.
     gl.uniform1f(solid.at('uAwake'), clamp(beat - 1))
     let quietly = false
-    const draw = (m: Model, at: Float32Array, written: number, read: number, strength = 1) => {
+    const draw = (m: Model, at: Float32Array, written: number, read: number, strength = 1, rest = 0, open = 1) => {
+      if (m.scene) {
+        const eye = at.slice()
+        eye[14]! -= DISTANCE
+        m.scene.draw({ lens, at: eye, written, read, rest, open, time, light, alpha: fade * strength, depth: clamp((-at[14]! - 5) / 20) * 0.75, edge: rgb(theme.edge) })
+        gl.useProgram(solid.p)
+        return
+      }
       if (!m.vao) return
       gl.uniform1f(solid.at('uAlpha'), fade * strength)
       gl.uniformMatrix4fv(solid.at('uModel'), false, at)
@@ -275,16 +343,19 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
       gl.drawElements(gl.TRIANGLES, m.indices, m.type, 0)
     }
     if (A) draw(A, atA, 9, same || mix === 0 ? -9 : ((mix - (beats[a - 1]!.shape === 'brain' ? 0.24 : 0.1)) / 0.42) * 1.2 - 0.1)
-    if (B && !same) draw(B, atB, ((mix - 0.4) / 0.52) * 1.2 - 0.1, -9)
-
     // What comes after shows already, small and faint, off in its own direction.
+    const waits = (first: boolean) => (phone || a === 0 ? 0 : first ? 0.42 * (1 - ease(clamp((mix - 0.3) / 0.25))) : 0.42 * ease(clamp((mix - 0.62) / 0.34)))
+    // The next is under way before the last is out of sight, so that a stop anywhere finds something standing.
+    // A scene opens on the way, and shows what is not written of it yet in the same go.
+    if (B && !same) draw(B, atB, (a ? (mix - 0.2) / 0.46 : (mix - 0.4) / 0.52) * 1.2 - 0.1, -9, 1, B.scene ? waits(true) * SEEN : 0, ease(clamp((mix - 0.2) / 0.55)))
+
     const hint = (index: number, strength: number) => {
       const m = strength > 0.01 && index <= beats.length ? models.get(beats[index - 1]!.shape) : undefined
-      if (m && index > 1 && beats[index - 2]!.shape !== beats[index - 1]!.shape && index !== path.globe) draw(m, model(index, camera), 9, -9, strength)
+      if (m && !(m === B && m.scene) && index > 1 && beats[index - 2]!.shape !== beats[index - 1]!.shape && index !== path.globe) draw(m, model(index, camera), 9, -9, m.scene ? strength * SEEN : strength, 0, 0)
     }
-    if (!phone && a > 0) {
-      hint(a + 1, 0.42 * (1 - ease(clamp((mix - 0.3) / 0.25))))
-      hint(a + 2, 0.42 * ease(clamp((mix - 0.62) / 0.34)))
+    if (a > 0) {
+      hint(a + 1, waits(true))
+      hint(a + 2, waits(false))
     }
     if (globe && beat > path.globe - (phone ? 1 : 1.4)) {
       const at = beat - path.globe
@@ -378,9 +449,9 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     if (busy || since > 30) {
       last = now
       frame(Math.min(since / 1000, 0.05))
-      // Several long frames in a row: draw fewer pixels first, then fewer symbols.
-      slow = busy && since > 26 && since < 200 ? slow + 1 : Math.max(0, slow - 0.5)
-      if (slow > 14) {
+      // Many long frames: draw fewer pixels first, then fewer symbols, once nothing moves so that it does not show.
+      if (busy) slow = since > 26 && since < 200 ? slow + 1 : Math.max(0, slow - 0.5)
+      if (!busy && slow > 14) {
         slow = 0
         if (quality > 0.6) quality -= 0.15
         else count = Math.max(full * 0.4, count * 0.75) | 0
@@ -394,15 +465,18 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
   setup.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!gone) { running = false; report({ type: 'failed' }) } })
   need(beats[0]?.shape)
   report({ type: 'ready' })
+  // Or while the first screen is read, off the page's own thread.
+  const early = typeof document === 'undefined' ? setTimeout(needScenes, 2500) : undefined
   wake()
 
   return {
     tell(m: WorldMessage) {
       if (m.type === 'size') { ({ width, height, dpr, beats } = m); path = buildPath(beats, width, height, phone, rtl) }
       else if (m.type === 'theme') light = m.light
-      else if (m.type === 'beat') { target = m.beat; settle = m.settle; y = m.y; lift = m.lift }
+      else if (m.type === 'beat') { jumped ||= Math.abs(m.beat - target) > JUMP; target = m.beat; y = m.y; lift = m.lift }
       else if (m.type === 'pointer') { pointer.tx = m.x; pointer.ty = m.y; pointer.to = m.on ? 1 : 0 }
       else if (m.type === 'run') running = m.on
+      else if (m.type === 'screens') { awaited.get(m.shape)?.(m.screens); awaited.delete(m.shape) }
       else if (m.type === 'hero') {
         const n = m.cells.length / 4
         const from = new Float32Array(full * 4)
@@ -427,6 +501,7 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     },
     dispose() {
       gone = true
+      clearTimeout(early)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }

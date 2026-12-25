@@ -61,8 +61,8 @@ export const STATION_CSS = `
     background: var(--lime-300); transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.16, 1, .3, 1);
   }
   [dir="rtl"] .w-here::before { transform-origin: right; }
-  [data-beat][data-on] .w-here { color: #0B0819; }
-  [data-beat][data-on] .w-here::before { transform: none; }
+  [data-beat][data-on] > .w-sto__where .w-here { color: #0B0819; }
+  [data-beat][data-on] > .w-sto__where .w-here::before { transform: none; }
 
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     /* The way in: the hero stays where it is, and scrolling goes into the light on his face. */
@@ -81,11 +81,12 @@ export const STATION_CSS = `
     /* A link to a station lands where its first step stands (over the ids' own margin in globals.css). */
     ${PIN} .w-st { scroll-margin-top: -${Math.round((PACE.arrive + PACE.step * 0.2) * 100)}svh !important; }
     ${PIN} .w-stage { position: sticky; top: var(--w-top, 0px); min-height: 100svh; display: grid; pointer-events: none; overflow: clip; }
-    /* Copy stands at its own depth (World.tsx); until that runs, only the first step shows. */
+    /* The copy changes by itself, out first and then in (World.tsx); until that runs, only the first step shows. */
     ${PIN} .w-part:not([data-on]) { opacity: 0; }
-    ${PIN} .w-st [data-depth] { will-change: transform, opacity; }
+    ${PIN} .w-st [data-stand] { will-change: transform, opacity; transition: opacity .16s ease-out, transform .16s ease-out; }
+    ${PIN} .w-st [data-stand="here"] { transition: opacity .24s ease-out .08s, transform .32s cubic-bezier(.16, 1, .3, 1) .08s; }
     ${PIN} .w-st[data-on] .w-copy :is(a, button), ${PIN} .w-st[data-on] .w-part[data-on] :is(a, p, h3, li) { pointer-events: auto; }
-    ${PIN} .w-st[data-on] .w-part:not([data-on]) :is(a, p, h3, li) { pointer-events: none; }
+    ${PIN} .w-st[data-on] .w-part:not([data-on]) :is(a, button, p, h3, li) { pointer-events: none; }
   }
   html[data-world="pictures"] .w-st[data-on] .w-still[data-on] { display: block; }
 `

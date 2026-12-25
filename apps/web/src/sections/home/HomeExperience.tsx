@@ -171,6 +171,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               locale={locale}
               title={setting('capabilities_title', dictionary.capabilities.title)}
               subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
+              setting={setting}
               joins
               hands={shown('story')}
             />
