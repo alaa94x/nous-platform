@@ -61,16 +61,16 @@ const organizationJsonLd = {
   '@context': 'https://schema.org',
   '@type': ['Organization', 'ProfessionalService'],
   '@id': ORG_ID,
-  name: 'Nous',
-  alternateName: ['نوس', 'Nous QA', 'nous.qa'],
+  name: 'Nous LLC',
+  alternateName: ['نوس', 'Nous', 'Nous QA', 'nous.qa'],
   url: SITE_URL,
   // Google wants a raster logo of at least 112px for the knowledge panel.
   logo: { '@type': 'ImageObject', url: `${SITE_URL}/icons/icon-512.png`, width: 512, height: 512 },
   image: `${SITE_URL}/opengraph-image`,
-  description: 'Nous designs and builds AI systems, websites, mobile apps and Shopify stores in Arabic and English, from Doha, Qatar.',
+  description: 'Nous is a software development and technology company in Doha, Qatar. We build custom web platforms, mobile apps, e-commerce, AI systems, and cloud infrastructure.',
   telephone: '+97477484004',
   email: 'we@nous.qa',
-  address: { '@type': 'PostalAddress', addressLocality: 'Doha', addressRegion: 'Doha', addressCountry: 'QA' },
+  address: { '@type': 'PostalAddress', streetAddress: 'Office No. 4, Floor 9, QFC Tower 1', addressLocality: 'Doha', addressRegion: 'Doha', addressCountry: 'QA' },
   geo: { '@type': 'GeoCoordinates', latitude: 25.2854, longitude: 51.531 },
   areaServed: [
     { '@type': 'Country', name: 'Qatar' },
@@ -141,6 +141,10 @@ const SERVICE_WORKER_SCRIPT = process.env.NODE_ENV === 'production' ? `
 // Dark unless the visitor picked light with the header switch. Kept tiny and inline.
 const THEME_SCRIPT = `try{if(localStorage.getItem('nous-theme')==='light'){document.documentElement.dataset.theme='light';document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content','#F5F3FF')})})}}catch(e){}`
 
+// Also before first paint: a visitor who paused motion gets the "reduce motion" answer
+// from every script on the page (components/nav/MotionToggle.tsx).
+const MOTION_SCRIPT = `try{if(localStorage.getItem('nous-motion')==='paused'){document.documentElement.setAttribute('data-motion-paused','');var mm=window.matchMedia.bind(window);window.matchMedia=function(q){return mm(q.indexOf('prefers-reduced-motion')<0?q:q.indexOf('no-preference')<0?'all':'not all')}}}catch(e){}`
+
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
   const isAr = locale === 'ar'
   return (
@@ -154,6 +158,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c') }}

@@ -115,7 +115,7 @@ interface CountryPickerProps {
   /** ISO country code, since several countries share a dial code. */
   value: string
   onChange: (iso: string) => void
-  labels: { button: string; search: string; empty: string }
+  labels: { button: string; search: string; empty: string; results: string }
 }
 
 /** Light popover for the phone country code, with search. Escape, outside clicks and page scroll close it. */
@@ -165,7 +165,6 @@ export default function CountryPicker({ value, onChange, labels }: CountryPicker
         ref={trigger}
         type="button"
         className="n-cc__btn"
-        aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={`${labels.button}: ${selected.name} ${selected.code}`}
@@ -182,11 +181,12 @@ export default function CountryPicker({ value, onChange, labels }: CountryPicker
             <span className="n-sr">{labels.search}</span>
             <input ref={search} type="text" enterKeyHint="search" value={query} placeholder={labels.search} onChange={event => setQuery(event.target.value)} autoComplete="off" />
           </label>
-          <ul id={listId} role="listbox" aria-label={labels.button} className="n-cc__list">
+          <p role="status" className="n-sr">{term ? (matches.length ? `${labels.results}: ${matches.length}` : labels.empty) : ''}</p>
+          <ul id={listId} aria-label={labels.button} className="n-cc__list">
             {matches.length === 0 && <li className="n-cc__empty">{labels.empty}</li>}
             {matches.map(item => (
-              <li key={item.iso} role="option" aria-selected={item.iso === selected.iso}>
-                <button type="button" onClick={() => pick(item.iso)}>
+              <li key={item.iso}>
+                <button type="button" aria-current={item.iso === selected.iso || undefined} onClick={() => pick(item.iso)}>
                   <span aria-hidden="true">{item.flag}</span>
                   <span className="n-cc__name">{item.name}</span>
                   <span dir="ltr" className="n-cc__code">{item.code}</span>

@@ -54,7 +54,7 @@ const COPY = {
     doneTitle: (n: string) => (n ? `Thank you, ${n}. Your brief is in.` : 'Thank you. Your brief is in.'),
     doneBy: (day: string, time: string) => `We will reply before ${day} at ${time}.`, doneTo: 'Look for it at', doneWa: 'Continue on WhatsApp', doneWork: 'See our work', again: 'Send another brief',
     waText: (n: string, needs: string) => `Hi Nous, I'm ${n}. I just sent you a brief about: ${needs}.`,
-    country: 'Country code', search: 'Search country', noCountry: 'No match',
+    country: 'Country code', search: 'Search country', noCountry: 'No match', countryResults: 'Results',
   },
   ar: {
     title: 'ابدأ مشروعك.', lead: 'أربعة أسئلة خفيفة، ونرد عليك خلال 24 ساعة.',
@@ -72,7 +72,7 @@ const COPY = {
     doneTitle: (n: string) => (n ? `وصلتنا فكرتك، شكراً ${n}.` : 'وصلتنا فكرتك، شكراً لك.'),
     doneBy: (day: string, time: string) => `سنرد عليك قبل ${day} الساعة ${time}.`, doneTo: 'على بريدك', doneWa: 'أكمل عبر واتساب', doneWork: 'شاهد أعمالنا', again: 'أرسل طلباً آخر',
     waText: (n: string, needs: string) => `مرحباً نوس، أنا ${n}. أرسلت لكم طلبي للتو، وأحتاج إلى: ${needs}.`,
-    country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج',
+    country: 'رمز الدولة', search: 'ابحث عن دولة', noCountry: 'لا توجد نتائج', countryResults: 'النتائج',
   },
 } as const
 
@@ -355,7 +355,7 @@ export default function ContactPage({ services, contactEmail = 'we@nous.qa', wha
               <div className="n-field">
                 <label htmlFor="cp-phone" className="n-label">{copy.phone} <span className="n-small">({copy.optional})</span></label>
                 <div className="n-phone" dir="ltr">
-                  <CountryPicker value={countryIso} onChange={setCountryIso} labels={{ button: copy.country, search: copy.search, empty: copy.noCountry }} />
+                  <CountryPicker value={countryIso} onChange={setCountryIso} labels={{ button: copy.country, search: copy.search, empty: copy.noCountry, results: copy.countryResults }} />
                   <input id="cp-phone" type="tel" className="n-input" value={phone} onChange={e => setPhone(e.target.value)} onBlur={blur('phone')}
                     autoComplete="tel-national" inputMode="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'cp-phone-err' : 'cp-phone-help'} />
                 </div>
@@ -532,7 +532,7 @@ function FormStyles() {
       .n-cc__list { list-style: none; margin: 0; padding: 6px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
       .n-cc__list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: var(--n-r-sm); color: var(--n-ink); font-size: 14px; text-align: left; cursor: pointer; }
       .n-cc__list button:hover, .n-cc__list button:focus-visible { background: rgb(var(--n-tone) / .07); }
-      .n-cc__list [aria-selected="true"] button { background: rgb(var(--n-tone) / .1); font-weight: 500; }
+      .n-cc__list button[aria-current="true"] { background: rgb(var(--n-tone) / .1); font-weight: 500; }
       .n-cc__name { flex: 1; }
       .n-cc__code { color: var(--n-muted); }
       .n-cc__empty { padding: 12px; font-size: 14px; color: var(--n-muted); }

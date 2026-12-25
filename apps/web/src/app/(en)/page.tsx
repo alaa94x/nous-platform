@@ -12,8 +12,8 @@ export const metadata: Metadata = buildMetadata({
   locale: 'en',
   path: '/',
   rawTitle: true,
-  title: 'Nous | AI, Web & App Development Company in Qatar',
-  description: 'Nous designs and builds AI systems, websites, mobile apps and Shopify stores in Arabic and English, from Doha, Qatar.',
+  title: 'Nous | Software, AI, Web & App Development Company in Qatar',
+  description: 'Nous is a software development and technology company in Doha, Qatar. We build custom web platforms, mobile apps, e-commerce, AI systems, and cloud infrastructure.',
   imageAlt: 'Nous: Fluent in machine. Written for humans.',
 })
 

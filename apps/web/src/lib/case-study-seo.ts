@@ -21,8 +21,8 @@ export const CASE_STUDY_SEO: Record<string, CaseStudySeo> = {
       ar: 'ستيتشد: متجر Shopify لعلامة عبايات في الدوحة',
     },
     imageAlt: {
-      en: 'Stitched abaya online store on Shopify, designed and built by Nous',
-      ar: 'متجر ستيتشد للعبايات على Shopify، من تصميم وتطوير نوس',
+      en: 'Stitched abaya online store on Shopify, designed and built by Nous in Qatar',
+      ar: 'متجر ستيتشد للعبايات على Shopify، من تصميم وتطوير نوس في قطر',
     },
   },
   'elite-collections': {
@@ -31,8 +31,8 @@ export const CASE_STUDY_SEO: Record<string, CaseStudySeo> = {
       ar: 'إيليت كولكشن: موقع بلغتين لعلامة أحذية قطرية',
     },
     imageAlt: {
-      en: 'Elite Collection footwear website in Arabic and English, designed and built by Nous',
-      ar: 'موقع إيليت كولكشن للأحذية بالعربية والإنجليزية، من تصميم وتطوير نوس',
+      en: 'Elite Collection footwear website in Arabic and English, web development by Nous in Qatar',
+      ar: 'موقع إيليت كولكشن للأحذية بالعربية والإنجليزية، من تصميم وتطوير نوس في قطر',
     },
   },
   'the-seventh-sense': {
@@ -41,8 +41,8 @@ export const CASE_STUDY_SEO: Record<string, CaseStudySeo> = {
       ar: 'الحاسة السابعة: متجر Shopify بلغتين لعلامة عناية قطرية',
     },
     imageAlt: {
-      en: 'The Seventh Sense body care store on Shopify in Arabic and English, designed and built by Nous',
-      ar: 'متجر الحاسة السابعة للعناية بالجسم على Shopify بالعربية والإنجليزية، من تصميم وتطوير نوس',
+      en: 'The Seventh Sense body care store on Shopify in Arabic and English, designed and built by Nous in Qatar',
+      ar: 'متجر الحاسة السابعة للعناية بالجسم على Shopify بالعربية والإنجليزية، من تصميم وتطوير نوس في قطر',
     },
   },  // Work our team delivered from Amman for other companies' products. The alt
   // text describes the image and never claims Nous built the whole product.

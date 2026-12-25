@@ -16,6 +16,7 @@ export interface CylinderItem {
   year: string | null
   tags: string[]
   image: string | null
+  imageAlt: string
   href: string | null
   internal: boolean
 }
@@ -347,7 +348,7 @@ export default function WorkCylinder({ items, labels, rtl = false, autoSpin = tr
               >
                 <span className="n-cyl__img">
                   {item.image ? (
-                    <Image src={item.image} alt="" fill sizes="(max-width: 640px) 75vw, 520px" draggable={false} style={{ objectFit: 'cover' }} />
+                    <Image src={item.image} alt={slot < items.length ? item.imageAlt : ''} fill sizes="(max-width: 640px) 75vw, 520px" draggable={false} style={{ objectFit: 'cover' }} />
                   ) : (
                     <span className="n-cyl__empty">{item.name}</span>
                   )}
