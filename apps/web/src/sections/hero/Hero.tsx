@@ -350,6 +350,7 @@ export default function Hero({
         ${glitch('n-glitch', .085)}
         ${glitch('n-glitch-now', 1)}
         .n-hero__quiet { color: color-mix(in srgb, var(--n-ink) 55%, transparent); }
+        [data-theme="light"] .n-hero__quiet { color: color-mix(in srgb, var(--n-ink) 62%, transparent); }
         .n-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 
         @media (prefers-reduced-motion: no-preference) {

@@ -1,6 +1,8 @@
 import WorkCylinder, { type CylinderItem } from './WorkCylinder'
 import { getDictionary } from '@/i18n/dictionaries'
 import type { Locale } from '@/i18n/config'
+import MotionToggle from '@/components/nav/MotionToggle'
+import { CASE_STUDY_SEO } from '@/lib/case-study-seo'
 
 interface Project {
   id: string
@@ -30,9 +32,12 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
 
   const items: CylinderItem[] = projects.map((project) => {
     const internal = project.is_case_study && project.slug ? `${isAr ? '/ar' : ''}/work/${project.slug}` : null
+    const name = isAr ? project.name_ar || project.name : project.name
     return {
       id: project.id,
-      name: isAr ? project.name_ar || project.name : project.name,
+      name,
+      imageAlt: CASE_STUDY_SEO[project.slug ?? '']?.imageAlt[locale]
+        ?? (isAr ? `${name}، من أعمال نوس في تطوير المواقع والتطبيقات` : `${name}, web and app development work by Nous`),
       description: isAr ? project.description_ar || project.description : project.description,
       year: project.year,
       tags: project.tags ?? [],
@@ -48,6 +53,7 @@ export default function Works({ projects, locale = 'en', title, intro, autoSpin 
         <header className="n-head" data-reveal="copy">
           <h2 id="works-title" className="n-h2">{title ?? dictionary.works.title}</h2>
           <p className="n-lead">{intro ?? (isAr ? 'شغلٌ خرج إلى الناس. أدِر العجلة وشاهد.' : 'Real projects, real results. Turn the wheel to explore.')}</p>
+          <MotionToggle locale={locale} />
         </header>
 
         {projects.length === 0 ? (

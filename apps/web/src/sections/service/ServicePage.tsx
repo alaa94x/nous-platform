@@ -9,6 +9,7 @@ import { FAQ } from '@/sections/about/About'
 import { getCaseStudies } from '@/lib/case-studies'
 import { serviceSlug } from '@/lib/service-slugs'
 import { SERVICE_SEO } from '@/lib/service-seo'
+import { caseStudyImageAlt } from '@/lib/case-study-seo'
 import { BRAND, ORG_ID, absolute, arPath, breadcrumbJsonLd, faqJsonLd, jsonLdScript } from '@/lib/seo'
 
 export interface ServicePageData {
@@ -61,7 +62,8 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
   const related = (await getCaseStudies())
     .filter(({ project }) => project.services.some(item => serviceSlug(item) === service.slug))
     .slice(0, 2)
-  const heroImage = related.find(({ project }) => project.imageUrl)?.project
+  const hero = related.find(({ project }) => project.imageUrl)
+  const heroImage = hero?.project
 
   // Service + breadcrumb + FAQ (the FAQ is rendered below), in the page's language.
   const path = `/services/${service.slug}`
@@ -104,8 +106,8 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
           </div>
         </div>
         <figure className="n-svc__visual" data-reveal="media" style={{ ['--reveal-delay' as string]: '120ms' }}>
-          {heroImage?.imageUrl
-            ? <Image src={heroImage.imageUrl} alt={isAr ? heroImage.nameAr || heroImage.name : heroImage.name} fill priority sizes="(max-width: 900px) 100vw, 45vw" />
+          {hero && heroImage?.imageUrl
+            ? <Image src={heroImage.imageUrl} alt={caseStudyImageAlt(hero.slug, heroImage, locale)} fill priority sizes="(max-width: 900px) 100vw, 45vw" />
             : <span className="n-svc__glyph"><Icon size={120} weight="thin" aria-hidden="true" /></span>}
         </figure>
       </header>
@@ -157,7 +159,7 @@ export default async function ServicePage({ service, locale = 'en' }: { service:
                   <Link key={slug} href={`${prefix}/work/${slug}`} className="n-card n-svc__work" data-reveal="grid" style={{ ['--reveal-delay' as string]: `${index * 80}ms` }}>
                     <span className="n-svc__work-img">
                       {project.imageUrl
-                        ? <Image src={project.imageUrl} alt="" fill sizes="(max-width: 900px) 100vw, 40vw" />
+                        ? <Image src={project.imageUrl} alt={caseStudyImageAlt(slug, project, locale)} fill sizes="(max-width: 900px) 100vw, 40vw" />
                         : <b aria-hidden="true">{title.charAt(0)}</b>}
                     </span>
                     <span className="n-svc__work-copy">

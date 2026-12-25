@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScro
 import LanguageSwitch from '@/components/language/LanguageSwitch'
 import NousLogo from '@/components/nav/NousLogo'
 import ThemeToggle from '@/components/nav/ThemeToggle'
+import MotionToggle from '@/components/nav/MotionToggle'
 import { getDictionary } from '@/i18n/dictionaries'
 import { contactChannel, track } from '@/lib/analytics'
 import { brandName } from '@/lib/brand'
@@ -384,6 +385,7 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
             <span dir="ltr">{name}</span>
           </Link>
           <div className="n-cmdtop__tools">
+            <MotionToggle locale={locale} />
             <ThemeToggle locale={locale} />
             <LanguageSwitch locale={locale} label={dictionary.nav.switchLabel} className="n-cmdtop__lang" />
           </div>
@@ -577,6 +579,17 @@ export default function CommandBar({ locale, siteName, whatsappHref, ctaLabel, h
         }
         .n-cmdtop__lang[lang="ar"] { font-family: var(--font-arabic); }
         .n-cmdtop__lang[lang="en"] { font-family: var(--font-body); }
+        /* Narrow phones: three controls and the lockup have to share one row. */
+        @media (max-width: 400px) {
+          .n-cmdtop .n-cmdtop__row { gap: 8px; }
+          .n-cmdtop .n-cmdtop__brand { gap: 8px; }
+          .n-cmdtop .n-cmdtop__brand svg { width: 48px; height: 19px; }
+          .n-cmdtop .n-cmdtop__brand span { font-size: 21px; }
+          .n-cmdtop .n-cmdtop__tools { gap: 6px; }
+          .n-cmdtop .n-theme { --travel: 0px; width: 44px; height: 44px; }
+          .n-cmdtop .n-theme__knob { top: 7px; inset-inline-start: 7px; width: 28px; height: 28px; }
+          .n-cmdtop .n-theme__clouds { display: none; }
+        }
         @media (hover: hover) and (pointer: fine) {
           .n-cmdtop__lang:hover { background: var(--n-card); border-color: var(--n-ink); }
         }

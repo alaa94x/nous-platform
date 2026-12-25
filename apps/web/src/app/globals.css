@@ -880,3 +880,22 @@ button { font-family: inherit; background: none; border: none; }
 html[data-motion="off"]::view-transition-group(*),
 html[data-motion="off"]::view-transition-old(*),
 html[data-motion="off"]::view-transition-new(*) { animation: none !important; }
+
+/* Pause motion (components/nav/MotionToggle.tsx). */
+.n-motion {
+  display: inline-grid; place-items: center; flex: none; justify-self: start;
+  width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--n-line-strong); border-radius: 999px;
+  background: var(--n-card); color: var(--n-ink); cursor: pointer;
+}
+.n-motion:hover { border-color: var(--n-ink); }
+.n-motion:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 3px; }
+/* The system setting already holds everything still: nothing to pause. */
+@media (prefers-reduced-motion: reduce) { .n-motion { display: none; } }
+html[data-motion-paused] { scroll-behavior: auto; }
+html[data-motion-paused] *,
+html[data-motion-paused] *::before,
+html[data-motion-paused] *::after { animation: none !important; transition-duration: .01ms !important; }
+
+/* Phones have a bar fixed to the bottom: keyboard focus must scroll clear of it (WCAG 2.4.11). */
+@media (max-width: 900px) { html { scroll-padding-bottom: 96px; } }
