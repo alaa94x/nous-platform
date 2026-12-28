@@ -1,7 +1,7 @@
 /**
- * Takes the still pictures of the services' scenes, for visitors who get no
+ * Takes the still pictures of the mind and the services' scenes, for visitors who get no
  * moving world. Run from apps/web, with the site running, after changing a scene:
- *   node scripts/shoot-stills.mjs [http://localhost:3002]
+ *   node scripts/shoot-stills.mjs [http://localhost:3002] [design]
  * It opens the real page in a Chrome of its own and photographs the canvas
  * alone, on nothing, once per language and theme.
  */
@@ -12,6 +12,8 @@ import { join } from 'node:path'
 
 const BASE = process.argv[2] ?? 'http://localhost:3002'
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+/** Only this one, when named. */
+const ONLY = process.argv[3]
 const OUT = 'public/world/stills'
 const MARKS = ['chat', 'laptop', 'phone', 'shop', 'cloud', 'design']
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -59,11 +61,13 @@ async function shoot(theme, rtl) {
   await wait(9000)
   await send('Runtime.evaluate', { expression: `{ const p = WebGL2RenderingContext.prototype, d = p.drawArrays; p.drawArrays = function (mode, ...a) { if (mode) d.call(this, mode, ...a) } }` }, workers.get(s))
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } }, s)
-  for (const [i, mark] of MARKS.entries()) {
+  for (const [i, mark] of ['brain', ...MARKS].entries()) {
+    if (ONLY && mark !== ONLY) continue
     const clip = await run(`
-      document.querySelectorAll('#capabilities .w-svc__rail button')[${i}].click()
+      if (${i}) document.querySelectorAll('#capabilities .w-svc__rail button')[${i - 1}].click()
+      else scrollTo({ top: document.querySelector('#about').getBoundingClientRect().top + scrollY + innerHeight * .4, behavior: 'instant' })
       await new Promise(r => setTimeout(r, 2200))
-      const f = document.querySelector('#capabilities .w-figure').getBoundingClientRect()
+      const f = document.querySelector('${i ? '#capabilities' : '#about'} .w-figure').getBoundingClientRect()
       const style = document.head.appendChild(document.createElement('style'))
       style.textContent = 'html, body, body * { background: none !important; } body * { visibility: hidden !important; } .w-world, .w-world * { visibility: visible !important; }'
       window.undo = () => style.remove()

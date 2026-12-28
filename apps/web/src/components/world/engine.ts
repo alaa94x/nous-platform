@@ -323,8 +323,8 @@ export function createWorld(setup: WorldSetup, report: (r: WorldReport) => void)
     gl.uniform1f(solid.at('uLight'), light ? 1 : 0)
     gl.uniform1f(solid.at('uTime'), time)
     gl.uniform1f(solid.at('uAlpha'), fade)
-    // The mind wakes from its first beat to its second.
-    gl.uniform1f(solid.at('uAwake'), clamp(beat - 1))
+    // The mind wakes as the visitor comes up to it.
+    gl.uniform1f(solid.at('uAwake'), ease(clamp(beat * 2 - 1)))
     let quietly = false
     const draw = (m: Model, at: Float32Array, written: number, read: number, strength = 1, rest = 0, open = 1) => {
       if (m.scene) {

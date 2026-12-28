@@ -10,7 +10,7 @@ import { beatAt, buildTrack, stepOf, travelOf } from '../src/components/world/st
 
 const SCREEN = 900
 const FRAME = 1 / 60
-const STATIONS = [['brain', 2], ['chat', 6], ['globe', 5]]
+const STATIONS = [['brain', 1], ['chat', 6], ['globe', 5]]
 
 let top = SCREEN
 const track = buildTrack(STATIONS.map(([shape, steps], i) => {

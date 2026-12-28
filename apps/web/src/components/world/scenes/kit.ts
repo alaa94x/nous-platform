@@ -27,17 +27,20 @@ export function materials() {
   const steel = metal(1, 0.2, 2)
   steel.color.set('#cfc8ee')
   const pale = metal(0.15, 0.5, 2)
+  const mark = metal(0.1, 0.4, 2)
   const accent = new MeshStandardMaterial({ roughness: 0.4 })
   accent.userData['ink'] = 3
   const glass = new MeshPhysicalMaterial({ color: '#b9aeff', roughness: 0.06, metalness: 0, opacity: 0.14, depthWrite: false, clearcoat: 1 })
   const lime = new Color('#bef668'), brand = new Color('#7c3aed')
   return {
-    plate, dark, violet, steel, pale, accent, glass,
+    plate, dark, violet, steel, pale, mark, accent, glass,
     theme(light: boolean) {
       plate.color.set(light ? '#a19bc4' : '#625d80')
       dark.color.set(light ? '#332c55' : '#221d38')
       violet.color.set(light ? '#7460e6' : '#7a6ce0')
       pale.color.set(light ? '#f1eefc' : '#cbc4ea')
+      // The logo's own two: light strands on dark, dark ones on light.
+      mark.color.set(light ? '#1e1b4b' : '#f1eefc')
       accent.color.copy(light ? brand : lime)
       accent.emissive.copy(light ? brand : lime).multiplyScalar(light ? 0.25 : 0.4)
     },
