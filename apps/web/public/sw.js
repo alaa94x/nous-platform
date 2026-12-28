@@ -7,6 +7,13 @@ const PRECACHE = [
   '/manifest.json',
 ]
 
+// Clone before the page starts reading the body; a clone taken after the async
+// caches.open() throws because the original is already used.
+const store = (request, res) => {
+  const copy = res.clone()
+  return caches.open(CACHE).then(c => c.put(request, copy))
+}
+
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
@@ -72,7 +79,7 @@ self.addEventListener('fetch', e => {
   // Hashed Next assets are immutable and safe to cache-first.
   if (url.pathname.startsWith('/_next/static/')) {
     e.respondWith(caches.match(e.request).then(cached => cached ?? fetch(e.request).then(res => {
-      if (res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()))
+      if (res.ok) e.waitUntil(store(e.request, res))
       return res
     })))
     return
@@ -84,9 +91,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       caches.match(e.request).then(cached => {
         const fresh = fetch(e.request).then(res => {
-          if (res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()))
+          if (res.ok) e.waitUntil(store(e.request, res))
           return res
         })
+        // Keeps the worker alive for the refresh when the cached copy is served.
+        e.waitUntil(fresh)
         return cached ?? fresh
       })
     )
