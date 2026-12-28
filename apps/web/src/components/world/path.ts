@@ -21,7 +21,8 @@ const RAD = Math.PI / 180
 
 /** What stands on the page at one beat, and where: centre and height as fractions of the window. */
 export interface Place { x: number; y: number; size: number }
-export interface BeatPlan { shape: ShapeName; station: number; place: Place }
+/** `next`: where on the page the thing after this one waits, when the page keeps a place for it. */
+export interface BeatPlan { shape: ShapeName; station: number; place: Place; next?: { x: number; y: number } | undefined }
 
 /**
  * The way from each beat to the next. Where the next thing is seen from here
@@ -30,7 +31,6 @@ export interface BeatPlan { shape: ShapeName; station: number; place: Place }
  */
 const LEGS: Array<{ x: number; y: number; far: number; yaw: number; pitch: number }> = [
   { x: 0.1, y: 0.16, far: 22, yaw: 6, pitch: 0 },      // the hero to the mind
-  { x: 0, y: 0, far: 0, yaw: -9, pitch: 3 },           // round the mind
   { x: -0.06, y: 0.62, far: 25, yaw: -15, pitch: 5 },
   { x: 0.92, y: 0.6, far: 23, yaw: 18, pitch: -3 },
   { x: 0.02, y: 0.66, far: 28, yaw: -13, pitch: 6 },
@@ -39,7 +39,7 @@ const LEGS: Array<{ x: number; y: number; far: number; yaw: number; pitch: numbe
   { x: 0.94, y: 0.44, far: 24, yaw: 14, pitch: -4 },
   { x: 0.04, y: 0.6, far: 31, yaw: -11, pitch: 3 },
 ]
-const legOf = (leg: number) => LEGS[leg < LEGS.length ? leg : 2 + ((leg - 2) % (LEGS.length - 2))]!
+const legOf = (leg: number) => LEGS[leg < LEGS.length ? leg : 1 + ((leg - 1) % (LEGS.length - 1))]!
 /** A narrow screen shows less of the world, so it turns less. */
 const turns = (phone: boolean) => (phone ? 0.5 : 1)
 
@@ -136,9 +136,9 @@ export function buildPath(beats: BeatPlan[], width: number, height: number, phon
     const last = stops[i - 1]!
     const plan = beats[i - 1]!
     const twin = i > 1 && beats[i - 2]!.shape === plan.shape
-    const own = legOf(i - 1)
-    // The turn round the mind goes nowhere: with the mind hidden, another way is taken.
-    const leg = own.far || twin ? own : LEGS[3]!
+    const way = legOf(i - 1)
+    const slot = i > 1 ? beats[i - 2]!.next : undefined
+    const leg = slot ? { ...way, x: (slot.x * 2 - 1) * side, y: 1 - slot.y * 2 } : way
     const yaw = last.yaw - leg.yaw * turns(phone) * side * RAD
     const pitch = leg.pitch * turns(phone) * RAD
     const r = face(yaw, pitch)

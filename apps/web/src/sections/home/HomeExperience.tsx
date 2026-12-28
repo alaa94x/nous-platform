@@ -144,7 +144,6 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               originHighlight={setting('about_origin_highlight', dictionary.about.originHighlight)}
               body={setting('about_body', dictionary.about.body)}
               highlight={setting('about_highlight', '') || undefined}
-              note={setting('about_note', dictionary.about.note)}
               facts={[1, 2, 3].map(n => ({ title: setting(`about_fact_${n}_title`, ''), text: setting(`about_fact_${n}_text`, '') }))}
               hands={shown('capabilities') || shown('story')}
             />
@@ -171,6 +170,7 @@ export default async function HomeExperience({ locale, data, design }: HomeExper
               locale={locale}
               title={setting('capabilities_title', dictionary.capabilities.title)}
               subtitle={setting('capabilities_subtitle', dictionary.capabilities.subtitle)}
+              setting={setting}
               joins
               hands={shown('story')}
             />

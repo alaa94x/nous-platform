@@ -98,7 +98,7 @@ function mind(edge: number) {
 }
 
 /** `count` places over the surface, each triangle getting its share by area. */
-function spread(vertices: Float32Array, index: ArrayLike<number>, count: number) {
+export function spread(vertices: Float32Array, index: ArrayLike<number>, count: number) {
   const faces = index.length / 3
   const sums = new Float32Array(faces)
   const at = (i: number, k: number) => vertices[index[i]! * VERTEX + k]!

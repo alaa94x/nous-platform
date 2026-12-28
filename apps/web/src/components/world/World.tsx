@@ -6,18 +6,13 @@ import type { FieldMotionMode } from '@/sections/hero/NameMorph'
 import { glyphRegistry } from '@/components/glyph-stage/registry'
 import { wantsStill } from '@/components/scene/mountScene'
 import type { BeatPlan, WorldMessage, WorldReport, WorldSetup } from './engine'
-import { FOLLOW, SETTLE } from './pace'
+import { JUMP, chase, spoken, type Pace } from './pace'
 import { swingOf } from './path'
-import { beatAt, buildTrack, restOf, stepOf, type ShapeName, type Station, type Track } from './stations'
-
-/** The scroll has stopped once it has been quiet for this long (ms). */
-const QUIET = 160
-/** Leaving the hero, a stop before this share of the way sends the symbols back to it. */
-const RETURN = 0.35
+import { beatAt, buildTrack, restOf, spanOf, stepOf, type ShapeName, type Station, type Track } from './stations'
 
 interface Spot { section: HTMLElement; stage: HTMLElement; station: Station; first: number }
 /** Copy with a place in the depth: the beats between which it stands before the visitor. */
-interface Layer { el: HTMLElement; from: number; to: number; drawn: number; globe: boolean }
+interface Layer { el: HTMLElement; from: number; to: number; ahead: string; past: string }
 
 /**
  * The home page as one place. A single canvas stands behind every section, and
@@ -47,7 +42,11 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     let spots: Spot[] = []
     let track: Track = []
     let plans: BeatPlan[] = []
+    /** The last beat of the mind, when another station follows it. */
+    let mind = -1
     let layers: Layer[] = []
+    /** The bars that fill as the beats go by. */
+    let bars: Array<{ el: HTMLElement; from: number; to: number; drawn: number }> = []
     const hero = document.getElementById('hero')
     const measure = () => {
       let first = 1
@@ -78,23 +77,40 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           size: Math.min(f.height * 0.92, f.width * 0.84) / tall,
         }
         // A second step on the same picture looks at it from closer by.
-        shapes.forEach((shape, i) => plans.push({ shape, station: index, place: shapes[i - 1] === shape && shape !== 'globe' ? { ...place, size: place.size * 1.16 } : place }))
+        const slot = section.querySelector<HTMLElement>('[data-next-place]')?.getBoundingClientRect()
+        const next = slot?.width ? { x: (slot.left + slot.width / 2) / window.innerWidth, y: (slot.top - s.top - over + slot.height / 2) / tall } : undefined
+        shapes.forEach((shape, i) => plans.push({ shape, station: index, next, place: shapes[i - 1] === shape && shape !== 'globe' ? { ...place, size: place.size * 1.16 } : place }))
         const spot = { section, stage, station, first }
         const last = first + shapes.length - 1
         section.querySelectorAll<HTMLElement>('[data-depth]').forEach((el) => {
-          // Everything moves towards and past the middle of the window, as seen from there.
-          el.style.transform = ''
-          const r = el.getBoundingClientRect()
-          el.style.transformOrigin = `${window.innerWidth / 2 - r.left}px ${over + tall / 2 - (r.top - s.top)}px`
           const own = el.dataset['beat']
           const from = own === undefined ? first : first + Number(own)
           const to = own === undefined ? last : from
-          layers.push({ el, from, to: to === last && !station.hands ? Infinity : to, drawn: NaN, globe: shapes[0] === 'globe' })
+          // It comes in from where the visitor turns to, and goes out to where they came from.
+          // Over the globe the copy holds its place: it is the ground that moves.
+          const aside = (leg: number, way: number) => {
+            const swing = swingOf(leg, window.innerWidth <= 900, rtl)
+            return `${(swing.x * way * 44).toFixed(1)}px, ${(-swing.y * way * 44).toFixed(1)}px`
+          }
+          const globe = shapes[0] === 'globe'
+          layers.push({
+            el, from, to: to === last && !station.hands ? Infinity : to,
+            ahead: globe && from > first ? 'none' : `translate(${aside(from - 1, 1)}) scale(.95)`,
+            past: globe ? 'none' : `translate(${aside(to, -1)}) scale(1.05)`,
+          })
         })
         first += shapes.length
         return [spot]
       })
+      mind = spots.find(s => s.station.hands && s.section.dataset['worldStation']?.startsWith('brain'))?.station.steps ?? -1
       track = buildTrack(spots.map(s => s.station))
+      bars = []
+      for (const { section, first, station } of spots) {
+        section.querySelectorAll<HTMLElement>('[data-bar]').forEach((el) => {
+          const n = Number(el.dataset['bar'])
+          bars.push({ el, from: spanOf(track, first + n).from, to: n + 1 < station.steps ? spanOf(track, first + n + 1).from : spanOf(track, first + n).to, drawn: -1 })
+        })
+      }
     }
 
     // ── The scene, once it is there ──
@@ -113,104 +129,99 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     }
 
     let shown = -1
-    let quiet: ReturnType<typeof setTimeout> | undefined
-    /** Turns on the copy that belongs to a place on the way; between two stations, none. */
-    const say = (at: number) => {
-      const near = Math.round(at)
-      if (near === shown) {
-        const spot = spots.find(s => near >= s.first && near < s.first + s.station.steps)
-        spot?.section.toggleAttribute('data-on', Math.abs(at - near) < 0.42 || inside(at, spot))
-        return
+    let turn = 0
+    /** Turns on the copy that belongs to a beat. It changes by itself, quickly, so that it is never left half there. */
+    const say = (beat: number) => {
+      if (beat === shown) return
+      shown = beat
+      for (const { el, from, to, ahead, past } of layers) {
+        const on = beat >= from && beat <= to
+        el.dataset['stand'] = on ? 'here' : 'off'
+        el.style.opacity = on ? '1' : '0'
+        el.style.transform = on ? 'none' : beat < from ? ahead : past
       }
-      shown = near
       for (const spot of spots) {
-        const here = near >= spot.first && near < spot.first + spot.station.steps
-        spot.section.toggleAttribute('data-on', here && (Math.abs(at - near) < 0.42 || inside(at, spot)))
+        const here = beat >= spot.first && beat < spot.first + spot.station.steps
+        spot.section.toggleAttribute('data-on', here)
         if (!here) continue
         spot.section.querySelectorAll<HTMLElement>('[data-beat]').forEach((el) => {
-          const on = Number(el.dataset['beat']) === near - spot.first
+          const on = Number(el.dataset['beat']) === beat - spot.first
           el.toggleAttribute('data-on', on)
+          // Only what shows can be tabbed to; the rest stays readable for screen readers.
+          el.querySelectorAll<HTMLElement>('button').forEach((b) => { b.tabIndex = on ? 0 : -1 })
           if (el.matches('button')) { if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current') }
         })
       }
     }
-    const inside = (at: number, spot: Spot) => at >= spot.first && at <= spot.first + spot.station.steps - 1
 
-    // ── The copy and the hero go by the same camera as the scene, on the page's own clock ──
-    let here = 0
+    // ── The copy and the hero go by the same pace as the scene, on the page's own clock ──
+    const here: Pace = { at: 0, speed: 0 }
     let goal = 0
-    let calm = false
     let pace = 0
-    let step = 0
-    /** Not the first of its station: it follows another of the same. */
-    const own = (l: Layer) => (l.el.dataset['beat'] ?? '0') !== '0'
-    const depth = () => {
-      for (const l of layers) {
-        const d = here < l.from ? here - l.from : here > l.to ? here - l.to : 0
-        const near = Math.max(-1, Math.min(1, d))
-        if (near === l.drawn) continue
-        l.drawn = near
-        l.el.style.opacity = String(near < 0 ? Math.max(0, 1 + near / 0.5) ** 1.5 : Math.max(0, 1 - near / 0.34))
-        // Seen from the visitor's eye: far off it is small, and it grows ever faster on the way past.
-        if (near === 0) { l.el.style.transform = ''; continue }
-        // It also slides aside as the visitor turns: out to where they came from, in from where they are going.
-        // Over the globe the copy holds its place: it is the ground that moves.
-        const swing = l.globe && (near > 0 || own(l)) ? { x: 0, y: 0 } : swingOf(near < 0 ? l.from - 1 : l.to, window.innerWidth <= 900, rtl)
-        const k = near < 0 ? -near : -near * 1.5
-        l.el.style.transform = `translate(${(swing.x * k * window.innerWidth * 0.42).toFixed(1)}px, ${(-swing.y * k * window.innerHeight * 0.42).toFixed(1)}px) scale(${(near < 0 ? 1 / (1 - near * 1.7) : 1 / Math.max(0.28, 1 - near * 1.9)).toFixed(4)})`
-      }
-      if (hero && here !== step) {
-        step = here
-        const k = Math.min(1, here)
-        hero.style.setProperty('--w-in', (1 / (1 - 0.8 * k ** 1.3)).toFixed(4))
-        hero.style.setProperty('--w-out', String(Math.max(0, 1 - Math.max(0, k - 0.3) / 0.4)))
-        hero.style.setProperty('--w-copy', String(Math.max(0, 1 - k / 0.3)))
-        hero.toggleAttribute('data-gone', k > 0.72)
-      }
+    let entered = -1
+    const show = () => {
+      turn = spoken(turn, here.at)
+      // The way out goes through the mind itself: nothing can be read in there, so its copy goes first.
+      say(turn === mind && here.at > mind + 0.12 ? mind + 0.5 : turn)
+      const k = Math.min(1, here.at)
+      if (!hero || k === entered) return
+      entered = k
+      hero.style.setProperty('--w-in', (1 / (1 - 0.8 * k ** 1.3)).toFixed(4))
+      hero.style.setProperty('--w-out', String(Math.max(0, 1 - Math.max(0, k - 0.3) / 0.4)))
+      hero.style.setProperty('--w-copy', String(Math.max(0, 1 - k / 0.3)))
+      hero.toggleAttribute('data-gone', k > 0.72)
     }
     let clock = 0
     const follow = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, now - clock) / 1000)
       clock = now
-      here = Math.abs(goal - here) > 1.7 || Math.abs(goal - here) < 0.0006 ? goal : here + (goal - here) * (1 - Math.exp(-dt / (calm ? SETTLE : FOLLOW)))
-      depth()
-      pace = here === goal ? 0 : requestAnimationFrame(follow)
+      chase(here, goal, dt)
+      show()
+      pace = here.at === goal ? 0 : requestAnimationFrame(follow)
     }
-    const walk = (beat: number, settle: boolean) => {
+    const walk = (beat: number) => {
+      if (Math.abs(beat - goal) > JUMP) { here.at = beat; here.speed = 0 }
       goal = beat
-      calm = settle
       if (!pace) { clock = performance.now() - 16; pace = requestAnimationFrame(follow) }
     }
 
-    const tell = (settle: boolean) => {
+    /** How full the bars are, straight from the scroll. */
+    const fill = (y: number) => {
+      for (const b of bars) {
+        const full = Math.min(1, Math.max(0, (y - b.from) / Math.max(1, b.to - b.from)))
+        if (full === b.drawn) continue
+        b.drawn = full
+        b.el.style.transform = `scaleX(${full.toFixed(4)})`
+      }
+    }
+
+    const tell = () => {
       const y = window.scrollY
-      let beat = beatAt(track, y)
-      if (settle) { const part = beat % 1; beat = Math.floor(beat) + (part > (beat < 1 ? RETURN : 0.5) ? 1 : 0) }
+      fill(y)
+      const beat = beatAt(track, y)
       if (beat > 0 && !lifted) lifted = pour()
       else if (beat === 0 && y < 60) lifted = false
       const end = spots[spots.length - 1]
       const lift = end ? Math.max(0, y - end.station.start - end.station.travel) : 0
-      say(beat)
-      walk(beat, settle)
-      send?.({ type: 'beat', beat, settle, y, lift })
+      walk(beat)
+      send?.({ type: 'beat', beat, y, lift })
     }
-    const onScroll = () => {
-      tell(false)
-      clearTimeout(quiet)
-      quiet = setTimeout(() => tell(true), QUIET)
-    }
-
     const size = () => ({ width: window.innerWidth, height: window.innerHeight, dpr: Math.min(window.devicePixelRatio || 1, window.innerWidth <= 900 ? 1.6 : 1.75) })
     let frame = 0
     const remeasure = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => { measure(); send?.({ type: 'size', ...size(), beats: plans }); shown = -1; tell(true) })
+      frame = requestAnimationFrame(() => { measure(); send?.({ type: 'size', ...size(), beats: plans }); shown = -1; tell() })
     }
-    const goTo = (spot: Spot, step: number) => window.scrollTo({ top: restOf(track, spot.first + step), behavior: 'smooth' })
+    /** The next one along is a short way; anything further is a cut, not a race through all between. */
+    const goTo = (beat: number) => {
+      window.scrollTo({ top: restOf(track, beat), behavior: Math.abs(beat - goal) > JUMP ? 'instant' : 'smooth' })
+    }
     const onPress = (event: MouseEvent) => {
-      const button = (event.target as Element).closest<HTMLElement>('button[data-beat]')
+      const button = (event.target as Element).closest<HTMLElement>('button')
       const spot = button && spots.find(s => s.section.contains(button))
-      if (spot) goTo(spot, Number(button.dataset['beat']))
+      if (!spot) return
+      const to = button.dataset['beat'] ?? button.dataset['go']
+      if (to !== undefined) goTo(spot.first + Number(to))
     }
     // Tabbing into copy that is not on show brings its step on.
     const onFocus = (event: FocusEvent) => {
@@ -231,6 +242,13 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
       const setup = () => ({ ...size(), cols: atlas.cols, glyphs: atlas.count, phone: window.innerWidth <= 900, rtl, light: light(), beats: plans })
       const canvas = () => { box.querySelector('canvas')?.remove(); const c = document.createElement('canvas'); box.append(c); return c }
 
+      /** The screens of a scene, drawn here where the site's faces are. */
+      const paint = async (shape: ShapeName) => {
+        const { drawScreens } = await import('./screens')
+        const drawn = await drawScreens(shape, rtl, window.innerWidth <= 900)
+        const screens = Object.fromEntries(await Promise.all(Object.entries(drawn).map(async ([name, c]) => [name, await createImageBitmap(c as HTMLCanvasElement)] as const)))
+        if (!gone) send?.({ type: 'screens', shape, screens }, Object.values(screens))
+      }
       const onReport = (r: WorldReport) => {
         if (gone) return
         if (r.type === 'at') {
@@ -238,7 +256,8 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
           glyphRegistry.hero?.setFade(1 - Math.min(1, r.beat / 0.05))
           // Coming off the hero they pass over it; from then on the scene stands behind the copy.
           box.toggleAttribute('data-over', r.beat > 0 && r.beat < 0.94)
-        } else if (r.type === 'ready') { lifted = false; tell(true) }
+        } else if (r.type === 'ready') { lifted = false; tell() }
+        else if (r.type === 'screens') void paint(r.shape)
       }
       /** Without a scene the stations keep their scroll and show pictures. */
       const giveUp = () => { if (gone) return; stop(); send = null; box.replaceChildren(); root.dataset['world'] = 'pictures'; glyphRegistry.hero?.setFade(1) }
@@ -282,8 +301,8 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
     }
 
     measure()
-    tell(true)
-    const unscroll = scrollY.on('change', onScroll)
+    tell()
+    const unscroll = scrollY.on('change', tell)
     const grown = new ResizeObserver(remeasure)
     grown.observe(document.body)
     window.addEventListener('resize', remeasure)
@@ -312,10 +331,10 @@ export default function World({ mode, rtl }: { mode: FieldMotionMode; rtl: boole
 
     return () => {
       gone = true
-      clearTimeout(quiet)
       cancelAnimationFrame(frame)
       cancelAnimationFrame(pace)
-      for (const { el } of layers) { el.style.transform = ''; el.style.opacity = '' }
+      for (const { el } of bars) el.style.transform = ''
+      for (const { el } of layers) { el.style.transform = ''; el.style.opacity = ''; delete el.dataset['stand'] }
       hero?.removeAttribute('data-gone')
       hero?.style.removeProperty('--w-in')
       hero?.style.removeProperty('--w-out')
